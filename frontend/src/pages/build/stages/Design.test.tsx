@@ -373,4 +373,152 @@ describe("Design wizard", () => {
     expect(draft().designDone).toBe(true);
     expect(goTo).toHaveBeenCalledWith("backtest");
   });
+
+  /* ── The live "Your draft" box ─────────────────────────────────────── */
+
+  const box = () => container.querySelector('section[aria-label="Your draft"]') as HTMLElement | null;
+  const boxRows = () =>
+    [...(box()?.querySelectorAll("dl > div") ?? [])].map((row) => ({
+      label: row.querySelector("dt")?.textContent?.trim() ?? "",
+      value: row.querySelector("dd")?.textContent?.trim() ?? "",
+      current: row.getAttribute("aria-current") === "step",
+    }));
+  const rowNamed = (label: string) => boxRows().find((row) => row.label.replace(/^›\s*/, "") === label);
+
+  it("shows the draft box on steps 1–4 and not beside the Review summary", async () => {
+    render({ botKind: "strategy", startingPoint: "scratch", strategyType: "Directional", spreads: "" });
+    await flush();
+    expect(box()).toBeTruthy();
+    await click(next()); // step 2
+    expect(box()).toBeTruthy();
+    await click(next()); // step 3
+    expect(box()).toBeTruthy();
+    await type(field("design-exchange")!, "Binance");
+    await click(radio("Spot"));
+    await type(field("design-pairs")!, "BTC-USDT");
+    await click(next()); // step 4
+    expect(box()).toBeTruthy();
+    await type(field("design-target-profit")!, "2");
+    await type(field("design-stop-loss")!, "1");
+    await click(radio("Dynamic"));
+    await click(next()); // step 5 Review
+    expect(box()).toBeNull();
+    expect(text()).toContain("Trading Style"); // the Review card still summarises
+  });
+
+  it("starts with the answers unanswered and clears 'Not set yet' as they are given", async () => {
+    render();
+    await flush();
+    const labels = boxRows().map((row) => row.label.replace(/^›\s*/, ""));
+    expect(labels).toEqual([
+      "Bot type",
+      "Starting point",
+      "Trading Style",
+      "Exchange",
+      "Market type",
+      "Pairs",
+      "Target profit",
+      "Stop loss",
+      "Max positions",
+    ]);
+    expect(boxRows().every((row) => row.value === "Not set yet")).toBe(true);
+
+    await click(radio("Agent"));
+    expect(rowNamed("Bot type")?.value).toBe("Agent");
+    await click(radio("Starting point"));
+    await click(container.querySelectorAll('[role="radio"]')[2] as HTMLElement);
+    expect(rowNamed("Starting point")?.value).not.toBe("Not set yet");
+  });
+
+  it("marks the step on screen and only goes back through earlier rows", async () => {
+    render({ botKind: "strategy", startingPoint: "scratch" });
+    await flush();
+    expect(rowNamed("Bot type")?.current).toBe(true);
+    expect(rowNamed("Trading Style")?.current).toBe(false);
+    // Nothing earlier to go back to on step 1.
+    expect(box()!.querySelector("dl button")).toBeNull();
+
+    await click(next()); // step 2
+    expect(rowNamed("Trading Style")?.current).toBe(true);
+    expect(rowNamed("Bot type")?.current).toBe(false);
+    // Both step-1 rows offer the same way back.
+    const back = [...box()!.querySelectorAll("dl button")].map((b) => b.getAttribute("aria-label"));
+    expect(back).toEqual(["Back to step 1, Starting point", "Back to step 1, Starting point"]);
+
+    await click([...box()!.querySelectorAll("dl button")][0]);
+    expect(stepLabel()).toBe("Step 1 of 5: Starting point");
+    // A later step's row is never a button.
+    await click(next());
+    const labels = [...box()!.querySelectorAll("dl button")].map((b) => b.getAttribute("aria-label"));
+    expect(labels.some((l) => l?.includes("Step 3"))).toBe(false);
+  });
+
+  it("shows the pairs as chips, or Dynamic when the agent picks them", async () => {
+    render({ botKind: "strategy", startingPoint: "scratch", strategyType: "Market Making" });
+    await flush();
+    await click(next());
+    await click(next());
+    await type(field("design-exchange")!, "Binance");
+    await click(radio("Spot"));
+    await type(field("design-pairs")!, "BTC-USDT, ETH-USDT");
+    const pairsRow = [...box()!.querySelectorAll("dl > div")].find(
+      (row) => row.querySelector("dt")?.textContent?.replace(/^›\s*/, "").trim() === "Pairs",
+    )!;
+    expect([...pairsRow.querySelectorAll("dd span span")].map((span) => span.textContent)).toEqual([
+      "BTC-USDT",
+      "ETH-USDT",
+    ]);
+
+    await click(container.querySelector('input[type="checkbox"]') as HTMLElement);
+    expect(rowNamed("Pairs")?.value).toBe("Dynamic (chosen by the agent)");
+  });
+
+  it("shows Spreads only for Market Making, and keeps the chips across a switch", async () => {
+    await toLimits();
+    await type(field("design-spreads")!, "0.1, 0.3");
+    expect(rowNamed("Spreads")?.value).toBe("0.1%0.3%");
+    expect(boxRows().map((r) => r.label.replace(/^›\s*/, ""))).toContain("Spreads");
+
+    await click(back()); // step 3
+    await click(back()); // step 2
+    await click(radio("Directional"));
+    await click(next());
+    await click(next());
+    expect(boxRows().map((r) => r.label.replace(/^›\s*/, ""))).not.toContain("Spreads");
+
+    await click(back());
+    await click(back());
+    await click(radio("Market Making"));
+    await click(next());
+    await click(next());
+    expect(rowNamed("Spreads")?.value).toBe("0.1%0.3%");
+  });
+
+  it("reads Max positions as Fixed: N or Dynamic", async () => {
+    await toLimits();
+    expect(rowNamed("Max positions")?.value).toBe("Not set yet");
+    await click(radio("Fixed"));
+    await type(field("design-max-positions")!, "4");
+    expect(rowNamed("Max positions")?.value).toBe("Fixed: 4");
+    await click(radio("Dynamic"));
+    expect(rowNamed("Max positions")?.value).toBe("Dynamic (depends on budget)");
+  });
+
+  it("does not announce on every keystroke", async () => {
+    render({ botKind: "strategy", startingPoint: "scratch", strategyType: "Market Making" });
+    await flush();
+    await click(next());
+    await click(next());
+    // The box itself has no live region; the one polite status is the step line.
+    expect(box()!.querySelectorAll("[aria-live]")).toHaveLength(0);
+    expect(box()!.querySelectorAll('[role="status"]')).toHaveLength(0);
+    await type(field("design-pairs")!, "BTC-USDT");
+    expect(box()!.querySelectorAll("[aria-live]")).toHaveLength(0);
+    // The polite statuses are the step line and the "still needed" line, both
+    // outside the box; neither fires per keystroke of a valid value.
+    const statuses = [...container.querySelectorAll('[role="status"]')];
+    expect(statuses.length).toBeGreaterThanOrEqual(1);
+    expect(statuses.some((s) => s.textContent?.includes("Step 3 of 5: Markets"))).toBe(true);
+    expect(box()!.querySelectorAll('[role="status"]')).toHaveLength(0);
+  });
 });

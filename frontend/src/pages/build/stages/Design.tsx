@@ -53,6 +53,7 @@ import {
 import type { Draft, StageProps, StrategyType } from "../types";
 
 import { CommaChips } from "./CommaChips";
+import { DraftBox } from "./DraftBox";
 import { DesignDots } from "./DesignDots";
 
 const CARD = "rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]";
@@ -498,8 +499,10 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
   const pairs = parsePairs(draft.pairsText);
   const spreads = parseSpreads(draft.spreads);
 
+  const showDraftBox = stepId !== "review";
+
   return (
-    <div className="mx-auto w-full min-w-0 max-w-2xl">
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
       <div className="mb-3">
         <p className="eyebrow">Design guide</p>
         <h2
@@ -513,6 +516,12 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
 
       <DesignDots steps={DESIGN_STEPS} index={step} furthest={furthest} onJump={goStep} />
 
+      {/* The one polite announcement: it changes when a step does, not on a key. */}
+      <p role="status" className="sr-only">
+        Step {step + 1} of {DESIGN_STEPS.length}: {DESIGN_STEPS[step].title}
+      </p>
+
+      <div className={`grid min-w-0 gap-4 ${showDraftBox ? "lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}`}>
       <form onSubmit={next} noValidate>
         <div ref={stepCard}>
         <Card className="min-w-0">
@@ -1058,6 +1067,13 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
           </p>
         </div>
       </form>
+
+      {showDraftBox && (
+        <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+          <DraftBox draft={draft} step={stepId} onJump={goStep} />
+        </div>
+      )}
+      </div>
     </div>
   );
 }
