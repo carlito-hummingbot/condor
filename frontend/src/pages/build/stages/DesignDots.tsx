@@ -51,8 +51,12 @@ export function DesignDots({
           );
         })}
       </ol>
+      {/* Only the count is on screen: the step's own card carries its name as a
+          heading, so repeating it here read as a second title. The name stays
+          for assistive technology, which is told the count and then the step. */}
       <p className="mt-2 text-center text-2xs text-[var(--color-text-muted)]">
-        Step {index + 1} of {steps.length}: {steps[index]?.title}
+        Step {index + 1} of {steps.length}
+        <span className="sr-only">: {steps[index]?.title}</span>
       </p>
     </nav>
   );

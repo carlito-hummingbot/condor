@@ -87,8 +87,18 @@ const back = () => button("Back");
 /** The dots, in order. */
 const dots = () => [...container.querySelectorAll('nav[aria-label="Design progress"] button')] as HTMLButtonElement[];
 const currentDot = () => dots().findIndex((d) => d.getAttribute("aria-current") === "step");
-/** "Step 2 of 5: Trading Style" — the caption under the dots. */
+/**
+ * "Step 2 of 5: Trading Style" — the caption under the dots, whose step name is
+ * visually hidden now (so `textContent` still carries it for these tests).
+ */
 const stepLabel = () => container.querySelector('nav[aria-label="Design progress"] p')?.textContent ?? "";
+/** The caption's on-screen text only: its own text, without the sr-only name. */
+const visibleCaption = () =>
+  [...(container.querySelector('nav[aria-label="Design progress"] p')?.childNodes ?? [])]
+    .filter((node) => !(node instanceof Element) || !node.classList.contains("sr-only"))
+    .map((node) => node.textContent ?? "")
+    .join("")
+    .trim();
 
 /** Type into a controlled field the way a browser does. */
 async function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
@@ -804,5 +814,43 @@ describe("Design wizard", () => {
     expect(listbox()).toBeNull();
     // No combobox semantics at all while the field is off.
     expect(pickField().getAttribute("aria-expanded")).not.toBe("true");
+  });
+
+  /* ── The step caption shows the count, not the name ─────────────────── */
+
+  it("shows only 'Step 1 of 5' under the dots, with the step name hidden for AT", async () => {
+    render();
+    await flush();
+    const caption = container.querySelector('nav[aria-label="Design progress"] p')!;
+    expect(visibleCaption()).toBe("Step 1 of 5");
+    // The name is still there, inside the visually-hidden span only.
+    expect(caption.querySelector(".sr-only")?.textContent).toBe(": Starting point");
+    expect(caption.textContent).toBe("Step 1 of 5: Starting point");
+    // And on screen the step's name appears once, as the card's own heading.
+    const headings = [...container.querySelectorAll("h3")].filter((h) => h.textContent === "Starting point");
+    expect(headings).toHaveLength(1);
+  });
+
+  it("does the same on a later step, so no step name sits under the dots", async () => {
+    render({ startingPoint: "scratch" });
+    await flush();
+    await click(next()); // step 2
+    expect(visibleCaption()).toBe("Step 2 of 5");
+    expect(container.querySelector('nav[aria-label="Design progress"] p .sr-only')?.textContent).toBe(
+      ": Bot type & Trading Style",
+    );
+    // The dots keep their plain labels.
+    expect(dots().map((d) => d.getAttribute("aria-label"))).toEqual([
+      "Step 1 of 5",
+      "Step 2 of 5",
+      "Step 3 of 5",
+      "Step 4 of 5",
+      "Step 5 of 5",
+    ]);
+    // The polite status can still name the step for assistive technology.
+    const status = [...container.querySelectorAll('[role="status"]')].find((s) =>
+      s.textContent?.startsWith("Step 2 of 5"),
+    );
+    expect(status?.textContent).toContain("Bot type & Trading Style");
   });
 });
