@@ -38,6 +38,7 @@ import {
   openingMessage,
   pairsReady,
   parsePairs,
+  pairsFor,
   parseSpreads,
   percentError,
   positionsError,
@@ -862,16 +863,28 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
               <CommaChips
                 id="design-pairs"
                 label="Market pair(s)"
-                placeholder="ex: BTC-USDT, ETH-USDT"
+                placeholder={draft.exchange ? "ex: BTC-USDT, ETH-USDT" : "Pick an exchange first"}
                 value={draft.pairsText}
                 entries={pairs.valid}
                 invalid={draft.pairsDynamic ? [] : pairs.invalid}
-                disabled={draft.pairsDynamic}
+                disabled={draft.pairsDynamic || !draft.exchange}
                 onChange={setPairsText}
                 hint={
                   draft.pairsDynamic
                     ? "The agent picks the pairs, so this field is off."
-                    : "Separate several pairs with commas. Each is BASE-QUOTE, e.g. BTC-USDT."
+                    : draft.exchange
+                      ? "Separate several pairs with commas. Search the venue's sample pairs, or type your own."
+                      : "Pick an exchange first: the list follows the venue."
+                }
+                suggestions={
+                  draft.exchange && !draft.pairsDynamic
+                    ? {
+                        candidates: pairsFor(draft.exchange),
+                        listLabel: `Sample pairs for ${draft.exchange}`,
+                        emptyText: "No sample pair matches. You can still type it.",
+                        hint: "",
+                      }
+                    : undefined
                 }
               />
 

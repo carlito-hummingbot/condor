@@ -210,6 +210,13 @@ describe("Design wizard", () => {
     expect(draft().pairs).toEqual(["BTC-USDT", "ETH-USDT"]);
 
     await type(field("design-pairs")!, "BTC-USDT, NOPE");
+    // While the list is open the token is still being typed, so it is not an
+    // error yet; Escape closes the list and the entry is then flagged.
+    expect(text()).not.toContain("Not reading as a valid entry: NOPE");
+    await act(async () => {
+      field("design-pairs")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await flush();
     expect(text()).toContain("Not reading as a valid entry: NOPE");
     // The good entry still counts, so Next is not blocked by the bad one.
     expect(next()!.disabled).toBe(false);
@@ -684,5 +691,118 @@ describe("Design wizard", () => {
       "Stop loss",
       "Max positions",
     ]);
+  });
+
+  /* ── Pair suggestions in the Markets step ───────────────────────────── */
+
+  /** Step 3 with an exchange chosen (and nothing typed in the pair field). */
+  async function toMarkets(exchange: string | null = "Binance") {
+    render({ startingPoint: "scratch", botKind: "strategy", strategyType: "Market Making" });
+    await flush();
+    await click(next());
+    await click(next());
+    if (exchange) {
+      await type(field("design-exchange")!, exchange);
+      await click(radio("Spot"));
+    }
+  }
+  const listbox = () => container.querySelector('[role="listbox"]') as HTMLElement | null;
+  const options = () => [...(listbox()?.querySelectorAll('[role="option"]') ?? [])].map((o) => o.textContent?.trim());
+  const pickField = () => field("design-pairs") as HTMLInputElement;
+
+  it("opens on typing with an exchange chosen and filters on the pair being typed", async () => {
+    await toMarkets();
+    expect(pickField().getAttribute("role")).toBe("combobox");
+    expect(pickField().getAttribute("aria-expanded")).toBe("false");
+
+    await act(async () => {
+      pickField().focus();
+    });
+    await flush();
+    await type(pickField(), "BTC");
+    expect(pickField().getAttribute("aria-expanded")).toBe("true");
+    expect(pickField().getAttribute("aria-controls")).toBe(listbox()!.id);
+    expect(options()).toContain("BTC-USDT");
+    expect(options().every((pair) => pair?.includes("BTC"))).toBe(true);
+    // The list is the venue's sample pairs, named as sample.
+    expect(listbox()!.getAttribute("aria-label")).toBe("Sample pairs for Binance");
+    // The half-typed token is not called an error while the list is open.
+    expect(text()).not.toContain("Not reading as a valid entry: BTC");
+  });
+
+  it("suggests on the text after the last comma only", async () => {
+    await toMarkets();
+    await type(pickField(), "BTC-USDT, ET");
+    expect(options()).toEqual(expect.arrayContaining(["ETH-USDT"]));
+    expect(options().every((pair) => pair?.startsWith("ET"))).toBe(true);
+  });
+
+  it("leaves out pairs already entered", async () => {
+    await toMarkets();
+    await type(pickField(), "BTC-USDT, ETH");
+    expect(options()).not.toContain("BTC-USDT");
+    expect(options()).toContain("ETH-USDT");
+  });
+
+  it("inserts a clicked suggestion, and a comma after it", async () => {
+    await toMarkets();
+    await type(pickField(), "BTC-USDT, ET");
+    const eth = [...listbox()!.querySelectorAll('[role="option"]')].find((o) => o.textContent === "ETH-USDT")!;
+    await click(eth.querySelector("button"));
+    expect(pickField().value).toBe("BTC-USDT, ETH-USDT, ");
+    expect(draft().pairs).toEqual(["BTC-USDT", "ETH-USDT"]);
+    // Two chips, as before.
+    expect(container.querySelectorAll('ul[aria-label="Market pair(s) entries"] li')).toHaveLength(2);
+    expect(listbox()).toBeNull();
+  });
+
+  it("picks with the arrow keys and Enter, and closes on Escape", async () => {
+    await toMarkets();
+    await type(pickField(), "BT");
+    const press = async (key: string) =>
+      act(async () => {
+        pickField().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      });
+    await press("ArrowDown");
+    expect(pickField().getAttribute("aria-activedescendant")).toBeTruthy();
+    await press("Enter");
+    await flush();
+    expect(draft().pairs.length).toBe(1);
+    expect(pickField().value.endsWith(", ")).toBe(true);
+
+    await type(pickField(), "ET");
+    expect(listbox()).toBeTruthy();
+    await press("Escape");
+    await flush();
+    expect(listbox()).toBeNull();
+  });
+
+  it("asks for an exchange first, with the field disabled", async () => {
+    await toMarkets(null);
+    expect(pickField().disabled).toBe(true);
+    expect(pickField().placeholder).toBe("Pick an exchange first");
+    expect(text()).toContain("Pick an exchange first");
+    expect(listbox()).toBeNull();
+  });
+
+  it("says so when nothing matches, and still takes the typed pair", async () => {
+    await toMarkets();
+    await type(pickField(), "NOPE-USDT");
+    expect(listbox()!.textContent).toContain("No sample pair matches. You can still type it.");
+    expect(options()).toHaveLength(0);
+    // Typing a comma commits it to a chip like any other entry.
+    await type(pickField(), "NOPE-USDT, ");
+    expect(draft().pairs).toEqual(["NOPE-USDT"]);
+    expect(container.querySelectorAll('ul[aria-label="Market pair(s) entries"] li')).toHaveLength(1);
+  });
+
+  it("never opens the list when Dynamic is checked", async () => {
+    await toMarkets();
+    await click(container.querySelector('input[type="checkbox"]') as HTMLElement);
+    await type(pickField(), "BT");
+    expect(pickField().disabled).toBe(true);
+    expect(listbox()).toBeNull();
+    // No combobox semantics at all while the field is off.
+    expect(pickField().getAttribute("aria-expanded")).not.toBe("true");
   });
 });
