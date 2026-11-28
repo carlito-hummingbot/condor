@@ -35,15 +35,15 @@ function rowsFor(draft: Draft): Row[] {
   const rows: Row[] = [
     {
       step: "starting",
-      label: "Bot type",
-      value: draft.botKind === "agent" ? "Agent" : draft.botKind === "strategy" ? "Strategy" : null,
-      empty: !draft.botKind,
-    },
-    {
-      step: "starting",
       label: "Starting point",
       value: draft.startingPoint === "import" ? "Import" : draft.startingPoint === "scratch" ? "From scratch" : null,
       empty: !draft.startingPoint,
+    },
+    {
+      step: "style",
+      label: "Bot type",
+      value: draft.botKind === "agent" ? "Agent" : draft.botKind === "strategy" ? "Strategy" : null,
+      empty: !draft.botKind,
     },
     {
       step: "style",

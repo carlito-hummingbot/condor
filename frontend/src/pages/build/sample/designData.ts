@@ -223,6 +223,9 @@ export const MAX_POSITIONS_OPTIONS: readonly number[] = [1, 3, 5];
 
 /* ── Starting point ─────────────────────────────────────────────────────── */
 
+/** "Resume" is an action, not a stored answer: it keeps the draft Build already has. */
+export const RESUME_LABEL = "Resume";
+
 export const STARTING_POINTS = [
   {
     value: "import" as const,
@@ -286,7 +289,7 @@ export type DesignStepId = "starting" | "style" | "markets" | "limits" | "review
 
 export const DESIGN_STEPS: readonly { id: DesignStepId; title: string }[] = [
   { id: "starting", title: "Starting point" },
-  { id: "style", title: "Trading Style" },
+  { id: "style", title: "Bot type & Trading Style" },
   { id: "markets", title: "Markets" },
   { id: "limits", title: "Limits" },
   { id: "review", title: "Review" },
@@ -393,15 +396,44 @@ export function missingRequired(draft: Draft): string[] {
   return REQUIRED_FIELDS.filter((field) => !field.filled(draft)).map((field) => field.label);
 }
 
+/** Does the draft hold any answer at all? What "Resume" needs to have something to go on. */
+export function hasAnswers(draft: Draft): boolean {
+  return Boolean(
+    draft.botKind ||
+      draft.strategyType ||
+      draft.startingPoint ||
+      draft.exchange ||
+      draft.marketType ||
+      draft.pairs.length > 0 ||
+      draft.pairsText.trim() ||
+      draft.spreads.trim() ||
+      draft.targetProfit !== null ||
+      draft.stopLoss !== null ||
+      draft.maxPositionsMode ||
+      draft.howItWorks.trim() ||
+      draft.title.trim(),
+  );
+}
+
+/**
+ * The first step that still has a problem — where Resume drops the user, and
+ * where a fresh wizard would start if it had answers but no place to go. All
+ * steps complete means Review.
+ */
+export function firstIncompleteStep(draft: Draft): number {
+  const index = DESIGN_STEPS.findIndex((step) => stepProblems(draft, step.id).length > 0);
+  return index === -1 ? DESIGN_STEPS.length - 1 : index;
+}
+
 /** What one step still needs, in the wizard's own order. Empty means Next may go on. */
 export function stepProblems(draft: Draft, step: DesignStepId): string[] {
   const problems: string[] = [];
   switch (step) {
     case "starting":
-      if (!draft.botKind) problems.push("Bot type");
       if (!draft.startingPoint) problems.push("Starting point");
       return problems;
     case "style":
+      if (!draft.botKind) problems.push("Bot type");
       if (!draft.strategyType) problems.push("Trading Style");
       return problems;
     case "markets": {
@@ -432,6 +464,10 @@ export function draftRows(draft: Draft): { label: string; value: string }[] {
       ? draft.pairs.join(", ")
       : "—";
   const rows: { label: string; value: string }[] = [
+    {
+      label: "Starting point",
+      value: draft.startingPoint === "import" ? "Import" : draft.startingPoint === "scratch" ? "From scratch" : "—",
+    },
     { label: "Bot type", value: draft.botKind === "agent" ? "Agent" : draft.botKind === "strategy" ? "Strategy" : "—" },
     { label: "Trading Style", value: draft.strategyType ?? "—" },
     { label: "Exchange", value: draft.exchange ?? "—" },
@@ -453,10 +489,6 @@ export function draftRows(draft: Draft): { label: string; value: string }[] {
           : draft.maxPositionsMode === "fixed" && draft.maxPositions
             ? String(draft.maxPositions)
             : "—",
-    },
-    {
-      label: "Starting point",
-      value: draft.startingPoint === "import" ? "Import" : draft.startingPoint === "scratch" ? "From scratch" : "—",
     },
     { label: "Title", value: draft.title.trim() || "—" },
   );

@@ -102,10 +102,11 @@ async function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectEleme
 }
 
 const field = (id: string) => container.querySelector(`#${id}`) as HTMLInputElement | HTMLSelectElement | null;
-const radio = (name: string) =>
-  [...container.querySelectorAll('[role="radio"]')].find((r) => r.textContent?.trim() === name) as
-    | HTMLButtonElement
-    | undefined;
+/** A choice: its card also carries the hint, so match on the start of its text. */
+const radio = (name: string | RegExp) =>
+  [...container.querySelectorAll('[role="radio"]')].find((r) =>
+    typeof name === "string" ? r.textContent?.trim().startsWith(name) : name.test(r.textContent ?? ""),
+  ) as HTMLButtonElement | undefined;
 
 /** Walk steps 1–3 with valid answers so a test can start where it cares. */
 async function toLimits(patch: Partial<Draft> = {}, onGo: (stage: StageId) => void = () => {}) {
@@ -168,11 +169,12 @@ describe("Design wizard", () => {
     expect(dots()[4].disabled).toBe(true);
   });
 
-  it("calls the second question Trading Style, and nothing says 'Strategy or agent type'", async () => {
-    render({ botKind: "strategy", startingPoint: "scratch" });
+  it("puts Bot type and Trading Style together on step 2, and nothing says 'Strategy or agent type'", async () => {
+    render({ startingPoint: "scratch" });
     await flush();
     await click(next());
-    expect(stepLabel()).toBe("Step 2 of 5: Trading Style");
+    expect(stepLabel()).toBe("Step 2 of 5: Bot type & Trading Style");
+    expect(container.querySelector('[role="radiogroup"][aria-label="Bot type"]')).toBeTruthy();
     expect(text()).toContain("Trading Style");
     expect(text()).not.toContain("Strategy or agent type");
     expect(container.querySelector('[role="radiogroup"][aria-label="Trading Style"]')).toBeTruthy();
@@ -411,8 +413,8 @@ describe("Design wizard", () => {
     await flush();
     const labels = boxRows().map((row) => row.label.replace(/^›\s*/, ""));
     expect(labels).toEqual([
-      "Bot type",
       "Starting point",
+      "Bot type",
       "Trading Style",
       "Exchange",
       "Market type",
@@ -423,27 +425,31 @@ describe("Design wizard", () => {
     ]);
     expect(boxRows().every((row) => row.value === "Not set yet")).toBe(true);
 
+    // Step 1's answer, then step 2's two.
+    await click(radio("Start from scratch"));
+    expect(rowNamed("Starting point")?.value).toBe("From scratch");
+    await click(next());
     await click(radio("Agent"));
+    await click(radio("Directional"));
     expect(rowNamed("Bot type")?.value).toBe("Agent");
-    await click(radio("Starting point"));
-    await click(container.querySelectorAll('[role="radio"]')[2] as HTMLElement);
-    expect(rowNamed("Starting point")?.value).not.toBe("Not set yet");
+    expect(rowNamed("Trading Style")?.value).toBe("Directional");
   });
 
   it("marks the step on screen and only goes back through earlier rows", async () => {
     render({ botKind: "strategy", startingPoint: "scratch" });
     await flush();
-    expect(rowNamed("Bot type")?.current).toBe(true);
-    expect(rowNamed("Trading Style")?.current).toBe(false);
+    expect(rowNamed("Starting point")?.current).toBe(true);
+    expect(rowNamed("Bot type")?.current).toBe(false);
     // Nothing earlier to go back to on step 1.
     expect(box()!.querySelector("dl button")).toBeNull();
 
     await click(next()); // step 2
+    expect(rowNamed("Bot type")?.current).toBe(true);
     expect(rowNamed("Trading Style")?.current).toBe(true);
-    expect(rowNamed("Bot type")?.current).toBe(false);
-    // Both step-1 rows offer the same way back.
+    expect(rowNamed("Starting point")?.current).toBe(false);
+    // Step 1's one row is the way back from here.
     const back = [...box()!.querySelectorAll("dl button")].map((b) => b.getAttribute("aria-label"));
-    expect(back).toEqual(["Back to step 1, Starting point", "Back to step 1, Starting point"]);
+    expect(back).toEqual(["Back to step 1, Starting point"]);
 
     await click([...box()!.querySelectorAll("dl button")][0]);
     expect(stepLabel()).toBe("Step 1 of 5: Starting point");
@@ -520,5 +526,163 @@ describe("Design wizard", () => {
     expect(statuses.length).toBeGreaterThanOrEqual(1);
     expect(statuses.some((s) => s.textContent?.includes("Step 3 of 5: Markets"))).toBe(true);
     expect(box()!.querySelectorAll('[role="status"]')).toHaveLength(0);
+  });
+
+  /* ── The step-1 / step-2 split ──────────────────────────────────────── */
+
+  it("shows only the starting point on step 1: Import, Start from scratch and Resume", async () => {
+    render();
+    await flush();
+    expect(stepLabel()).toBe("Step 1 of 5: Starting point");
+    const choices = [...container.querySelectorAll('[role="radiogroup"][aria-label="Starting point"] [role="radio"]')].map(
+      (r) => r.textContent?.replace(/\s+/g, " ").trim().split(/(?=[A-Z])/)[0],
+    );
+    expect(choices).toHaveLength(3);
+    expect(container.querySelector('[role="radiogroup"][aria-label="Starting point"]')?.textContent).toContain("Import");
+    expect(container.querySelector('[role="radiogroup"][aria-label="Starting point"]')?.textContent).toContain(
+      "Start from scratch",
+    );
+    expect(container.querySelector('[role="radiogroup"][aria-label="Starting point"]')?.textContent).toContain("Resume");
+    // Bot type is not on step 1 any more (the draft box still lists the row for
+    // step 2, which is where the answer now lives).
+    expect(container.querySelector('[role="radiogroup"][aria-label="Bot type"]')).toBeNull();
+    expect(container.querySelector("form")?.textContent).not.toContain("Bot type");
+  });
+
+  it("blocks Next until a starting point is chosen, with nothing preselected", async () => {
+    render();
+    await flush();
+    expect(draft().startingPoint).toBeNull();
+    expect(next()!.disabled).toBe(true);
+    expect(text()).toContain("Still needed: Starting point");
+
+    await click(radio("Start from scratch"));
+    expect(draft().startingPoint).toBe("scratch");
+    expect(next()!.disabled).toBe(false);
+  });
+
+  it("offers Resume disabled with 'No saved draft yet' on an empty draft", async () => {
+    render();
+    await flush();
+    const resume = radio("Resume")!;
+    expect(resume.disabled).toBe(true);
+    expect(resume.getAttribute("aria-disabled")).toBe("true");
+    expect(resume.textContent).toContain("No saved draft yet");
+  });
+
+  it("enables Resume for a saved draft and lands on the first incomplete step", async () => {
+    render({ startingPoint: "scratch", botKind: "strategy", strategyType: "Market Making", exchange: "Binance" });
+    await flush();
+    const resume = radio("Resume")!;
+    expect(resume.disabled).toBe(false);
+    expect(resume.textContent).not.toContain("No saved draft yet");
+
+    await click(resume);
+    // Market type and pairs were never answered, so step 3 is where it goes.
+    expect(stepLabel()).toBe("Step 3 of 5: Markets");
+    // It kept the answers it had.
+    expect(draft().strategyType).toBe("Market Making");
+    expect(draft().exchange).toBe("Binance");
+  });
+
+  it("resumes to Review when every step is already complete", async () => {
+    render({
+      startingPoint: "scratch",
+      botKind: "strategy",
+      strategyType: "Directional",
+      exchange: "Binance",
+      marketType: "Spot",
+      pairs: ["BTC-USDT"],
+      pairsText: "BTC-USDT",
+      targetProfit: 2,
+      stopLoss: 1,
+      maxPositionsMode: "dynamic",
+      title: "Done bot",
+    });
+    await flush();
+    await click(radio("Resume"));
+    expect(stepLabel()).toBe("Step 5 of 5: Review");
+  });
+
+  it("needs both Bot type and Trading Style on step 2, with neither preselected", async () => {
+    render({ startingPoint: "scratch" });
+    await flush();
+    await click(next());
+    expect(stepLabel()).toBe("Step 2 of 5: Bot type & Trading Style");
+    expect(container.querySelector('[role="radiogroup"][aria-label="Bot type"]')).toBeTruthy();
+    // Exactly one of each: the combined card shows no duplicate chip row.
+    expect(container.querySelectorAll('[role="radiogroup"][aria-label="Bot type"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[role="radiogroup"][aria-label="Trading Style"]')).toHaveLength(1);
+    expect(
+      container.querySelectorAll('[role="radiogroup"][aria-label="Trading Style"] [role="radio"]'),
+    ).toHaveLength(6);
+    expect(text()).toContain("Required");
+    expect(draft().botKind).toBeNull();
+    expect(draft().strategyType).toBeNull();
+    expect(next()!.disabled).toBe(true);
+    expect(text()).toContain("Still needed: Bot type, Trading Style");
+
+    await click(radio("Agent"));
+    expect(next()!.disabled).toBe(true);
+    await click(radio("Market Making"));
+    expect(next()!.disabled).toBe(false);
+  });
+
+  it("keeps a resumed draft's Bot type and Trading Style, and does not wipe the style on a type change", async () => {
+    render({ startingPoint: "scratch", botKind: "agent", strategyType: "LP" });
+    await flush();
+    await click(next());
+    expect(draft().botKind).toBe("agent");
+    expect(draft().strategyType).toBe("LP");
+    await click(radio("Strategy"));
+    // Nothing links the two today: the style stays.
+    expect(draft().strategyType).toBe("LP");
+  });
+
+  it("names the five steps for the dots and the draft box", async () => {
+    render();
+    await flush();
+    const titles = dots().map((d) => d.getAttribute("title"));
+    expect(titles).toEqual(["Starting point", "Bot type & Trading Style", "Markets", "Limits", "Review"]);
+    expect(dots().map((d) => d.getAttribute("aria-label"))).toEqual([
+      "Step 1 of 5",
+      "Step 2 of 5",
+      "Step 3 of 5",
+      "Step 4 of 5",
+      "Step 5 of 5",
+    ]);
+  });
+
+  it("orders the Review summary like the steps", async () => {
+    render({
+      startingPoint: "import",
+      botKind: "strategy",
+      strategyType: "Market Making",
+      exchange: "Binance",
+      marketType: "Spot",
+      pairs: ["BTC-USDT"],
+      pairsText: "BTC-USDT",
+      spreads: "0.1",
+      targetProfit: 2,
+      stopLoss: 1,
+      maxPositionsMode: "dynamic",
+      title: "Ordered bot",
+    });
+    await flush();
+    await click(radio("Resume"));
+    expect(stepLabel()).toBe("Step 5 of 5: Review");
+    const rows = [...container.querySelectorAll("form dl > div dt")].map((dt) => dt.textContent?.trim());
+    expect(rows).toEqual([
+      "Starting point",
+      "Bot type",
+      "Trading Style",
+      "Exchange",
+      "Market",
+      "Pairs",
+      "Spreads",
+      "Target profit",
+      "Stop loss",
+      "Max positions",
+    ]);
   });
 });

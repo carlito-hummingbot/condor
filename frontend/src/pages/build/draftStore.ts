@@ -144,7 +144,14 @@ export function readDraft(): Draft | null {
   if (!stored) return null;
   // A stored draft from an older shape keeps every field it has and takes the
   // rest from an empty one, so a missing key never renders as `undefined`.
-  return { ...emptyDraft(), ...stored };
+  const draft: Draft = { ...emptyDraft(), ...stored };
+  // Before the Markets form there was one `pair` and no list: carry it over so
+  // the new steps, the draft box and Resume all see it.
+  if (draft.pairs.length === 0 && draft.pair) {
+    draft.pairs = [draft.pair];
+    draft.pairsText = draft.pair;
+  }
+  return draft;
 }
 
 export function writeDraft(draft: Draft | null): void {

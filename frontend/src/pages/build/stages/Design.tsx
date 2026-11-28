@@ -14,7 +14,7 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, MessageSquare, Pencil, Send, Sparkles, Upload } from "lucide-react";
+import { Check, MessageSquare, Pencil, RotateCcw, Send, Sparkles, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -28,6 +28,8 @@ import {
   cannedReply,
   DESIGN_STEPS,
   draftRows,
+  firstIncompleteStep,
+  hasAnswers,
   EXCHANGES,
   findExchange,
   IMPORT_FILES,
@@ -39,6 +41,7 @@ import {
   parseSpreads,
   percentError,
   positionsError,
+  RESUME_LABEL,
   spreadsShown,
   STARTING_POINTS,
   STRATEGY_TYPES,
@@ -82,6 +85,7 @@ function ChoiceGroup<T extends string | number>({
   hint,
   error,
   first,
+  required,
 }: {
   legend: string;
   ariaLabel?: string;
@@ -92,10 +96,19 @@ function ChoiceGroup<T extends string | number>({
   error?: string;
   /** Marks the step's first control, so focus can land on it. */
   first?: boolean;
+  /** Draws the same "Required" mark the step's own fields carry. */
+  required?: boolean;
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className="text-xs font-medium text-[var(--color-text)]">{legend}</legend>
+      <legend className="flex flex-wrap items-baseline gap-2 text-xs font-medium text-[var(--color-text)]">
+        {legend}
+        {required && (
+          <span className="rounded-full border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+            Required
+          </span>
+        )}
+      </legend>
       <div
         role="radiogroup"
         aria-label={ariaLabel}
@@ -130,6 +143,15 @@ function ChoiceGroup<T extends string | number>({
         <p className="mt-1.5 text-xs leading-snug text-[var(--color-text-muted)]">{hint}</p>
       ) : null}
     </fieldset>
+  );
+}
+
+/** The same "required" mark on every step-1 and step-2 control. */
+function RequiredMark() {
+  return (
+    <span className="rounded-full border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+      Required
+    </span>
   );
 }
 
@@ -284,6 +306,7 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
     setImportPanel("explore");
   };
 
+  const saved = hasAnswers(draft);
   const stepId: DesignStepId = DESIGN_STEPS[step].id;
   const problems = stepProblems(draft, stepId);
   const canAdvance = problems.length === 0;
@@ -536,11 +559,215 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
           </div>
 
           {stepId === "starting" && (
+            <fieldset className="min-w-0">
+              <legend className="flex flex-wrap items-baseline gap-2 text-xs font-medium text-[var(--color-text)]">
+                Where do you start?
+                <RequiredMark />
+              </legend>
+              <div role="radiogroup" aria-label="Starting point" className="mt-1.5 grid gap-2">
+                {STARTING_POINTS.map((point, i) => {
+                  const active = draft.startingPoint === point.value;
+                  return (
+                    <button
+                      key={point.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      data-step-first={i === 0 ? "true" : undefined}
+                      onClick={() => {
+                        apply({ startingPoint: point.value });
+                        if (point.value === "import") setImportPanel("explore");
+                      }}
+                      className={`flex min-w-0 items-start gap-2 rounded-lg border p-3 text-left transition-colors ${
+                        active
+                          ? "border-[var(--color-primary)]/55 bg-[var(--color-primary)]/8"
+                          : "border-[var(--color-border)] hover:border-[var(--color-border-hover)]"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${
+                          active
+                            ? "border-[var(--color-primary)]/55 text-[var(--color-primary)]"
+                            : "border-[var(--color-border)] text-[var(--color-text-muted)]"
+                        }`}
+                      >
+                        {point.value === "import" ? (
+                          <Upload className="h-3.5 w-3.5" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" />
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        <span
+                          className={`block text-md font-semibold ${
+                            active ? "text-[var(--color-primary)]" : "text-[var(--color-text)]"
+                          }`}
+                        >
+                          {point.label}
+                        </span>
+                        <span className="mt-0.5 block text-[12px] leading-snug text-[var(--color-text-muted)]">
+                          {point.hint}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+
+                {/* Resume keeps the draft Build is already holding and jumps to
+                    the first step that still has a problem — no new storage and
+                    no second copy: the draft is the shell's. */}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={false}
+                  aria-disabled={saved ? undefined : "true"}
+                  disabled={!saved}
+                  onClick={() => goStep(firstIncompleteStep(draft))}
+                  className="flex min-w-0 items-start gap-2 rounded-lg border border-[var(--color-border)] p-3 text-left transition-colors hover:border-[var(--color-border-hover)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-[var(--color-border)]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-text-muted)]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-md font-semibold text-[var(--color-text)]">{RESUME_LABEL}</span>
+                    <span className="mt-0.5 block text-[12px] leading-snug text-[var(--color-text-muted)]">
+                      {saved
+                        ? "Continue the draft Build already saved, at the first step still open."
+                        : "No saved draft yet"}
+                    </span>
+                  </span>
+                </button>
+              </div>
+
+              {draft.startingPoint === "import" && (
+                <div className={`mt-2 min-w-0 p-3 ${CARD}`}>
+                  <div role="group" aria-label="Import from" className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: "explore", label: "From Learn" },
+                        { id: "paste", label: "Paste" },
+                        { id: "file", label: "File" },
+                      ] as const
+                    ).map((source) => (
+                      <button
+                        key={source.id}
+                        type="button"
+                        aria-pressed={importPanel === source.id}
+                        onClick={() => setImportPanel(source.id)}
+                        className={`rounded-full border px-2.5 py-1 text-[12.5px] transition-colors ${
+                          importPanel === source.id ? CHIP_ON : CHIP_OFF
+                        }`}
+                      >
+                        {source.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {importPanel === "explore" && (
+                    <>
+                      <p className="mt-2 text-xs text-[var(--color-text-muted)]">
+                        The 14 Botcamp agents of Learn (sample): pick one to fill the guide.
+                      </p>
+                      <ul className="mt-1.5 max-h-44 list-none overflow-y-auto p-0">
+                        {CATALOG_ITEMS.map((item) => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => applyCatalogItem(item)}
+                              className="w-full min-w-0 rounded px-2 py-1.5 text-left text-[12.5px] hover:bg-[var(--color-surface-hover)]"
+                            >
+                              <span className="font-medium text-[var(--color-text)]">{item.name}</span>
+                              <span className="ml-1.5 text-[var(--color-text-muted)]">
+                                {item.fields.strategyType} · {item.fields.exchange}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+
+                  {importPanel === "paste" && (
+                    <>
+                      <textarea
+                        aria-label="Paste a bot description"
+                        rows={3}
+                        value={pasteText}
+                        onChange={(event) => setPasteText(event.target.value)}
+                        placeholder="Paste a description, a config snippet or notes from a chat…"
+                        className={`mt-2 ${TEXTAREA}`}
+                      />
+                      <div className="mt-2 flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="soft"
+                          disabled={!pasteText.trim()}
+                          onClick={() => {
+                            setHowSuggested(false);
+                            apply({ howItWorks: pasteText.trim(), startingPoint: "import" });
+                            setPasteText("");
+                          }}
+                        >
+                          Use this text
+                        </Button>
+                        <span className="text-[11.5px] text-[var(--color-text-muted)]">
+                          It fills “How it works”; nothing is sent anywhere.
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {importPanel === "file" && (
+                    <>
+                      <p className="mt-2 text-xs text-[var(--color-text-muted)]">
+                        Sample files only: nothing is uploaded in this demo.
+                      </p>
+                      <ul className="mt-1.5 list-none space-y-1.5 p-0">
+                        {IMPORT_FILES.map((file) => (
+                          <li
+                            key={file.id}
+                            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-[var(--color-border)] px-2.5 py-2"
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate font-mono text-[12px] text-[var(--color-text)]">
+                                {file.name}
+                              </span>
+                              <span className="block text-[11.5px] text-[var(--color-text-muted)]">{file.detail}</span>
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              className="ml-auto"
+                              onClick={() => {
+                                setHowSuggested(false);
+                                apply({ howItWorks: file.howItWorks, startingPoint: "import" });
+                              }}
+                            >
+                              Import sample
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              )}
+            </fieldset>
+          )}
+
+          {stepId === "style" && (
             <div className="space-y-5">
               <ChoiceGroup
                 legend="Bot type"
                 ariaLabel="Bot type"
                 first
+                required
                 value={draft.botKind}
                 onChange={(botKind) => apply({ botKind })}
                 options={BOT_KINDS.map((kind) => ({
@@ -563,205 +790,34 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
               </div>
 
               <fieldset className="min-w-0">
-                <legend className="text-xs font-medium text-[var(--color-text)]">Starting point</legend>
-                <div role="radiogroup" aria-label="Starting point" className="mt-1.5 grid gap-2 sm:grid-cols-2">
-                  {STARTING_POINTS.map((point) => {
-                    const active = draft.startingPoint === point.value;
+                <legend className="flex flex-wrap items-baseline gap-2 text-xs font-medium text-[var(--color-text)]">
+                  Trading Style
+                  <RequiredMark />
+                </legend>
+                <div role="radiogroup" aria-label="Trading Style" className="mt-1.5 flex flex-wrap gap-1.5">
+                  {STRATEGY_TYPES.map((type) => {
+                    const active = draft.strategyType === type.value;
                     return (
                       <button
-                        key={point.value}
+                        key={type.value}
                         type="button"
                         role="radio"
                         aria-checked={active}
-                        onClick={() => {
-                          apply({ startingPoint: point.value });
-                          if (point.value === "import") setImportPanel("explore");
-                        }}
-                        className={`flex min-w-0 items-start gap-2 rounded-lg border p-3 text-left transition-colors ${
-                          active
-                            ? "border-[var(--color-primary)]/55 bg-[var(--color-primary)]/8"
-                            : "border-[var(--color-border)] hover:border-[var(--color-border-hover)]"
-                        }`}
+                        title={type.hint}
+                        onClick={() => onStrategyType(type.value)}
+                        className={`rounded-full border px-3 py-1 text-[13px] transition-colors ${active ? CHIP_ON : CHIP_OFF}`}
                       >
-                        <span
-                          aria-hidden="true"
-                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${
-                            active
-                              ? "border-[var(--color-primary)]/55 text-[var(--color-primary)]"
-                              : "border-[var(--color-border)] text-[var(--color-text-muted)]"
-                          }`}
-                        >
-                          {point.value === "import" ? (
-                            <Upload className="h-3.5 w-3.5" />
-                          ) : (
-                            <Sparkles className="h-3.5 w-3.5" />
-                          )}
-                        </span>
-                        <span className="min-w-0">
-                          <span
-                            className={`block text-md font-semibold ${
-                              active ? "text-[var(--color-primary)]" : "text-[var(--color-text)]"
-                            }`}
-                          >
-                            {point.label}
-                          </span>
-                          <span className="mt-0.5 block text-[12px] leading-snug text-[var(--color-text-muted)]">
-                            {point.hint}
-                          </span>
-                        </span>
+                        {type.value}
                       </button>
                     );
                   })}
                 </div>
-
-                {draft.startingPoint === "import" && (
-                  <div className={`mt-2 min-w-0 p-3 ${CARD}`}>
-                    <div role="group" aria-label="Import from" className="flex flex-wrap gap-1.5">
-                      {(
-                        [
-                          { id: "explore", label: "From Learn" },
-                          { id: "paste", label: "Paste" },
-                          { id: "file", label: "File" },
-                        ] as const
-                      ).map((source) => (
-                        <button
-                          key={source.id}
-                          type="button"
-                          aria-pressed={importPanel === source.id}
-                          onClick={() => setImportPanel(source.id)}
-                          className={`rounded-full border px-2.5 py-1 text-[12.5px] transition-colors ${
-                            importPanel === source.id ? CHIP_ON : CHIP_OFF
-                          }`}
-                        >
-                          {source.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    {importPanel === "explore" && (
-                      <>
-                        <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-                          The 14 Botcamp agents of Learn (sample): pick one to fill the guide.
-                        </p>
-                        <ul className="mt-1.5 max-h-44 list-none overflow-y-auto p-0">
-                          {CATALOG_ITEMS.map((item) => (
-                            <li key={item.id}>
-                              <button
-                                type="button"
-                                onClick={() => applyCatalogItem(item)}
-                                className="w-full min-w-0 rounded px-2 py-1.5 text-left text-[12.5px] hover:bg-[var(--color-surface-hover)]"
-                              >
-                                <span className="font-medium text-[var(--color-text)]">{item.name}</span>
-                                <span className="ml-1.5 text-[var(--color-text-muted)]">
-                                  {item.fields.strategyType} · {item.fields.exchange}
-                                </span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-
-                    {importPanel === "paste" && (
-                      <>
-                        <textarea
-                          aria-label="Paste a bot description"
-                          rows={3}
-                          value={pasteText}
-                          onChange={(event) => setPasteText(event.target.value)}
-                          placeholder="Paste a description, a config snippet or notes from a chat…"
-                          className={`mt-2 ${TEXTAREA}`}
-                        />
-                        <div className="mt-2 flex items-center gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="soft"
-                            disabled={!pasteText.trim()}
-                            onClick={() => {
-                              setHowSuggested(false);
-                              apply({ howItWorks: pasteText.trim(), startingPoint: "import" });
-                              setPasteText("");
-                            }}
-                          >
-                            Use this text
-                          </Button>
-                          <span className="text-[11.5px] text-[var(--color-text-muted)]">
-                            It fills “How it works”; nothing is sent anywhere.
-                          </span>
-                        </div>
-                      </>
-                    )}
-
-                    {importPanel === "file" && (
-                      <>
-                        <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-                          Sample files only: nothing is uploaded in this demo.
-                        </p>
-                        <ul className="mt-1.5 list-none space-y-1.5 p-0">
-                          {IMPORT_FILES.map((file) => (
-                            <li
-                              key={file.id}
-                              className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-[var(--color-border)] px-2.5 py-2"
-                            >
-                              <span className="min-w-0">
-                                <span className="block truncate font-mono text-[12px] text-[var(--color-text)]">
-                                  {file.name}
-                                </span>
-                                <span className="block text-[11.5px] text-[var(--color-text-muted)]">
-                                  {file.detail}
-                                </span>
-                              </span>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                className="ml-auto"
-                                onClick={() => {
-                                  setHowSuggested(false);
-                                  apply({ howItWorks: file.howItWorks, startingPoint: "import" });
-                                }}
-                              >
-                                Import sample
-                              </Button>
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                  </div>
-                )}
+                <p className="mt-2 text-xs leading-snug text-[var(--color-text-muted)]">
+                  {strategyInfo(draft.strategyType)?.hint ??
+                    "Pick one: hover a chip for what it does, and its line appears here."}
+                </p>
               </fieldset>
             </div>
-          )}
-
-          {stepId === "style" && (
-            <fieldset className="min-w-0">
-              <legend className="sr-only">Trading Style</legend>
-              <div role="radiogroup" aria-label="Trading Style" className="flex flex-wrap gap-1.5">
-                {STRATEGY_TYPES.map((type, i) => {
-                  const active = draft.strategyType === type.value;
-                  return (
-                    <button
-                      key={type.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      title={type.hint}
-                      data-step-first={i === 0 ? "true" : undefined}
-                      onClick={() => onStrategyType(type.value)}
-                      className={`rounded-full border px-3 py-1 text-[13px] transition-colors ${active ? CHIP_ON : CHIP_OFF}`}
-                    >
-                      {type.value}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-2 text-xs leading-snug text-[var(--color-text-muted)]">
-                {strategyInfo(draft.strategyType)?.hint ??
-                  "Pick one: hover a chip for what it does, and its line appears here."}
-              </p>
-            </fieldset>
           )}
 
           {stepId === "markets" && (
