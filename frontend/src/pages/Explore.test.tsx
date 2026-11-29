@@ -73,14 +73,14 @@ afterEach(() => {
 });
 
 describe("Explore", () => {
-  it("renders four tabs — Get Started, Live Bots, Bots, What's new — with Get Started first", async () => {
+  it("renders four tabs — Live Bots, Bots, What's new, Get Started — and still lands on Get Started", async () => {
     renderAt("/explore");
     await flush();
     expect(tabs().map((t) => t.textContent?.replace(/\d+/g, "").trim())).toEqual([
-      "Get Started",
       "Live Bots",
       "Bots",
       "What's new",
+      "Get Started",
     ]);
     // No separate Strategies or Agents tab any more.
     const names = tabs().map((t) => t.textContent?.replace(/\d+/g, "").trim());
@@ -90,7 +90,8 @@ describe("Explore", () => {
     // What's new counts every post, Botcamp included.
     expect(tabNamed("What's new").textContent).toContain(String(NEWS.length));
     expect(panel().textContent).toContain("Get started");
-    expect(panel().textContent).toContain("Next livestream");
+    // The livestream card now lives on What's new, not here.
+    expect(panel().textContent).not.toContain("Next livestream");
     // Live now and Browse left this tab.
     expect(panel().textContent).not.toContain("Live now");
     expect(panel().textContent).not.toContain("Browse");
@@ -125,25 +126,35 @@ describe("Explore", () => {
     }
   });
 
-  it("moves tabs with the arrow, Home and End keys", async () => {
+  it("moves tabs with the arrow, Home and End keys in the new order", async () => {
     renderAt("/explore");
     await flush();
+    // Get Started is last now: the row clamps rather than wrapping.
     tabNamed("Get Started").focus();
     await act(async () => {
       tabNamed("Get Started").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    await flush();
+    expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
+
+    // Home lands on the new first tab, Live Bots, and takes focus with it.
+    await act(async () => {
+      tabNamed("Get Started").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
     });
     await flush();
     expect(tabNamed("Live Bots").getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(tabNamed("Live Bots"));
 
     await act(async () => {
-      tabNamed("Live Bots").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+      tabNamed("Live Bots").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     });
     await flush();
-    expect(tabNamed("What's new").getAttribute("aria-selected")).toBe("true");
+    expect(tabNamed("Bots").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tabNamed("Bots"));
 
+    // End reaches the last tab, which is Get Started again.
     await act(async () => {
-      tabNamed("What's new").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+      tabNamed("Bots").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
     });
     await flush();
     expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
@@ -384,6 +395,52 @@ describe("Explore", () => {
     expect(new Set(hrefs.filter((h) => h !== "#"))).toEqual(new Set([BOTCAMP_URL, ...CHANNELS.map((c) => c.url)]));
   });
 
+  it("puts Next livestream at the top of the right column with Follow under it", async () => {
+    renderAt("/explore?tab=news");
+    await flush();
+    const column = panel().querySelector('[aria-label="Follow the official channels"]')!.parentElement!;
+    const live = panel().querySelector('[aria-label="Next livestream"]') as HTMLElement;
+    expect(live).not.toBeNull();
+    expect(column.contains(live)).toBe(true);
+    expect(live.textContent).toContain("Next livestream");
+    expect(live.textContent).toContain("Set a reminder");
+    expect(live.textContent).toContain("Sample data");
+    // The livestream is the first thing in that column, and Follow follows it.
+    const follow = panel().querySelector('[aria-label="Follow the official channels"]') as HTMLElement;
+    expect(column.firstElementChild).toBe(live);
+    expect(live.compareDocumentPosition(follow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The timeline stays on the left, and it is the left-hand cell of the row.
+    const timeline = column.previousElementSibling as HTMLElement;
+    expect(timeline.tagName).toBe("ARTICLE");
+    expect(timeline.contains(live)).toBe(false);
+  });
+
+  it("draws the Live marker on the left and the kind as a Dashboard-style chip", async () => {
+    renderAt("/explore?tab=live-bots");
+    await flush();
+    const card = panel().querySelector('section[aria-label="Live bots"] article') as HTMLElement;
+    const header = card.querySelector("div") as HTMLElement;
+    const live = [...header.querySelectorAll("span")].find((s) => s.textContent?.trim() === "Live") as HTMLElement;
+    const chip = [...header.querySelectorAll("span")].find((s) =>
+      /^(Agent|Strategy)$/.test(s.textContent?.trim() ?? ""),
+    ) as HTMLElement;
+    expect(live).toBeTruthy();
+    expect(chip).toBeTruthy();
+    // Live is the left-hand item of the header; the chip sits on the right.
+    expect(header.firstElementChild).toBe(live);
+    expect(header.lastElementChild).toBe(chip);
+    // The chip is the Dashboard card's: rounded, gold tint, a 3px icon.
+    expect(chip.className).toContain("rounded-full");
+    expect(chip.className).toContain("border-[var(--color-primary)]/35");
+    expect(chip.querySelector("svg")?.getAttribute("class")).toContain("h-3");
+    expect(chip.textContent?.trim()).toBe(LIVE_NOW[0].type === "agent" ? "Agent" : "Strategy");
+    // One of each kind is on the page, and no plain type label is left above the name.
+    const labels = [...panel().querySelectorAll('section[aria-label="Live bots"] article')].map((c) =>
+      c.querySelector("h3")?.previousElementSibling?.lastElementChild?.textContent?.trim(),
+    );
+    expect(new Set(labels)).toEqual(new Set(["Agent", "Strategy"]));
+  });
+
   it("filters the What's new timeline by source", async () => {
     renderAt("/explore?tab=news");
     await flush();
@@ -439,7 +496,10 @@ describe("Explore", () => {
     renderAt("/explore?tab=news");
     await flush();
     const links = [...container.querySelectorAll("a[target='_blank']")];
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(CHANNELS.map((c) => c.url));
+    const hrefs = links.map((a) => a.getAttribute("href"));
+    // The livestream card adds a second YouTube link beside the Follow row.
+    expect(new Set(hrefs)).toEqual(new Set(CHANNELS.map((c) => c.url)));
+    expect(hrefs.filter((h) => h === CHANNELS[0].url)).toHaveLength(2);
     for (const link of links) expect(link.getAttribute("rel")).toBe("noopener noreferrer");
   });
 

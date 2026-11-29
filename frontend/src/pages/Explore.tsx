@@ -2,12 +2,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { MiniPriceChart } from "@/pages/dashboard/charts";
 
 import {
+  Bot,
   ExternalLink,
   Lock,
   MessageSquare,
   MessagesSquare,
   Play,
   Radio,
+  SlidersHorizontal,
   Users,
   Video,
   X,
@@ -62,11 +64,16 @@ type TabId = "overview" | "live-bots" | "bots" | "news";
 const LEGACY_TABS: Record<string, TabId> = { strategies: "bots", agents: "bots" };
 type NewsFilter = "all" | NewsItem["kind"];
 
+/**
+ * The order the page reads in: what is running, what can be run, what is new,
+ * then the lessons. Get Started stays the default tab when `?tab` is missing,
+ * so the first landing is still the lessons; only the row moved.
+ */
 const TABS: readonly { id: TabId; label: string; count?: number }[] = [
-  { id: "overview", label: "Get Started" },
   { id: "live-bots", label: "Live Bots", count: LIVE_NOW.length },
   { id: "bots", label: "Bots", count: STRATEGIES.length + AVAILABLE_AGENTS.length + HACKATHON_AGENTS.length },
   { id: "news", label: "What's new", count: NEWS.length },
+  { id: "overview", label: "Get Started" },
 ];
 
 const RISK_STYLE: Record<Strategy["risk"], string> = {
@@ -258,13 +265,11 @@ function StrategyRow({ strategy }: { strategy: Strategy }) {
 
 function OverviewPanel() {
   const [playing, setPlaying] = useState<Lesson | null>(null);
-  const when = LIVESTREAM.when.replace("Sample date: ", "");
-  const [date, time] = when.split(", ");
 
   return (
     <div className="pt-1">
       <SectionHead title="Get started" hint="Four short lessons. Play the video on a row." />
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[1.55fr_1fr]">
+      <div>
         <ul className={`${CARD} m-0 list-none p-0`}>
           {LESSONS.map((lesson) => (
             <li
@@ -288,34 +293,6 @@ function OverviewPanel() {
             </li>
           ))}
         </ul>
-
-        <article className="flex min-w-0 flex-col rounded-xl border border-[var(--color-primary)]/45 bg-[linear-gradient(160deg,color-mix(in_srgb,var(--color-primary)_9%,transparent),transparent)] px-4 py-3.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
-              Next livestream
-            </span>
-            <SampleBadge />
-          </div>
-          <p className="mt-2 text-[24px] font-bold leading-tight tracking-tight">{date}</p>
-          <p className="text-[14px] text-[var(--color-text-muted)]">{time}</p>
-          <p className="mt-2 text-[13px] leading-snug text-[var(--color-text-muted)]">{LIVESTREAM.why}</p>
-          <div className="mt-auto flex flex-wrap gap-2 pt-5">
-            <button
-              type="button"
-              className="inline-flex h-8 items-center justify-center rounded-md bg-[var(--color-primary)] px-3 text-[13px] font-semibold text-[var(--on-primary)]"
-            >
-              Set a reminder
-            </button>
-            <a
-              href={CHANNELS[0].url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-8 items-center justify-center gap-1 rounded-md border border-[var(--color-border)] px-3 text-[13px] font-semibold text-[var(--color-text)]"
-            >
-              YouTube <ExternalLink aria-hidden="true" className="h-3 w-3" />
-            </a>
-          </div>
-        </article>
       </div>
 
       {playing && <VideoDialog lesson={playing} onClose={() => setPlaying(null)} />}
@@ -440,19 +417,25 @@ function LiveAgentCard({ item }: { item: LiveNowCard }) {
   ];
   return (
     <article className="relative min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 pb-2 pt-4">
-      <div className="relative mb-0.5 flex items-center justify-center">
-        <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
-          {item.type === "agent" ? "Agent" : "Strategy"}
-        </span>
-        <span className="absolute right-0 top-0 flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--color-green)]">
+      <div className="mb-0.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--color-green)]">
           <i
             aria-hidden="true"
             className="h-2 w-2 rounded-full bg-[var(--color-green)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-green)_28%,transparent)]"
           />
           Live
         </span>
+        {/* The Dashboard card's type chip: same shape, tint and icons. */}
+        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-primary)]/35 bg-[var(--color-primary)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
+          {item.type === "agent" ? (
+            <Bot className="h-3 w-3" aria-hidden="true" />
+          ) : (
+            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+          )}
+          {item.type === "agent" ? "Agent" : "Strategy"}
+        </span>
       </div>
-      <h3 className="text-center text-[19px] font-bold tracking-tight">{item.name}</h3>
+      <h3 className="mt-1 text-center text-[19px] font-bold tracking-tight">{item.name}</h3>
       <div className="mt-2.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pb-3 tabular-nums">
         <div>
           <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">P&amp;L</span>
@@ -727,6 +710,48 @@ const CHANNEL_LINE: Record<Channel["kind"], string> = {
   reddit: "Community threads",
 };
 
+/**
+ * The next livestream, as a card: the same event and wording Get Started used
+ * to carry, now read where the timeline is. Sample data; the reminder and the
+ * channel link are UI only, like the rest of the showcase.
+ */
+function NextLivestreamCard() {
+  const when = LIVESTREAM.when.replace("Sample date: ", "");
+  const [date, time] = when.split(", ");
+  return (
+    <article
+      aria-label="Next livestream"
+      className="flex min-w-0 flex-col rounded-xl border border-[var(--color-primary)]/45 bg-[linear-gradient(160deg,color-mix(in_srgb,var(--color-primary)_9%,transparent),transparent)] px-4 py-3.5"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+          Next livestream
+        </span>
+        <SampleBadge />
+      </div>
+      <p className="mt-2 text-[24px] font-bold leading-tight tracking-tight">{date}</p>
+      <p className="text-[14px] text-[var(--color-text-muted)]">{time}</p>
+      <p className="mt-2 text-[13px] leading-snug text-[var(--color-text-muted)]">{LIVESTREAM.why}</p>
+      <div className="mt-auto flex flex-wrap gap-2 pt-5">
+        <button
+          type="button"
+          className="inline-flex h-8 items-center justify-center rounded-md bg-[var(--color-primary)] px-3 text-[13px] font-semibold text-[var(--on-primary)]"
+        >
+          Set a reminder
+        </button>
+        <a
+          href={CHANNELS[0].url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-8 items-center justify-center gap-1 rounded-md border border-[var(--color-border)] px-3 text-[13px] font-semibold text-[var(--color-text)]"
+        >
+          YouTube <ExternalLink aria-hidden="true" className="h-3 w-3" />
+        </a>
+      </div>
+    </article>
+  );
+}
+
 function NewsPanel() {
   const [filter, setFilter] = useState<NewsFilter>("all");
   const counts: Record<NewsFilter, number> = {
@@ -814,7 +839,10 @@ function NewsPanel() {
           </ol>
         </article>
 
-        <aside className={`${CARD} self-start p-4`} aria-label="Follow the official channels">
+        <div className="flex min-w-0 flex-col gap-3.5 self-start">
+        <NextLivestreamCard />
+
+        <aside className={`${CARD} p-4`} aria-label="Follow the official channels">
           <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Follow</h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">The official channels.</p>
           <ul className="m-0 mt-1 list-none p-0">
@@ -848,6 +876,7 @@ function NewsPanel() {
             is a placeholder.
           </p>
         </aside>
+        </div>
       </div>
       <p className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--color-border)] pt-2 text-[11.5px] text-[var(--color-text-muted)]">
         <SampleBadge />
