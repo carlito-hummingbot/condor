@@ -12,8 +12,9 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Bot, Send } from "lucide-react";
+import { Send } from "lucide-react";
 
+import { AssistantAvatar, AssistantBubble } from "@/components/chat/assistant";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -42,22 +43,10 @@ interface Entry {
   text: string;
 }
 
-const BUBBLE = "max-w-[92%] rounded-xl border px-3.5 py-2.5 text-[13.5px] leading-relaxed sm:max-w-[86%]";
-
-function AssistantAvatar() {
-  return (
-    <span
-      aria-hidden="true"
-      className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--color-primary)]/35 bg-[var(--color-primary)]/10 text-[var(--color-primary)]"
-    >
-      <Bot className="h-3.5 w-3.5" />
-    </span>
-  );
-}
 
 function OpeningMessage({ opening }: { opening: Opening }) {
   return (
-    <div className={`${BUBBLE} border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)]`}>
+    <AssistantBubble className="border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)]">
       <p>{opening.greeting}</p>
       <p className="mt-2 font-medium">{opening.scanLabel}</p>
       <ul className="mt-1 list-disc space-y-1 pl-5">
@@ -72,7 +61,7 @@ function OpeningMessage({ opening }: { opening: Opening }) {
         ))}
       </ul>
       <p className="mt-2">{opening.question}</p>
-    </div>
+    </AssistantBubble>
   );
 }
 
@@ -176,17 +165,17 @@ export default function ImproveChat({ userName, botName, tradingStyle, botType }
             </div>
           ) : entry.role === "user" ? (
             <div key={entry.id} className="flex justify-end">
-              <div className={`${BUBBLE} border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 text-[var(--color-text)]`}>
+              <AssistantBubble className="border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 text-[var(--color-text)]">
                 {entry.text}
-              </div>
+              </AssistantBubble>
             </div>
           ) : (
             <div key={entry.id} className="flex gap-2">
               <AssistantAvatar />
-              <div className={`${BUBBLE} border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)]`}>
+              <AssistantBubble className="border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)]">
                 <p>{entry.text}</p>
                 <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">{SAMPLE_REPLY_NOTE}</p>
-              </div>
+              </AssistantBubble>
             </div>
           ),
         )}
