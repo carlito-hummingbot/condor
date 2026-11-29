@@ -23,7 +23,7 @@ vi.mock("@/lib/auth", () => ({
 
 const { Dashboard } = await import("./Dashboard");
 const { Home } = await import("./Home");
-const { SAMPLE } = await import("./dashboard/sampleData");
+const { BTC_SNAPSHOT, SAMPLE } = await import("./dashboard/sampleData");
 const { isChatLink } = await import("@/lib/chatLinks");
 
 declare global {
@@ -267,6 +267,72 @@ describe("Dashboard", () => {
     expect(badges.length).toBeGreaterThanOrEqual(2);
     const news = [...container.querySelectorAll("article")].find((a) => a.textContent?.includes("Top News"));
     expect(news?.textContent).toContain("Sample data");
+  });
+
+  it("shows the real BTC snapshot on the meter, the timeframes and the hourly chart", async () => {
+    renderAt("/", <Dashboard />);
+    await flush();
+    const text = container.textContent ?? "";
+    const cards = [...container.querySelectorAll("article")];
+    const card = (title: string) => cards.find((a) => a.querySelector("h2")?.textContent?.startsWith(title));
+
+    const meter = card("BTC Meter")!;
+    const frames = card("BTC Price Timeframes")!;
+    const hourly = card("BTC hourly")!;
+    expect(meter).toBeTruthy();
+    expect(frames).toBeTruthy();
+    expect(hourly).toBeTruthy();
+
+    // The figures, as the widgets format them.
+    expect(meter.textContent).toContain(String(BTC_SNAPSHOT.meter.value));
+    expect(meter.textContent).toContain(BTC_SNAPSHOT.meter.label);
+    expect(frames.textContent).toContain("$58,716");
+    for (const change of BTC_SNAPSHOT.changes) {
+      expect(frames.textContent).toContain(`${change.pct >= 0 ? "+" : "-"}${Math.abs(change.pct).toFixed(1)}%`);
+    }
+
+    // The quiet line replaces "Live": a snapshot, named and dated.
+    expect(meter.textContent).toContain("Real BTC snapshot · Alternative.me Fear & Greed · 29 Nov 2026, 08:43 UTC");
+    expect(frames.textContent).toContain("Real BTC snapshot · Binance · 29 Nov 2026, 08:43 UTC");
+    expect(hourly.textContent).toContain("Real BTC snapshot · Binance · 29 Nov 2026, 08:43 UTC");
+    for (const widget of [meter, frames, hourly]) {
+      expect(widget.textContent).not.toContain("Live");
+      expect(widget.textContent).not.toContain("Sample data");
+    }
+    // The page badge and the other widgets still say sample data.
+    expect(text).toContain("Sample data");
+  });
+
+  it("keeps the snapshot's price, hourly close and 1h/24h changes in agreement", () => {
+    const { price, hourly, changes, meter, capturedAt, source } = BTC_SNAPSHOT;
+
+    expect(hourly).toHaveLength(48);
+    // The price is the last hourly close, rounded the way the card shows it.
+    expect(price).toBe(Math.round(hourly[hourly.length - 1]));
+
+    // The two short changes follow from those closes, to the one decimal shown.
+    const pct = (now: number, then: number) => Math.round((now / then - 1) * 1000) / 10;
+    expect(changes[0]).toEqual({ label: "1h", pct: pct(hourly[47], hourly[46]) });
+    expect(changes[1]).toEqual({ label: "24h", pct: pct(hourly[47], hourly[23]) });
+
+    // The meter is on its own 0-100 scale, the one the gauge draws.
+    expect(meter.value).toBeGreaterThanOrEqual(0);
+    expect(meter.value).toBeLessThanOrEqual(100);
+    expect(meter.label.length).toBeGreaterThan(0);
+    expect(meter.source).toContain("Alternative.me");
+
+    // The stamp is a real UTC instant, so the caption can be checked.
+    expect(capturedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect(Number.isNaN(Date.parse(capturedAt))).toBe(false);
+    expect(source).toBe("Binance");
+  });
+
+  it("fetches nothing: the snapshot is baked in", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    renderAt("/", <Dashboard />);
+    await flush();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 
   it("has no link that goes anywhere", async () => {
