@@ -45,7 +45,7 @@ export function StageGate({
 }: {
   /** The draft the stages are on: the selected bot. */
   draft: Draft;
-  /** Every bot in Projects: the picker offers the designed ones. */
+  /** Every bot on the Bots page: the picker offers the designed ones. */
   rows: Project[];
   /** The row for the selected bot, when there is one. */
   current: Project | null;
@@ -93,7 +93,10 @@ export function StageGate({
               </span>
             </p>
             <div className="mt-2">
-              <ProjectPicker rows={designed} current={current} onPick={onPick} onDesign={onDesign} />
+              {/* The list is the one control a stage keeps: it is how a user
+                  with nothing selected picks a bot. Starting a new one, or
+                  switching a selected one, belongs to the Bots page. */}
+              <ProjectPicker rows={designed} current={current} onPick={onPick} />
             </div>
           </div>
         )}

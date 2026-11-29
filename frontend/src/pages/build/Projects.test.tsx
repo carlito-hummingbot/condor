@@ -1,6 +1,6 @@
 /**
- * Build → Projects: the table, its status cells, and the two buttons that get
- * a user into a bot (its name, a stage cell) or into a new one.
+ * Build → Bots: the table, its status cells (plain text, not controls), and the
+ * two ways in — a bot's underlined name, or New bot.
  *
  * The rows come from the same `projectList` the page uses, so what is tested
  * here is the real list: the seeded sample bots, a saved draft, and the draft
@@ -34,7 +34,6 @@ async function flush() {
 function draw(rows: Project[], working: Draft, handlers = {}) {
   const props = {
     onOpen: vi.fn(),
-    onStage: vi.fn(),
     onNew: vi.fn(),
     ...handlers,
   };
@@ -79,7 +78,7 @@ afterEach(() => {
   container.remove();
 });
 
-describe("the Projects table", () => {
+describe("the Bots table", () => {
   it("has the five answer columns and one cell per stage", async () => {
     draw(projectList([], emptyDraft(), "Untitled"), emptyDraft());
     expect(cols()).toEqual([
@@ -96,7 +95,7 @@ describe("the Projects table", () => {
     ]);
   });
 
-  it("shows the seeded bots, each labelled Sample data", async () => {
+  it("shows the seeded bots without repeating Sample data under each name", async () => {
     draw(projectList([], emptyDraft(), "Untitled"), emptyDraft());
 
     const names = rows().map((row) => row.querySelector("th button")?.textContent);
@@ -106,33 +105,53 @@ describe("the Projects table", () => {
       "Range Grid v3",
       "Cross-Venue Arb v1",
     ]);
-    // Every row says it is not a real bot, and the empty draft is not listed.
-    expect(text().match(/Sample data/g)).toHaveLength(4);
+    // The page carries the one Sample data badge; the rows do not repeat it.
+    expect(text()).not.toContain("Sample data");
     expect(text()).not.toContain("Untitled");
   });
 
-  it("writes the status of each bot as text, not colour alone", async () => {
+  it("writes each status as plain text, with the word and a glyph", async () => {
     draw(projectList([], emptyDraft(), "Untitled"), emptyDraft());
 
-    // Designed only, backtested, dry-run, live: one bot per state.
-    expect(buttonNamed(/Stable Churn v1: Backtest, In progress/)).toBeTruthy();
-    expect(buttonNamed(/Funding Basis v2: Backtest, Done/)).toBeTruthy();
-    expect(buttonNamed(/Funding Basis v2: Dry Run, In progress/)).toBeTruthy();
-    expect(buttonNamed(/Range Grid v3: Deploy, In progress/)).toBeTruthy();
-    expect(buttonNamed(/Cross-Venue Arb v1: Improve, In progress/)).toBeTruthy();
-    expect(buttonNamed(/Stable Churn v1: Deploy, Not started/)).toBeTruthy();
+    const first = rows()[0];
+    const cells = [...first.querySelectorAll("td")].map((cell) => cell.textContent?.trim());
+    // Bot type, style, exchange, pairs, then the five stages.
+    expect(cells.slice(4)).toEqual([
+      "✓Done",
+      "›In progress",
+      "—Not started",
+      "—Not started",
+      "—Not started",
+    ]);
   });
 
-  it("opens a bot at its next stage from its name, and one stage from a cell", async () => {
+  it("makes no status cell a control: no button, no link, no tab stop", async () => {
+    draw(projectList([], emptyDraft(), "Untitled"), emptyDraft());
+
+    for (const row of rows()) {
+      for (const cell of row.querySelectorAll("td")) {
+        expect(cell.querySelector("button")).toBeNull();
+        expect(cell.querySelector("a")).toBeNull();
+        expect(cell.querySelector('[tabindex]')).toBeNull();
+        expect(cell.querySelector('[role="button"]')).toBeNull();
+      }
+    }
+  });
+
+  it("opens a bot from its underlined name, and offers no other control in the row", async () => {
     const list = projectList([], emptyDraft(), "Untitled");
     const props = draw(list, emptyDraft());
     const churn = list[0];
 
-    await click([...container.querySelectorAll("th button")][0]);
-    expect(props.onOpen).toHaveBeenCalledWith(churn);
+    const name = rows()[0].querySelector("th button")!;
+    expect(name.className).toContain("underline");
+    expect(name.className).toContain("focus-visible:ring");
+    expect(name.getAttribute("aria-label")).toBe("Open Stable Churn v1");
 
-    await click(buttonNamed(/Stable Churn v1: Dry Run/));
-    expect(props.onStage).toHaveBeenCalledWith(churn, "dry-run");
+    await click(name);
+    expect(props.onOpen).toHaveBeenCalledWith(churn);
+    // The row's only control is its name.
+    expect(rows()[0].querySelectorAll("button")).toHaveLength(1);
   });
 
   it("lists a saved draft and marks the draft the stages are on", async () => {

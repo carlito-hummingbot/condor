@@ -30,7 +30,7 @@ import {
   stageStates,
   type Project,
 } from "./projectModel";
-import type { Draft, StageId } from "./types";
+import type { Draft } from "./types";
 
 const TH =
   "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]";
@@ -40,28 +40,25 @@ export function Projects({
   rows,
   working,
   onOpen,
-  onStage,
   onNew,
 }: {
   rows: Project[];
   /** The draft the stages are on, so its row can say so. */
   working: Draft;
-  /** Open a bot where it stopped. */
+  /** Open a bot at the step it stopped on, and make it the one being worked on. */
   onOpen: (row: Project) => void;
-  /** Go to one stage for one bot. */
-  onStage: (row: Project, stage: StageId) => void;
   /** Start a fresh Design. */
   onNew: () => void;
 }) {
   return (
-    <section aria-labelledby="projects-heading" className="min-w-0">
+    <section aria-labelledby="bots-heading" className="min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="projects-heading" className="text-[16px] font-semibold text-[var(--color-text)]">
-            Projects
+          <h2 id="bots-heading" className="text-[16px] font-semibold text-[var(--color-text)]">
+            Bots
           </h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
-            Every bot you have worked on. A status cell opens that stage for that bot.
+            Every bot you have worked on. Open one by its name to carry on where it stopped.
           </p>
         </div>
         <Button onClick={onNew} className="shrink-0">
@@ -81,8 +78,8 @@ export function Projects({
         <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
           <table className="w-full min-w-[780px] border-collapse">
             <caption className="sr-only">
-              Bots you have worked on, with how far each one got in Design, Backtest, Dry Run,
-              Deploy and Improve.
+              Your bots, with how far each one got in Design, Backtest, Dry Run, Deploy and
+              Improve.
             </caption>
             <thead>
               <tr className="border-b border-[var(--color-border)]">
@@ -124,17 +121,13 @@ export function Projects({
                       <button
                         type="button"
                         onClick={() => onOpen(row)}
-                        className="text-left font-semibold text-[var(--color-text)] underline decoration-transparent underline-offset-2 hover:decoration-[var(--color-text-muted)]"
+                        aria-label={`Open ${row.name}`}
+                        className="rounded text-left font-semibold text-[var(--color-text)] underline decoration-[var(--color-text-muted)] underline-offset-2 hover:decoration-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
                       >
                         {row.name}
                       </button>
-                      {row.sample && (
-                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
-                          Sample data
-                        </span>
-                      )}
                       {current && (
-                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-green)]">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-green-strong)]">
                           · Working on
                         </span>
                       )}
@@ -153,13 +146,10 @@ export function Projects({
                       const state = states[stage];
                       return (
                         <td key={stage} className={`${TD} px-1.5`}>
-                          <button
-                            type="button"
-                            onClick={() => onStage(row, stage)}
-                            aria-label={`${row.name}: ${STAGE_LABEL[stage]}, ${STAGE_STATE_LABEL[state]}`}
-                            className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] hover:bg-[var(--color-surface-hover)] ${
+                          <span
+                            className={`inline-flex items-center gap-1 px-1 py-0.5 text-[11px] ${
                               state === "done"
-                                ? "font-semibold text-[var(--color-green)]"
+                                ? "font-semibold text-[var(--color-green-strong)]"
                                 : state === "in-progress"
                                   ? "font-semibold text-[var(--color-primary)]"
                                   : "text-[var(--color-text-muted)]"
@@ -167,7 +157,7 @@ export function Projects({
                           >
                             <span aria-hidden="true">{STAGE_STATE_MARK[state]}</span>
                             <span>{STAGE_STATE_LABEL[state]}</span>
-                          </button>
+                          </span>
                         </td>
                       );
                     })}

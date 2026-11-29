@@ -63,6 +63,11 @@
   --color-primary: hsl(var(--primary));
   --color-primary-hover: var(--hb-yellow);
   --color-green: hsl(var(--success));
+  /* The same green, darkened for *text* this small: `--color-green` is a fill
+     and an 11 px word in light mode measured 2.78:1 on the paper ground, under
+     the 4.5:1 a small word needs. Dark keeps one green; light gets the darker
+     step of the same hue. */
+  --color-green-strong: hsl(var(--success));
   --color-red: hsl(var(--error));
   --color-yellow: hsl(var(--warning));
 
@@ -143,6 +148,7 @@
   --color-primary: hsl(var(--primary));
   --color-primary-hover: var(--condor-gold-deep);
   --color-green: hsl(var(--success));
+  --color-green-strong: hsl(142 71% 30%);
   --color-red: hsl(var(--error));
   --color-yellow: hsl(var(--warning));
 

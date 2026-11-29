@@ -1,5 +1,5 @@
 /**
- * Build: the bots a user has worked on (Projects), then one bot's life —
+ * Build: the bots a user has worked on (Bots), then one bot's life —
  * Design, Backtest, Dry Run, Deploy — and Improve, which any live bot can be
  * taken into at any time.
  *
@@ -15,14 +15,12 @@
 
 import { X } from "lucide-react";
 
-import { Badge } from "@/components/ui/Badge";
 import { useCallback, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { BuildNav } from "./BuildNav";
 import { Projects } from "./Projects";
-import { designComplete, designedOnly, projectList } from "./projectModel";
-import { ProjectPicker } from "./ProjectPicker";
+import { designComplete, projectList } from "./projectModel";
 import { StageGate } from "./StageGate";
 import {
   draftName,
@@ -112,7 +110,7 @@ function seedFromLink(from: string | null, item: string | null, intent: string |
 /** The tabs: the overview first, then the four numbered stages and Improve. */
 export type BuildTab = "projects" | StageId;
 
-/** Projects is the front door: `/build` with no `?stage=` opens the overview. */
+/** Bots is the front door: `/build` with no `?stage=` opens the bots table. */
 function readTab(value: string | null): BuildTab {
   if (!value || value === "projects") return "projects";
   return readStage(value);
@@ -134,7 +132,6 @@ export function Build() {
   const from = params.get("from");
   const [discardAsk, setDiscardAsk] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
 
   const goTo = useCallback(
     (next: BuildTab) => {
@@ -158,7 +155,6 @@ export function Build() {
   // carries the same draft object.
   const current = rows.find((row) => row.draft === draft) ?? null;
   const selected = designComplete(draft);
-  const designedRows = designedOnly(rows);
   // The stages that work on one bot, and so sit behind the gate.
   const gatedStage = tab !== "projects" && tab !== "design";
 
@@ -319,40 +315,17 @@ export function Build() {
       )}
 
       <div className="mt-4">
-        {/* Which bot the stages are on. It appears once there is one — a
-            finished Design — and is the way to change it. */}
-        {tab !== "projects" && selected && (
-          <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
-            <span className="text-[var(--color-text-muted)]">Working on:</span>
-            <strong className="min-w-0 truncate font-semibold text-[var(--color-text)]">
-              {draftName(draft)}
-            </strong>
-            {current?.sample && <Badge tone="primary">Sample data</Badge>}
-            <button
-              type="button"
-              aria-expanded={pickerOpen}
-              onClick={() => setPickerOpen((open) => !open)}
-              className="rounded px-1.5 py-0.5 font-semibold text-[var(--color-primary)] underline decoration-[var(--color-primary)]/40 underline-offset-2 hover:bg-[var(--color-surface-hover)]"
-            >
-              {pickerOpen ? "Close" : "Change"}
-            </button>
-          </div>
-        )}
-        {tab !== "projects" && selected && pickerOpen && (
-          <div className="mb-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
-            <ProjectPicker
-              rows={designedRows}
-              current={current}
-              onPick={(row) => {
-                state.openProject(row.draft);
-                setPickerOpen(false);
-              }}
-              onDesign={() => {
-                setPickerOpen(false);
-                state.startNew();
-                goTo("design");
-              }}
-            />
+        {/* Which bot the stages are on, said plainly: Design names the draft it
+            is building ("New bot" until it has a name), and the four bot stages
+            name the selected bot. Switching bots happens on the Bots page. */}
+        {tab !== "projects" && (tab === "design" || selected) && (
+          <div data-working-on className="mb-3 text-center">
+            <p className="min-w-0 break-words text-xl font-bold tracking-tight text-[var(--color-primary)] sm:text-2xl">
+              {tab === "design" ? draft.title.trim() || "New bot" : draftName(draft)}
+            </p>
+            <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--color-green-strong)]">
+              Working on
+            </p>
           </div>
         )}
         <BuildNav tab={tab} onStage={goTo} />
@@ -413,10 +386,6 @@ export function Build() {
             onOpen={(row) => {
               state.openProject(row.draft);
               goTo(row.stage);
-            }}
-            onStage={(row, next) => {
-              state.openProject(row.draft);
-              goTo(next);
             }}
             onNew={() => {
               state.startNew();

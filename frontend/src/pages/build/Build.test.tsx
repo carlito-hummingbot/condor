@@ -79,6 +79,9 @@ const tabs = () => [...container.querySelectorAll('[role="tab"]')] as HTMLButton
 const tabNamed = (name: string) =>
   tabs().find((t) => t.textContent?.replace(/^\d+\s*/, "").trim() === name) as HTMLButtonElement;
 const where = () => container.querySelector('[data-testid="where"]')?.textContent ?? "";
+/** The bot name in the block above the stage bar, or null when it is not drawn. */
+const workingOnName = () =>
+  container.querySelector("[data-working-on] > :first-child")?.textContent?.trim() ?? null;
 const text = () => container.textContent ?? "";
 const button = (name: RegExp | string) =>
   [...container.querySelectorAll("button")].find((b) =>
@@ -101,19 +104,19 @@ afterEach(() => {
 });
 
 describe("Build shell", () => {
-  it("opens on Projects, then the four numbered stages, then an unnumbered Improve", async () => {
+  it("opens on Bots, then the four numbered stages, then an unnumbered Improve", async () => {
     renderAt("/build");
     await flush();
 
     expect(tabs().map((t) => t.textContent?.trim())).toEqual([
-      "Projects",
+      "Bots",
       "1 Design",
       "2 Backtest",
       "3 Dry Run",
       "4 Deploy",
       "Improve",
     ]);
-    expect(tabNamed("Projects").getAttribute("aria-selected")).toBe("true");
+    expect(tabNamed("Bots").getAttribute("aria-selected")).toBe("true");
     // An overview is not a stage: it has no number.
     expect(tabNamed("Design").getAttribute("aria-selected")).toBe("false");
     expect(text()).toContain("Sample data");
@@ -294,9 +297,15 @@ describe("Build shell", () => {
     expect(gated.hasAttribute("inert")).toBe(true);
     expect(gated.className).toContain("pointer-events-none");
 
-    // One way forward from nothing designed: design a bot.
-    await click(button("Design a new bot"));
-    expect(where()).toBe("/build?stage=design");
+    // The picker is the stage's one control; a new bot is made on the Bots page.
+    expect(button("Design a new bot")).toBeUndefined();
+    const pick = [...container.querySelectorAll("button")].find((b) =>
+      /^Use Range Grid v3/.test(b.getAttribute("aria-label") ?? ""),
+    );
+    await click(pick);
+    await flush();
+    expect(container.querySelector("[data-gated]")).toBeNull();
+    expect(workingOnName()).toBe("Range Grid v3");
   });
 
   it("offers the designed bots when there are some and none is selected", async () => {
@@ -319,7 +328,8 @@ describe("Build shell", () => {
     // The form is live, and the bot is the one the stages now work on.
     expect(container.querySelector("[data-gated]")).toBeNull();
     expect(readDraft()?.title).toBe("Stable Churn v1");
-    expect(text()).toContain("Working on:");
+    // The picker is gone: the bot is chosen, so the stage says whose it is.
+    expect(workingOnName()).toBe("Stable Churn v1");
   });
 
   it("shows the selected bot's designed settings above the stage", async () => {
@@ -341,10 +351,7 @@ describe("Build shell", () => {
   it("leaves Spreads out of the settings for a style that has none", async () => {
     renderAt("/build");
     await flush();
-    const pick = [...container.querySelectorAll("button")].find((b) =>
-      /^Funding Basis v2: Dry Run/.test(b.getAttribute("aria-label") ?? ""),
-    );
-    await click(pick);
+    await click(button(/^Funding Basis v2$/));
     await flush();
 
     expect(text()).toContain("Funding Basis v2");
@@ -352,25 +359,69 @@ describe("Build shell", () => {
     expect(text()).not.toContain("Spreads");
   });
 
-  it("keeps the selected bot across stages, and changes it from the stage bar", async () => {
+  it("keeps the selected bot across stages, and switches it only from the Bots page", async () => {
     renderAt("/build");
     await flush();
     await click(button(/^Cross-Venue Arb v1$/));
     expect(where()).toBe("/build?stage=improve");
     expect(readDraft()?.title).toBe("Cross-Venue Arb v1");
 
+    // The bot follows the stage, and the stage names it.
     await click(tabNamed("Backtest"));
     expect(text()).toContain("Draft: Cross-Venue Arb v1");
-    expect(text()).toContain("Working on:");
+    expect(workingOnName()).toBe("Cross-Venue Arb v1");
 
-    // Change: the picker lists the designed bots, and choosing one swaps the bot.
-    await click(button("Change"));
-    const other = [...container.querySelectorAll("button")].find((b) =>
-      /^Use Range Grid v3/.test(b.getAttribute("aria-label") ?? ""),
-    );
-    await click(other);
+    // No Change control inside a stage: the only switch is a name on Bots.
+    expect(button("Change")).toBeUndefined();
+
+    await click(tabNamed("Bots"));
+    await click(button(/^Range Grid v3$/));
     expect(readDraft()?.title).toBe("Range Grid v3");
-    expect(text()).toContain("Draft: Range Grid v3");
+    expect(workingOnName()).toBe("Range Grid v3");
+  });
+
+  it("says 'New bot' over Design until the draft has a name", async () => {
+    renderAt("/build?stage=design");
+    await flush();
+    expect(workingOnName()).toBe("New bot");
+
+    // A named, designed bot shows its title there instead.
+    sessionStorage.setItem(
+      "condor.build.draft.v1",
+      JSON.stringify({ ...emptyDraft(), title: "GateForum v1", designDone: true }),
+    );
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderAt("/build?stage=design");
+    await flush();
+    expect(workingOnName()).toBe("GateForum v1");
+  });
+
+  it("draws the working-on block as the name, then the words in green", async () => {
+    renderAt("/build");
+    await flush();
+    await click(button(/^Stable Churn v1$/));
+    await flush();
+
+    const block = container.querySelector("[data-working-on]")!;
+    expect(block).toBeTruthy();
+    const [name, label] = [...block.children] as HTMLElement[];
+    expect(name.textContent?.trim()).toBe("Stable Churn v1");
+    expect(name.className).toContain("text-[var(--color-primary)]");
+    expect(name.className).toContain("font-bold");
+    // Below the name, centered, green.
+    expect(label.textContent?.trim()).toBe("Working on");
+    expect(label.className).toContain("text-[var(--color-green-strong)]");
+    expect(label.className).toContain("uppercase");
+    expect(block.className).toContain("text-center");
+    // No Sample data in this block.
+    expect(block.textContent).not.toContain("Sample data");
+  });
+
+  it("never shows the working-on block on the Bots page", async () => {
+    renderAt("/build");
+    await flush();
+    expect(container.querySelector("[data-working-on]")).toBeNull();
   });
 
   it("opens Improve on the selected bot's chat, and starts a new one when the bot changes", async () => {
@@ -382,12 +433,12 @@ describe("Build shell", () => {
     expect(where()).toBe("/build?stage=improve");
     expect(text()).toContain("let's improve Cross-Venue Arb v1 (Arbitrage Strategy).");
 
-    // Changing the bot while Improve is open is a new conversation.
-    await click(button("Change"));
-    const other = [...container.querySelectorAll("button")].find((b) =>
-      /^Use Range Grid v3/.test(b.getAttribute("aria-label") ?? ""),
-    );
-    await click(other);
+    // Picking another bot on Bots and coming back is a new conversation.
+    await click(tabNamed("Bots"));
+    await click(button(/^Range Grid v3$/));
+    expect(where()).toBe("/build?stage=deploy");
+    await click(tabNamed("Improve"));
+    await flush();
     expect(text()).toContain("let's improve Range Grid v3 (Market Making Strategy).");
     expect(text()).not.toContain("let's improve Cross-Venue Arb v1");
   });
@@ -488,7 +539,7 @@ describe("Build shell", () => {
     expect(kept?.deployed).toBe(false);
   });
 
-  it("opens a bot from Projects where it stopped, and one stage from a status cell", async () => {
+  it("opens a bot from its name at the step it stopped on, and switches Working on", async () => {
     renderAt("/build");
     await flush();
 
@@ -497,16 +548,14 @@ describe("Build shell", () => {
     expect(where()).toBe("/build?stage=deploy");
     expect(text()).toContain("Draft: Range Grid v3");
     expect(readDraft()?.title).toBe("Range Grid v3");
+    expect(workingOnName()).toBe("Range Grid v3");
 
-    // A status cell goes to that stage with that bot, not the one on screen.
-    await click(tabNamed("Projects"));
-    const cell = [...container.querySelectorAll("button")].find((b) =>
-      /^Funding Basis v2: Dry Run/.test(b.getAttribute("aria-label") ?? ""),
-    );
-    await click(cell);
+    // Another name switches both the stage and the block.
+    await click(tabNamed("Bots"));
+    await click(button(/^Funding Basis v2$/));
     expect(where()).toBe("/build?stage=dry-run");
     expect(readDraft()?.title).toBe("Funding Basis v2");
-    expect(text()).toContain("Draft: Funding Basis v2");
+    expect(workingOnName()).toBe("Funding Basis v2");
   });
 
   it("starts a fresh Design from New bot on the overview", async () => {
@@ -519,13 +568,13 @@ describe("Build shell", () => {
     expect(readDraft()?.title).toBe("");
   });
 
-  it("goes back to the overview from the stage bar", async () => {
+  it("goes back to the bots table from the stage bar", async () => {
     renderAt("/build?stage=design");
     await flush();
 
-    await click(tabNamed("Projects"));
+    await click(tabNamed("Bots"));
     expect(where()).toBe("/build?stage=projects");
-    expect(tabNamed("Projects").getAttribute("aria-selected")).toBe("true");
+    expect(tabNamed("Bots").getAttribute("aria-selected")).toBe("true");
     expect(text()).toContain("Cross-Venue Arb v1");
   });
 

@@ -1,5 +1,5 @@
 /**
- * Build → Projects: every bot the user has worked on, and how far each got.
+ * Build → Bots: every bot the user has worked on, and how far each got.
  *
  * This is a view over state that already exists, not a second copy of it. A row
  * is one of:
