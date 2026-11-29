@@ -192,28 +192,39 @@ describe("Build shell", () => {
     expect(readDraft()?.designDone).toBe(true);
   });
 
-  it("offers to continue a draft that was already there, and starts clean on Start new", async () => {
+  it("no longer offers a Continue box: the Bots table is the way back in", async () => {
     sessionStorage.setItem(
       "condor.build.draft.v1",
-      JSON.stringify({ ...emptyDraft(), title: "GateForum v1", designDone: true }),
+      JSON.stringify({
+        ...emptyDraft(),
+        startingPoint: "scratch",
+        botKind: "strategy",
+        strategyType: "Market Making",
+        exchange: "Binance",
+        marketType: "Spot",
+        pairs: ["BTC-USDT"],
+        pairsText: "BTC-USDT",
+        pair: "BTC-USDT",
+        spreads: "0.1",
+        targetProfit: 1,
+        stopLoss: 2,
+        maxPositionsMode: "fixed",
+        maxPositions: 3,
+        title: "GateForum v1",
+        designDone: true,
+      }),
     );
     renderAt("/build");
     await flush();
 
-    expect(text()).toContain("Continue where you left off");
-    expect(text()).toContain("GateForum v1");
-
-    await click(button("Resume"));
+    expect(text()).not.toContain("Continue where you left off");
+    expect(button("Resume")).toBeUndefined();
+    expect(button("Start new")).toBeUndefined();
+    expect(button(/My drafts/)).toBeUndefined();
+    // The bot is still there, in the table, and opens from its name.
+    expect(tableRows().length).toBeGreaterThanOrEqual(1);
+    await click(button(/^GateForum v1$/));
     expect(where()).toBe("/build?stage=backtest");
-
-    // A fresh mount, the way a reload comes back to /build with no params.
-    act(() => root.unmount());
-    root = createRoot(container);
-    renderAt("/build");
-    await flush();
-    await click(button("Start new"));
-    expect(where()).toBe("/build?stage=design");
-    expect(text()).toContain("Draft: Untitled");
   });
 
   it("drops the finished Design chat when a new bot is started", async () => {
@@ -235,30 +246,16 @@ describe("Build shell", () => {
     expect(text()).toContain("fade the perp basis");
     expect(text()).toContain("Design notes");
 
-    // Start new is on the overview's resume card; a new bot, so the old
-    // conversation goes with the draft it belonged to.
+    // New bot is on the Bots page; a new bot, so the old conversation goes with
+    // the draft it belonged to.
     act(() => root.unmount());
     root = createRoot(container);
     renderAt("/build");
     await flush();
-    await click(button("Start new"));
+    await click(button(/New bot/));
     expect(text()).not.toContain("fade the perp basis");
     expect(text()).toContain("Where do you start?");
     expect(readDraft()?.title).toBe("");
-  });
-
-  it("asks Discard twice before dropping the draft", async () => {
-    sessionStorage.setItem(
-      "condor.build.draft.v1",
-      JSON.stringify({ ...emptyDraft(), title: "JEV v1" }),
-    );
-    renderAt("/build");
-    await flush();
-
-    await click(button("Discard"));
-    expect(text()).toContain("Discard this draft?");
-    await click(button("Discard"));
-    expect(text()).toContain("Draft: Untitled");
   });
 
   it("seeds the draft from Explore and shows where it came from", async () => {
@@ -364,8 +361,9 @@ describe("Build shell", () => {
   it("keeps the selected bot across stages, and switches it only from the Bots page", async () => {
     renderAt("/build");
     await flush();
+    // Cross-Venue Arb v1 is deployed, so its phase is Deploy (and says Live).
     await click(button(/^Cross-Venue Arb v1$/));
-    expect(where()).toBe("/build?stage=improve");
+    expect(where()).toBe("/build?stage=deploy");
     expect(readDraft()?.title).toBe("Cross-Venue Arb v1");
 
     // The bot follows the stage, and the stage names it.
@@ -432,7 +430,9 @@ describe("Build shell", () => {
 
     // Cross-Venue Arb v1 is an Arbitrage Strategy: the chat says so.
     await click(button(/^Cross-Venue Arb v1$/));
-    expect(where()).toBe("/build?stage=improve");
+    expect(where()).toBe("/build?stage=deploy");
+    await click(tabNamed("Improve"));
+    await flush();
     expect(text()).toContain("let's improve Cross-Venue Arb v1 (Arbitrage Strategy).");
 
     // Picking another bot on Bots and coming back is a new conversation.
@@ -479,20 +479,164 @@ describe("Build shell", () => {
     expect(saved.map((row: { title: string }) => row.title)).toContain("My own idea");
   });
 
-  it("lists a kept draft in My drafts and opens it", async () => {
+  it("lists a saved draft as a row, and opens it from its name", async () => {
     sessionStorage.setItem(
       "condor.build.drafts.v1",
       JSON.stringify([
-        { id: "draft-1", title: "GateForum v2", stage: "backtest", updated: "2 min ago", draft: { ...emptyDraft(), title: "GateForum v2" } },
+        {
+          id: "draft-1",
+          title: "GateForum v2",
+          stage: "backtest",
+          updated: "2 min ago",
+          draft: {
+            ...emptyDraft(),
+            startingPoint: "scratch",
+            botKind: "strategy",
+            strategyType: "Market Making",
+            exchange: "Binance",
+            marketType: "Spot",
+            pairs: ["BTC-USDT"],
+            pairsText: "BTC-USDT",
+            pair: "BTC-USDT",
+            spreads: "0.1",
+            targetProfit: 1,
+            stopLoss: 2,
+            maxPositionsMode: "fixed",
+            maxPositions: 3,
+            title: "GateForum v2",
+            designDone: true,
+          },
+        },
       ]),
     );
     renderAt("/build");
     await flush();
 
-    await click(button(/My drafts \(1\)/));
-    await click(button(/GateForum v2/));
+    expect(tableRows().filter((row) => row.textContent?.includes("GateForum v2"))).toHaveLength(1);
+    await click(button(/^GateForum v2$/));
     expect(where()).toBe("/build?stage=backtest");
     expect(text()).toContain("Draft: GateForum v2");
+  });
+
+  it("clones a bot from the Bots table and lands on Design with its answers", async () => {
+    renderAt("/build");
+    await flush();
+
+    // Stable Churn v1 is Market Making on Binance, fixed at 3 positions.
+    const clone = [...container.querySelectorAll("button")].find(
+      (b) => b.getAttribute("aria-label") === "Clone Stable Churn v1",
+    );
+    await click(clone);
+
+    // A new bot, named from the original, opened on Design step 1.
+    expect(where()).toBe("/build?stage=design");
+    expect(readDraft()?.title).toBe("Stable Churn v1 copy");
+    // Step 1 is already answered, so Next works at once.
+    expect(workingOnName()).toBe("Stable Churn v1 copy");
+    const next = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Next",
+    ) as HTMLButtonElement;
+    expect(next.disabled).toBe(false);
+    // The Design answers came across; nothing later did.
+    const copied = readDraft()!;
+    expect(copied.botKind).toBe("agent");
+    expect(copied.strategyType).toBe("Market Making");
+    expect(copied.exchange).toBe("Binance");
+    expect(copied.pairs).toEqual(["USDC-USDT"]);
+    expect(copied.maxPositionsMode).toBe("fixed");
+    expect(copied.startingPoint).toBe("scratch");
+    expect(copied.designDone).toBe(false);
+    expect(copied.backtestDone).toBe(false);
+    expect(copied.deployed).toBe(false);
+    // And it is its own row on the Bots page, beside the four samples.
+    await click(tabNamed("Bots"));
+    expect(tableRows()).toHaveLength(5);
+    expect(tableRows().filter((row) => row.textContent?.includes("Stable Churn v1 copy"))).toHaveLength(1);
+  });
+
+  it("numbers a second clone of the same bot", async () => {
+    renderAt("/build");
+    await flush();
+    const clone = () =>
+      [...container.querySelectorAll("button")].find(
+        (b) => b.getAttribute("aria-label") === "Clone Range Grid v3",
+      );
+    await click(clone());
+    await click(tabNamed("Bots"));
+    await click(clone());
+
+    expect(readDraft()?.title).toBe("Range Grid v3 copy 2");
+  });
+
+  it("deletes a bot from the table, asks first, and clears a selected one", async () => {
+    renderAt("/build");
+    await flush();
+
+    // Open a bot, come back, delete that very bot.
+    await click(button(/^Cross-Venue Arb v1$/));
+    await click(tabNamed("Bots"));
+    const open = [...container.querySelectorAll("button")].find(
+      (b) => b.getAttribute("aria-label") === "Delete Cross-Venue Arb v1",
+    )!;
+    open.focus();
+    await click(open);
+    await click([...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Delete"));
+
+    // Row gone, status said, and nothing is selected any more.
+    expect(tableRows()).toHaveLength(3);
+    expect(text()).toContain("Cross-Venue Arb v1 deleted");
+    expect(readDraft()?.title).toBe("");
+    // The stages now behave as they do with no bot: the gate is back.
+    await click(tabNamed("Backtest"));
+    expect(container.querySelector("[data-gated]")).toBeTruthy();
+    expect(workingOnName()).toBeNull();
+  });
+
+  it("keeps a deleted sample gone after a reload, until it is restored", async () => {
+    renderAt("/build");
+    await flush();
+    const x = [...container.querySelectorAll("button")].find(
+      (b) => b.getAttribute("aria-label") === "Delete Funding Basis v2",
+    )!;
+    x.focus();
+    await click(x);
+    await click([...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Delete"));
+
+    expect(tableRows()).toHaveLength(3);
+    expect(text()).toContain("Restore sample bots");
+
+    // A reload: same session, so the sample stays gone.
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderAt("/build");
+    await flush();
+    expect(tableRows()).toHaveLength(3);
+    expect(text()).not.toContain("Funding Basis v2");
+
+    // Restore brings all four back.
+    await click(button(/Restore sample bots/));
+    expect(tableRows()).toHaveLength(4);
+    expect(text()).toContain("Funding Basis v2");
+    expect(button(/Restore sample bots/)).toBeUndefined();
+  });
+
+  it("shows the empty state once every bot is deleted", async () => {
+    renderAt("/build");
+    await flush();
+
+    for (const name of ["Stable Churn v1", "Funding Basis v2", "Range Grid v3", "Cross-Venue Arb v1"]) {
+      const x = [...container.querySelectorAll("button")].find(
+        (b) => b.getAttribute("aria-label") === `Delete ${name}`,
+      )!;
+      x.focus();
+      await click(x);
+      await click([...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Delete"));
+    }
+
+    expect(tableRows()).toHaveLength(0);
+    expect(text()).toContain("No bots yet");
+    expect(button(/New bot/)).toBeTruthy();
+    expect(button(/Restore sample bots/)).toBeTruthy();
   });
 
   it("renders the stage that is on screen inside its tab panel", async () => {

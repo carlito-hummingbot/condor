@@ -108,6 +108,15 @@ export const BOTCAMP_SIGNED_IN_KEY = "botcampSignedIn";
 export const BUILD_DRAFTS_KEY = "condor.build.drafts.v1";
 export const BUILD_ORIGIN_KEY = "condor.build.origin.v1";
 
+/**
+ * The seeded showcase bots a person has deleted from the Bots table, by id.
+ *
+ * CLEARED, for the reason the draft is: it is a choice made while working, and
+ * the samples would otherwise come back to greet the next person on this tab.
+ * It has to outlive a reload, which is why it is a stored list and not state.
+ */
+export const BUILD_HIDDEN_SAMPLES_KEY = "condor.build.hidden-samples.v1";
+
 // ── KEPT keys ──
 //
 // Declared here and deliberately absent from SESSION_KEYS below, each with the

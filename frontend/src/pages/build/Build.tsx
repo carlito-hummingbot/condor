@@ -20,14 +20,21 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { BuildNav } from "./BuildNav";
 import { Projects } from "./Projects";
-import { designComplete, projectList } from "./projectModel";
+import {
+  cloneDraft,
+  copyName,
+  designComplete,
+  isWorking,
+  projectList,
+  WORKING_ID,
+} from "./projectModel";
 import { StageGate } from "./StageGate";
 import {
   draftName,
   emptyDraft,
-  reachedStage,
+  readHiddenSamples,
   readStage,
-  STAGE_LABEL,
+  writeHiddenSamples,
   STAGE_HINT,
 } from "./draftStore";
 import { findCatalogItem, findDashboardAgent, pickCatalogItem } from "./sample/catalog";
@@ -129,9 +136,7 @@ export function Build() {
   // opens the overview.
   const tab: BuildTab = linkSeed ? linkSeed.stage : readTab(params.get("stage"));
   const stage: StageId = tab === "projects" ? "design" : tab;
-  const from = params.get("from");
-  const [discardAsk, setDiscardAsk] = useState(false);
-  const [draftsOpen, setDraftsOpen] = useState(false);
+  const [hidden, setHidden] = useState<string[]>(() => readHiddenSamples());
 
   const goTo = useCallback(
     (next: BuildTab) => {
@@ -148,9 +153,7 @@ export function Build() {
   );
 
   const Stage = STAGE_COMPONENTS[stage];
-  const linked = from === "explore" || from === "dashboard";
-  const showResume = state.canResume && !linked && tab === "projects";
-  const rows = projectList(state.savedDrafts, draft, draftName(draft));
+  const rows = projectList(state.savedDrafts, draft, draftName(draft), hidden);
   // The selected bot is the draft the stages are on, so its row is the one that
   // carries the same draft object.
   const current = rows.find((row) => row.draft === draft) ?? null;
@@ -183,48 +186,6 @@ export function Build() {
             Draft: <strong className="font-semibold text-[var(--color-text)]">{draftName(draft)}</strong>
           </span>
           <span className="text-[11.5px] text-[var(--color-text-muted)]">Draft saved</span>
-          {state.savedDrafts.length > 0 && (
-            <div className="relative">
-              <button
-                type="button"
-                aria-expanded={draftsOpen}
-                onClick={() => setDraftsOpen((open) => !open)}
-                className="rounded-md border border-[var(--color-border)] px-2.5 py-1 text-[12px] font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
-              >
-                My drafts ({state.savedDrafts.length})
-              </button>
-              {draftsOpen && (
-                <ul className={`absolute right-0 z-20 mt-1 w-72 list-none p-1.5 ${CARD} shadow-xl`}>
-                  {state.savedDrafts.map((saved) => (
-                    <li key={saved.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-[12.5px]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          state.openSaved(saved.id);
-                          setDraftsOpen(false);
-                          goTo(saved.stage);
-                        }}
-                        className="min-w-0 flex-1 truncate text-left font-medium text-[var(--color-text)] hover:underline"
-                      >
-                        {saved.title}
-                        <span className="ml-1.5 font-normal text-[var(--color-text-muted)]">
-                          {STAGE_LABEL[saved.stage]} · {saved.updated}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${saved.title}`}
-                        onClick={() => state.deleteSaved(saved.id)}
-                        className="shrink-0 rounded p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-red)]"
-                      >
-                        <X aria-hidden="true" className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
         </div>
       </header>
 
@@ -249,68 +210,6 @@ export function Build() {
           >
             <X aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
-        </div>
-      )}
-
-      {showResume && (
-        <div className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 p-3 ${CARD}`}>
-          <p className="min-w-0 text-[13.5px] text-[var(--color-text)]">
-            Continue where you left off:{" "}
-            <strong className="font-semibold">{draftName(draft)}</strong>{" "}
-            <span className="text-[var(--color-text-muted)]">
-              ({STAGE_LABEL[reachedStage(draft)]})
-            </span>
-          </p>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => goTo(reachedStage(draft))}
-              className="rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--on-primary)]"
-            >
-              Resume
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                state.startNew();
-                goTo("design");
-              }}
-              className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
-            >
-              Start new
-            </button>
-            {discardAsk ? (
-              <span className="flex items-center gap-2 text-[12.5px]">
-                Discard this draft?
-                <button
-                  type="button"
-                  onClick={() => {
-                    state.discard();
-                    setDiscardAsk(false);
-                    goTo("design");
-                  }}
-                  className="rounded-md bg-[var(--color-red)]/15 px-2.5 py-1 font-semibold text-[var(--color-red)]"
-                >
-                  Discard
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDiscardAsk(false)}
-                  className="text-[var(--color-text-muted)] underline underline-offset-2"
-                >
-                  Keep
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setDiscardAsk(true)}
-                className="text-[12.5px] text-[var(--color-text-muted)] underline underline-offset-2 hover:text-[var(--color-red)]"
-              >
-                Discard
-              </button>
-            )}
-          </div>
         </div>
       )}
 
@@ -391,6 +290,33 @@ export function Build() {
             onNew={() => {
               state.startNew();
               goTo("design");
+            }}
+            hiddenSamples={hidden.length}
+            onRestoreSamples={() => {
+              setHidden([]);
+              writeHiddenSamples([]);
+            }}
+            onClone={(row) => {
+              // A new bot from this one's answers: its own row, Design step 1
+              // already answered, every later phase untouched.
+              const name = copyName(
+                row.name,
+                rows.map((other) => other.name),
+              );
+              state.openProject(cloneDraft(row.draft, name));
+              goTo("design");
+            }}
+            onDelete={(row) => {
+              // A deleted bot is gone from the list; if it was the one being
+              // worked on, the stages go back to "nothing selected".
+              if (isWorking(row, draft)) state.startNew();
+              if (row.sample) {
+                const next = [...new Set([...hidden, row.id])];
+                setHidden(next);
+                writeHiddenSamples(next);
+              } else if (row.id !== WORKING_ID) {
+                state.deleteSaved(row.id);
+              }
             }}
           />
         ) : gatedStage ? (

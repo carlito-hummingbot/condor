@@ -15,7 +15,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { emptyDraft, type SavedDraft } from "./draftStore";
 import { Projects } from "./Projects";
-import { WORKING_ID, isWorking, projectList, type Project } from "./projectModel";
+import {
+  WORKING_ID,
+  isWorking,
+  phaseOf,
+  projectList,
+  type Project,
+} from "./projectModel";
 import type { Draft } from "./types";
 
 declare global {
@@ -35,6 +41,10 @@ function draw(rows: Project[], working: Draft, handlers = {}) {
   const props = {
     onOpen: vi.fn(),
     onNew: vi.fn(),
+    onClone: vi.fn(),
+    onDelete: vi.fn(),
+    onRestoreSamples: vi.fn(),
+    hiddenSamples: 0,
     ...handlers,
   };
   act(() => {
@@ -79,7 +89,7 @@ afterEach(() => {
 });
 
 describe("the Bots table", () => {
-  it("has the five answer columns and one cell per stage", async () => {
+  it("has the answer columns, one phase, and the two row actions", async () => {
     draw(projectList([], emptyDraft(), "Untitled"), emptyDraft());
     expect(cols()).toEqual([
       "Name",
@@ -87,12 +97,41 @@ describe("the Bots table", () => {
       "Trading Style",
       "Exchange",
       "Pairs",
-      "Design",
-      "Backtest",
-      "Dry Run",
-      "Deploy",
-      "Improve",
+      "Phase",
+      "Clone",
+      "Delete",
     ]);
+    // The five stage columns are gone.
+    for (const gone of ["Design", "Backtest", "Dry Run", "Deploy", "Improve"]) {
+      expect(cols()).not.toContain(gone);
+    }
+  });
+
+  it("says the phase each bot is in, with a glyph and the word", async () => {
+    draw(projectList([], emptyDraft(), "Untitled"), emptyDraft());
+    const phase = (index: number) =>
+      rows()[index].querySelectorAll("td")[4].textContent?.replace(/\s+/g, " ").trim();
+
+    // Designed only, backtested, dry-run, live.
+    expect(phase(0)).toBe("›Backtest");
+    expect(phase(1)).toBe("›Dry Run");
+    expect(phase(2)).toBe("›Deploy");
+    // Deploy finished: the phase stays Deploy and says Live beside it.
+    expect(phase(3)).toBe("›DeployLive");
+  });
+
+  it("puts Improve in the Phase column only when Improve is the phase", async () => {
+    // A live bot whose deploy is done is "Deploy · Live", not "Improve".
+    const deployed = projectList([], emptyDraft(), "Untitled")[3];
+    expect(phaseOf(deployed.draft)).toEqual({ stage: "deploy", label: "Deploy", live: true });
+    // A bot designed and through the backtest is in Dry Run.
+    expect(phaseOf(projectList([], emptyDraft(), "Untitled")[1].draft)).toEqual({
+      stage: "dry-run",
+      label: "Dry Run",
+      live: false,
+    });
+    // Nothing finished: Design.
+    expect(phaseOf(emptyDraft())).toEqual({ stage: "design", label: "Design", live: false });
   });
 
   it("shows the seeded bots without repeating Sample data under each name", async () => {
@@ -110,35 +149,103 @@ describe("the Bots table", () => {
     expect(text()).not.toContain("Untitled");
   });
 
-  it("writes each status as plain text, with the word and a glyph", async () => {
+  it("makes the phase plain text and the only controls the name, Clone and Delete", async () => {
     draw(projectList([], emptyDraft(), "Untitled"), emptyDraft());
 
     const first = rows()[0];
-    const cells = [...first.querySelectorAll("td")].map((cell) => cell.textContent?.trim());
-    // Bot type, style, exchange, pairs, then the five stages.
-    expect(cells.slice(4)).toEqual([
-      "✓Done",
-      "›In progress",
-      "—Not started",
-      "—Not started",
-      "—Not started",
+    // The phase cell is text, not something to press.
+    const phaseCell = first.querySelectorAll("td")[4];
+    expect(phaseCell.querySelector("button")).toBeNull();
+    expect(phaseCell.querySelector("a")).toBeNull();
+    expect(phaseCell.querySelector("[tabindex]")).toBeNull();
+    // The row's controls: the name, its Clone and its Delete.
+    const labels = [...first.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+    expect(labels).toEqual([
+      "Open Stable Churn v1",
+      "Clone Stable Churn v1",
+      "Delete Stable Churn v1",
     ]);
   });
 
-  it("makes no status cell a control: no button, no link, no tab stop", async () => {
-    draw(projectList([], emptyDraft(), "Untitled"), emptyDraft());
+  it("clones a row from its icon", async () => {
+    const list = projectList([], emptyDraft(), "Untitled");
+    const props = draw(list, emptyDraft());
 
-    for (const row of rows()) {
-      for (const cell of row.querySelectorAll("td")) {
-        expect(cell.querySelector("button")).toBeNull();
-        expect(cell.querySelector("a")).toBeNull();
-        expect(cell.querySelector('[tabindex]')).toBeNull();
-        expect(cell.querySelector('[role="button"]')).toBeNull();
-      }
-    }
+    await click(buttonNamed(/^Clone Stable Churn v1$/));
+    expect(props.onClone).toHaveBeenCalledWith(list[0]);
   });
 
-  it("opens a bot from its underlined name, and offers no other control in the row", async () => {
+  it("asks before deleting, and cancelling keeps the row", async () => {
+    const list = projectList([], emptyDraft(), "Untitled");
+    const props = draw(list, emptyDraft());
+
+    // A real click focuses the X before it opens the dialog.
+    buttonNamed(/^Delete Stable Churn v1$/)!.focus();
+    await click(buttonNamed(/^Delete Stable Churn v1$/));
+
+    const dialog = container.querySelector('[role="alertdialog"]')!;
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.textContent).toContain("Delete Stable Churn v1?");
+    expect(dialog.textContent).toContain(
+      "This removes the bot from your Bots. This can't be undone.",
+    );
+    // Focus moved into the dialog, onto the safe answer.
+    expect(document.activeElement?.textContent?.trim()).toBe("Cancel");
+
+    await click(buttonNamed(/^Cancel$/));
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(props.onDelete).not.toHaveBeenCalled();
+    // And focus goes back to the X that opened it.
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Delete Stable Churn v1");
+    expect(rows()).toHaveLength(4);
+  });
+
+  it("closes on Escape and keeps the row", async () => {
+    const props = draw(projectList([], emptyDraft(), "Untitled"), emptyDraft());
+    buttonNamed(/^Delete Funding Basis v2$/)!.focus();
+    await click(buttonNamed(/^Delete Funding Basis v2$/));
+
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(props.onDelete).not.toHaveBeenCalled();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Delete Funding Basis v2");
+  });
+
+  it("deletes on confirm and says so politely", async () => {
+    const list = projectList([], emptyDraft(), "Untitled");
+    const props = draw(list, emptyDraft());
+
+    await click(buttonNamed(/^Delete Range Grid v3$/));
+    await click(buttonNamed(/^Delete$/));
+
+    expect(props.onDelete).toHaveBeenCalledWith(list[2]);
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+    const status = container.querySelector('[role="status"]')!;
+    expect(status.textContent).toBe("Range Grid v3 deleted");
+  });
+
+  it("offers 'Restore sample bots' only while a sample is hidden", async () => {
+    const list = projectList([], emptyDraft(), "Untitled");
+    const props = draw(list, emptyDraft(), { hiddenSamples: 2 });
+    await click(buttonNamed(/^Restore sample bots$/));
+    expect(props.onRestoreSamples).toHaveBeenCalled();
+
+    draw(list, emptyDraft(), { hiddenSamples: 0 });
+    expect(buttonNamed(/^Restore sample bots$/)).toBeUndefined();
+  });
+
+  it("leaves a hidden sample out, and brings it back on restore", async () => {
+    const all = projectList([], emptyDraft(), "Untitled");
+    const without = projectList([], emptyDraft(), "Untitled", ["sample-churn"]);
+    expect(all).toHaveLength(4);
+    expect(without.map((row) => row.id)).not.toContain("sample-churn");
+    expect(without).toHaveLength(3);
+    expect(projectList([], emptyDraft(), "Untitled", [])).toHaveLength(4);
+  });
+
+  it("opens a bot from its underlined name", async () => {
     const list = projectList([], emptyDraft(), "Untitled");
     const props = draw(list, emptyDraft());
     const churn = list[0];
@@ -150,8 +257,6 @@ describe("the Bots table", () => {
 
     await click(name);
     expect(props.onOpen).toHaveBeenCalledWith(churn);
-    // The row's only control is its name.
-    expect(rows()[0].querySelectorAll("button")).toHaveLength(1);
   });
 
   it("lists a saved draft and marks the draft the stages are on", async () => {
@@ -235,6 +340,15 @@ describe("the Bots table", () => {
     expect(cleared).toEqual(before);
   });
 
+  it("leaves a hidden sample out, and brings it back on restore", async () => {
+    const all = projectList([], emptyDraft(), "Untitled");
+    const without = projectList([], emptyDraft(), "Untitled", ["sample-churn"]);
+    expect(all).toHaveLength(4);
+    expect(without.map((row) => row.id)).not.toContain("sample-churn");
+    expect(without).toHaveLength(3);
+    expect(projectList([], emptyDraft(), "Untitled", [])).toHaveLength(4);
+  });
+
   it("drops the working row when the draft is empty and unnamed", async () => {
     const working = emptyDraft();
     const list = projectList([], working, "Untitled");
@@ -252,6 +366,8 @@ describe("the Bots table", () => {
     expect(text()).toContain("No bots yet");
     expect(container.querySelector("table")).toBeNull();
     expect(buttonNamed(/New bot/)).toBeTruthy();
+    // Nothing to restore when nothing was hidden.
+    expect(buttonNamed(/^Restore sample bots$/)).toBeUndefined();
   });
 
   it("scrolls inside its own box, and keeps the name column in view", async () => {

@@ -1,55 +1,73 @@
 /**
- * Build → Projects: the first tab, and the page's front door.
+ * Build → Bots: the first tab, and the page's front door.
  *
- * One row per bot the user has worked on, with the five stages as status cells
- * so the whole lifecycle of every bot reads at a glance. It is a table because
- * the question it answers is a comparison ("which of these is furthest along?"),
- * and a table keeps the columns lined up for the eye.
+ * One row per bot the user has worked on: what it is (name, type, style,
+ * exchange, pairs), the phase it is in now, and two small actions — clone it,
+ * or delete it. It is a table because the question it answers is a comparison
+ * ("which of these is furthest along?"), and a table lines the answers up.
  *
- * Every stage cell is a button to that stage for that bot, so the table is not
- * only an overview: it is the fastest way back into one bot's next step. The
- * name opens the bot where it stopped (`nextStage`).
+ * A name opens its bot at the phase it is in and makes it the one being worked
+ * on; the phase cell says the same stage in a word, so the two never disagree.
+ * Nothing else in a row is a control.
  *
- * The table is wider than a phone. It scrolls inside its own box rather than
- * making the page scroll sideways, and the name column stays put while the
- * stages scroll, so a row is never just a row of statuses with no owner.
+ * Cloning copies a bot's Design answers into a new bot and opens it on step 1;
+ * deleting asks first, in a real dialog, and can be undone for the seeded
+ * samples with "Restore sample bots" while any of them is hidden.
  *
- * Showcase only: sample bots are labelled, and nothing here calls the API.
+ * The table is wider than a phone: it scrolls inside its own box rather than
+ * making the page scroll sideways, and the name column stays put, so a row is
+ * never a set of actions with no owner.
+ *
+ * Showcase only: the seeded samples are labelled on the page, and nothing here
+ * calls the API.
  */
 
-import { Plus } from "lucide-react";
+import { Copy, Plus, X } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
-import { STAGE_LABEL, STAGES } from "./draftStore";
-import {
-  STAGE_STATE_LABEL,
-  STAGE_STATE_MARK,
-  isWorking,
-  stageStates,
-  type Project,
-} from "./projectModel";
+import { DeleteBotDialog } from "./DeleteBotDialog";
+import { isWorking, phaseOf, type Project } from "./projectModel";
 import type { Draft } from "./types";
 
 const TH =
   "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]";
 const TD = "whitespace-nowrap px-2 py-2 text-[12.5px] text-[var(--color-text)]";
+/** A row action: 44 px on a phone, 36 px from `sm` up. */
+const ICON_BUTTON =
+  "inline-flex h-11 w-11 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none sm:h-9 sm:w-9";
 
 export function Projects({
   rows,
   working,
+  hiddenSamples,
   onOpen,
   onNew,
+  onClone,
+  onDelete,
+  onRestoreSamples,
 }: {
   rows: Project[];
   /** The draft the stages are on, so its row can say so. */
   working: Draft;
-  /** Open a bot at the step it stopped on, and make it the one being worked on. */
+  /** How many seeded bots this session has hidden, for the Restore line. */
+  hiddenSamples: number;
+  /** Open a bot at the phase it is in, and make it the one being worked on. */
   onOpen: (row: Project) => void;
   /** Start a fresh Design. */
   onNew: () => void;
+  /** A new bot from this one's Design answers. */
+  onClone: (row: Project) => void;
+  /** Remove it, having asked. */
+  onDelete: (row: Project) => void;
+  /** Bring the seeded bots back. */
+  onRestoreSamples: () => void;
 }) {
+  const [confirming, setConfirming] = useState<Project | null>(null);
+  const [status, setStatus] = useState("");
+
   return (
     <section aria-labelledby="bots-heading" className="min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -76,10 +94,9 @@ export function Projects({
         </Card>
       ) : (
         <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
-          <table className="w-full min-w-[780px] border-collapse">
+          <table className="w-full min-w-[820px] border-collapse">
             <caption className="sr-only">
-              Your bots, with how far each one got in Design, Backtest, Dry Run, Deploy and
-              Improve.
+              Your bots, the phase each one is in, and the actions for each row.
             </caption>
             <thead>
               <tr className="border-b border-[var(--color-border)]">
@@ -98,16 +115,20 @@ export function Projects({
                 <th scope="col" className={TH}>
                   Pairs
                 </th>
-                {STAGES.map((stage) => (
-                  <th key={stage} scope="col" className={`${TH} px-1.5`}>
-                    {STAGE_LABEL[stage]}
-                  </th>
-                ))}
+                <th scope="col" className={TH}>
+                  Phase
+                </th>
+                <th scope="col" className={`${TH} text-center`}>
+                  Clone
+                </th>
+                <th scope="col" className={`${TH} text-center`}>
+                  Delete
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => {
-                const states = stageStates(row.draft);
+                const phase = phaseOf(row.draft);
                 const current = isWorking(row, working);
                 return (
                   <tr
@@ -142,31 +163,74 @@ export function Projects({
                           ? row.draft.pairs.join(", ")
                           : "—"}
                     </td>
-                    {STAGES.map((stage) => {
-                      const state = states[stage];
-                      return (
-                        <td key={stage} className={`${TD} px-1.5`}>
-                          <span
-                            className={`inline-flex items-center gap-1 px-1 py-0.5 text-[11px] ${
-                              state === "done"
-                                ? "font-semibold text-[var(--color-green-strong)]"
-                                : state === "in-progress"
-                                  ? "font-semibold text-[var(--color-primary)]"
-                                  : "text-[var(--color-text-muted)]"
-                            }`}
-                          >
-                            <span aria-hidden="true">{STAGE_STATE_MARK[state]}</span>
-                            <span>{STAGE_STATE_LABEL[state]}</span>
-                          </span>
-                        </td>
-                      );
-                    })}
+                    <td className={TD}>
+                      {/* The word, a glyph and a colour: never colour alone. */}
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--color-primary)]">
+                        <span aria-hidden="true">›</span>
+                        <span>{phase.label}</span>
+                      </span>
+                      {phase.live && (
+                        <span className="ml-1.5 text-[11px] font-semibold text-[var(--color-green-strong)]">
+                          Live
+                        </span>
+                      )}
+                    </td>
+                    <td className={`${TD} px-1 text-center`}>
+                      <button
+                        type="button"
+                        onClick={() => onClone(row)}
+                        aria-label={`Clone ${row.name}`}
+                        title="Clone"
+                        className={ICON_BUTTON}
+                      >
+                        <Copy aria-hidden="true" className="h-4 w-4" />
+                      </button>
+                    </td>
+                    <td className={`${TD} px-1 text-center`}>
+                      <button
+                        type="button"
+                        onClick={() => setConfirming(row)}
+                        aria-label={`Delete ${row.name}`}
+                        title="Delete"
+                        className={`${ICON_BUTTON} hover:text-[var(--color-red)]`}
+                      >
+                        <X aria-hidden="true" className="h-4 w-4" />
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+      )}
+
+      {hiddenSamples > 0 && (
+        <button
+          type="button"
+          onClick={onRestoreSamples}
+          className="mt-2 rounded text-[11.5px] text-[var(--color-text-muted)] underline underline-offset-2 hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
+        >
+          Restore sample bots
+        </button>
+      )}
+
+      {/* One polite line, so a screen reader hears what left the table. */}
+      <p role="status" className="mt-1 text-[11.5px] text-[var(--color-text-muted)]">
+        {status}
+      </p>
+
+      {confirming && (
+        <DeleteBotDialog
+          name={confirming.name}
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => {
+            const name = confirming.name;
+            setConfirming(null);
+            onDelete(confirming);
+            setStatus(`${name} deleted`);
+          }}
+        />
       )}
     </section>
   );

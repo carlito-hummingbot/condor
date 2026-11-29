@@ -11,7 +11,12 @@
  * is read off a screen.
  */
 
-import { BUILD_DRAFT_KEY, BUILD_DRAFTS_KEY, BUILD_ORIGIN_KEY } from "@/lib/sessionState";
+import {
+  BUILD_DRAFT_KEY,
+  BUILD_DRAFTS_KEY,
+  BUILD_HIDDEN_SAMPLES_KEY,
+  BUILD_ORIGIN_KEY,
+} from "@/lib/sessionState";
 
 import type { Draft, StageId } from "./types";
 
@@ -35,6 +40,7 @@ export const STAGE_HINT: Record<StageId, string> = {
 };
 
 const DRAFT_KEY = BUILD_DRAFT_KEY;
+const HIDDEN_KEY = BUILD_HIDDEN_SAMPLES_KEY;
 const LIST_KEY = BUILD_DRAFTS_KEY;
 const ORIGIN_KEY = BUILD_ORIGIN_KEY;
 
@@ -157,6 +163,15 @@ export function readDraft(): Draft | null {
 
 export function writeDraft(draft: Draft | null): void {
   writeJson(DRAFT_KEY, draft);
+}
+
+/** The seeded bots this session has deleted, so they stay gone on a reload. */
+export function readHiddenSamples(): string[] {
+  return readJson<string[]>(HIDDEN_KEY) ?? [];
+}
+
+export function writeHiddenSamples(ids: string[]): void {
+  writeJson(HIDDEN_KEY, ids);
 }
 
 export function readDrafts(): SavedDraft[] {
