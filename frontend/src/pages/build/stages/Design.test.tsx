@@ -15,13 +15,30 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { emptyDraft } from "../draftStore";
+import { openingMessage } from "../sample/designData";
 import type { Draft, StageId } from "../types";
 
-const prefs = vi.hoisted(() => ({ current: { profile: { display_name: "Ada" } } as Record<string, unknown> }));
+const prefs = vi.hoisted(() => ({
+  current: { profile: { display_name: "Ada" } } as Record<string, unknown>,
+  /** Hold the preferences request open, the way a cold load does. */
+  pending: false,
+  /** Make it fail, the way an unreachable server does. */
+  fail: false,
+}));
 
 vi.mock("@/lib/api", async (original) => {
   const actual = await original<typeof import("@/lib/api")>();
-  return { ...actual, api: { ...actual.api, getPreferences: async () => prefs.current } };
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      getPreferences: async () => {
+        if (prefs.pending) return new Promise(() => {});
+        if (prefs.fail) throw new Error("preferences unavailable");
+        return prefs.current;
+      },
+    },
+  };
 });
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ token: "t", user: { id: 1, username: "local", first_name: "Local", role: "admin" } }),
@@ -148,6 +165,62 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+/* ── The opening message says what the draft actually is ─────────────────── */
+
+describe("the assistant's opening message", () => {
+  const draft = (over: Partial<Draft>): Draft => ({
+    ...emptyDraft(),
+    botKind: "strategy",
+    startingPoint: "scratch",
+    title: "Wavy",
+    ...over,
+  });
+
+  it("names the pairs and a fixed number of positions", () => {
+    const bullets = openingMessage(
+      draft({
+        strategyType: "Market Making",
+        exchange: "Binance",
+        marketType: "Spot",
+        pairs: ["BTC-USDT", "ETH-USDT"],
+        pairsText: "BTC-USDT, ETH-USDT",
+        maxPositionsMode: "fixed",
+        maxPositions: 3,
+      }),
+    ).bullets!;
+    expect(bullets[1]).toBe("It trades BTC-USDT, ETH-USDT on Binance, holding 3 open positions.");
+  });
+
+  it("says the agent picks the pairs, and the budget sizes the positions, for Dynamic", () => {
+    const bullets = openingMessage(
+      draft({
+        strategyType: "Market Making",
+        exchange: "KuCoin",
+        marketType: "Spot",
+        pairsDynamic: true,
+        maxPositionsMode: "dynamic",
+      }),
+    ).bullets!;
+    expect(bullets[1]).toBe("It trades the pairs the agent picks on KuCoin, holding positions sized from your budget.");
+    // The old generic "up to 1 market and 3 open positions" is gone.
+    expect(bullets[1]).not.toContain("up to 1 market");
+  });
+
+  it("falls back to the pair and to 'still to be set' when Limits were not answered", () => {
+    const bullets = openingMessage(
+      draft({ strategyType: "Arbitrage", exchange: "Gate", marketType: "Spot", pair: "BTC-USDT" }),
+    ).bullets!;
+    expect(bullets[1]).toBe("It trades BTC-USDT on Gate, holding positions still to be set.");
+  });
+
+  it("keeps one position in the singular", () => {
+    const bullets = openingMessage(
+      draft({ strategyType: "Arbitrage", pair: "BTC-USDT", maxPositionsMode: "fixed", maxPositions: 1 }),
+    ).bullets!;
+    expect(bullets[1]).toContain("holding 1 open position.");
+  });
 });
 
 describe("Design wizard", () => {

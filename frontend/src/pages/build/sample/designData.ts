@@ -526,20 +526,33 @@ export interface ChatMessage {
   bullets?: string[];
 }
 
+/** What the bot trades, in the words the draft actually used. */
+function pairsPhrase(draft: Draft): string {
+  if (draft.pairsDynamic) return "the pairs the agent picks";
+  if (draft.pairs.length > 0) return draft.pairs.join(", ");
+  return draft.pair ?? "a pair to pick";
+}
+
+/** How many positions it may hold: a number when fixed, the budget when dynamic. */
+function positionsPhrase(draft: Draft): string {
+  if (draft.maxPositionsMode === "dynamic") return "positions sized from your budget";
+  if (draft.maxPositionsMode === "fixed" && draft.maxPositions !== null) {
+    return `${draft.maxPositions} open position${draft.maxPositions === 1 ? "" : "s"}`;
+  }
+  return "positions still to be set";
+}
+
 /** The assistant's first message: the draft in three bullets, one question. */
 export function openingMessage(draft: Draft): ChatMessage {
   const kind = draft.botKind === "agent" ? "agent" : "strategy";
   const info = strategyInfo(draft.strategyType);
   const venue = draft.exchange ?? "an exchange to pick";
-  const markets = `${draft.marketType ?? "—"} ${draft.pair ?? "—"}`;
   return {
     id: "opening",
     role: "assistant",
     bullets: [
       `A ${kind}: ${draft.strategyType ?? "type to pick"}, titled “${draft.title.trim() || "Untitled"}”.`,
-      `It trades ${markets} on ${venue}, up to ${draft.marketQty ?? 1} market${
-        (draft.marketQty ?? 1) === 1 ? "" : "s"
-      } and ${draft.maxPositions ?? 3} open position${(draft.maxPositions ?? 3) === 1 ? "" : "s"}.`,
+      `It trades ${pairsPhrase(draft)} on ${venue}, holding ${positionsPhrase(draft)}.`,
       `In your words: ${draft.howItWorks.trim() || `${info?.does ?? "it trades"} (no description yet).`}`,
     ],
     text:
