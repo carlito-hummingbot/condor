@@ -416,6 +416,28 @@ export function hasAnswers(draft: Draft): boolean {
 }
 
 /**
+ * Has the user answered anything past the starting point? Picking Import or
+ * Start from scratch is a door, not a draft: on its own it leaves Resume
+ * saying "No saved draft yet", because there is still nothing to continue.
+ */
+export function hasAnswersBeyondStart(draft: Draft): boolean {
+  return Boolean(
+    draft.botKind ||
+      draft.strategyType ||
+      draft.exchange ||
+      draft.marketType ||
+      draft.pairs.length > 0 ||
+      draft.pairsText.trim() ||
+      draft.spreads.trim() ||
+      draft.targetProfit !== null ||
+      draft.stopLoss !== null ||
+      draft.maxPositionsMode ||
+      draft.howItWorks.trim() ||
+      draft.title.trim(),
+  );
+}
+
+/**
  * The first step that still has a problem — where Resume drops the user, and
  * where a fresh wizard would start if it had answers but no place to go. All
  * steps complete means Review.

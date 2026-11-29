@@ -594,6 +594,18 @@ describe("Design wizard", () => {
     expect(resume.textContent).toContain("No saved draft yet");
   });
 
+  it("keeps Resume disabled when only the starting point was answered", async () => {
+    for (const point of ["import", "scratch"] as const) {
+      render({ startingPoint: point });
+      await flush();
+      const resume = radio("Resume")!;
+      expect(resume.disabled).toBe(true);
+      expect(resume.textContent).toContain("No saved draft yet");
+      act(() => root.unmount());
+      root = createRoot(container);
+    }
+  });
+
   it("enables Resume for a saved draft and lands on the first incomplete step", async () => {
     render({ startingPoint: "scratch", botKind: "strategy", strategyType: "Market Making", exchange: "Binance" });
     await flush();

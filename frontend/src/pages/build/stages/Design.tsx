@@ -29,7 +29,7 @@ import {
   DESIGN_STEPS,
   draftRows,
   firstIncompleteStep,
-  hasAnswers,
+  hasAnswersBeyondStart,
   EXCHANGES,
   findExchange,
   IMPORT_FILES,
@@ -307,7 +307,7 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
     setImportPanel("explore");
   };
 
-  const saved = hasAnswers(draft);
+  const saved = hasAnswersBeyondStart(draft);
   const stepId: DesignStepId = DESIGN_STEPS[step].id;
   const problems = stepProblems(draft, stepId);
   const canAdvance = problems.length === 0;
