@@ -12,7 +12,7 @@
  * activity feed. A stopped card is drawn muted, with no live indicator.
  */
 
-import { Bot, SlidersHorizontal, Square, Wand2 } from "lucide-react";
+import { Ban, Bot, SlidersHorizontal, Wand2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { AgentCard } from "./sampleData";
@@ -90,9 +90,12 @@ export function BotCard({
             onClick={() => onStop?.(agent)}
             aria-label={`Stop ${agent.title}`}
             title="Stop"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-red)]/10 hover:text-[var(--color-red)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none sm:h-9 sm:w-9"
+            /* Red at rest, so the one control on a live card reads as a stop
+               before it is hovered; the tint on hover lifts it further, and the
+               label and tooltip mean the colour is never the only signal. */
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[var(--color-red)] hover:bg-[var(--color-red)]/10 focus-visible:ring-2 focus-visible:ring-[var(--color-red)]/60 focus-visible:outline-none sm:h-9 sm:w-9"
           >
-            <Square aria-hidden="true" className="h-4 w-4" />
+            <Ban aria-hidden="true" className="h-4 w-4" />
           </button>
         ) : null}
       </div>

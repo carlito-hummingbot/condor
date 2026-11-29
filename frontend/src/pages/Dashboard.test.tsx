@@ -239,6 +239,43 @@ describe("Dashboard", () => {
     }
   });
 
+  it("draws the stop button with the red no-entry mark, not a square", async () => {
+    renderAt("/?tab=live-bots", <Dashboard />);
+    await flush();
+
+    const stop = container.querySelector('[aria-label="Stop Stable Churn"]') as HTMLElement;
+    // The icon: lucide's `ban` — a circle with a diagonal line through it.
+    expect(stop.querySelector("svg.lucide-ban")).not.toBeNull();
+    expect(stop.querySelector("svg.lucide-square")).toBeNull();
+    // Red at rest, from the theme's own token, and a faint red tint on hover.
+    expect(stop.className).toContain("text-[var(--color-red)]");
+    expect(stop.className).toContain("hover:bg-[var(--color-red)]/10");
+    // The size, name, tooltip and focus ring are unchanged.
+    expect(stop.className).toContain("h-11");
+    expect(stop.className).toContain("w-11");
+    expect(stop.className).toContain("sm:h-9");
+    expect(stop.className).toContain("sm:w-9");
+    expect(stop.className).toContain("focus-visible:ring-2");
+    expect(stop.getAttribute("aria-label")).toBe("Stop Stable Churn");
+    expect(stop.getAttribute("title")).toBe("Stop");
+    // Nothing is decorative-only: the mark is hidden from a reader, the label is not.
+    expect(stop.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("carries the same mark in the stop dialog's title row", async () => {
+    renderAt("/?tab=live-bots", <Dashboard />);
+    await flush();
+    await tap(container.querySelector('[aria-label="Stop GateForum"]'));
+
+    const dialog = container.querySelector('[role="alertdialog"]')!;
+    const title = dialog.querySelector("#stop-bot-title")!;
+    expect(title.textContent).toContain("Stop GateForum?");
+    const mark = title.querySelector("svg.lucide-ban")!;
+    expect(mark).toBeTruthy();
+    expect(mark.getAttribute("aria-hidden")).toBe("true");
+    expect(mark.getAttribute("class")).toContain("text-[var(--color-red)]");
+  });
+
   it("gives the Dashboard page's cards nothing at the top right", async () => {
     renderAt("/", <Dashboard />);
     await flush();

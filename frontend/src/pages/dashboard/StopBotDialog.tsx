@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useRef } from "react";
+import { Ban } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 
@@ -67,7 +68,12 @@ export function StopBotDialog({
         aria-describedby="stop-bot-line"
         className="w-full max-w-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xl"
       >
-        <h2 id="stop-bot-title" className="text-[15px] font-semibold text-[var(--color-text)]">
+        <h2
+          id="stop-bot-title"
+          className="flex items-center gap-1.5 text-[15px] font-semibold text-[var(--color-text)]"
+        >
+          {/* The button's own mark, at title size: decorative, the words say it. */}
+          <Ban aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-red)]" />
           Stop {name}?
         </h2>
         <p id="stop-bot-line" className="mt-1 text-[12.5px] text-[var(--color-text-muted)]">
