@@ -41,11 +41,24 @@ import { collectViewFacts, renderViewBlock } from "@/lib/viewFacts";
  * `ChatInput` binds ⌘M on `window`, so exactly one composer may be mounted at a
  * time, and hiding here is what guarantees it.
  *
+ * Also hidden on Learn (`/explore`) and Build (`/build`): both are browse-and-
+ * author pages whose cards and stage actions run to the bottom-right corner, so
+ * the launcher sat on top of the thing the page is for. Those pages have their
+ * own way into a conversation; a floating copy over them is a second, worse one.
+ *
  * It spent FEAT-104 reading a query parameter instead, because `/` mounted a
  * fleet overview too and that page has no composer of its own. The overview is
  * `/fleet` now, an ordinary page that keeps the bubble like every other one, so
  * the pathname answers the question again.
  */
+/**
+ * Where the launcher is not shown: the home (the chat itself), `/chat` and
+ * `/hub` (the same workspace), and the two pages whose bottom-right corner is
+ * content — Learn (`/explore`, including its `?tab=` views) and Build
+ * (`/build`, whose Deploy panel puts its primary action there).
+ */
+const HIDDEN_ON: ReadonlySet<string> = new Set(["/", "/chat", "/hub", "/explore", "/build"]);
+
 export function ChatBubble() {
   const chat = useChat();
   const { server } = useServer();
@@ -116,7 +129,9 @@ export function ChatBubble() {
   // Hooks above, bail-out below: `/agents/:slug` keeps the bubble, and so does
   // `/fleet`; the home loses it, and so does `/hub` — the same workspace with
   // the Hub in its column, where the conversation is one rail click away.
-  if (pathname === "/" || pathname === "/chat" || pathname === "/hub") return null;
+  // Learn and Build lose it too: their cards and stage actions sit in that
+  // corner, and the chat is one rail click away from both.
+  if (HIDDEN_ON.has(pathname)) return null;
 
   const toggle = (next: boolean) => {
     setOpen(next);
