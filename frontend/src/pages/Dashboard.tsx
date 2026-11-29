@@ -10,6 +10,7 @@ import { LiveBotsGrid, StoppedBotsSection } from "./dashboard/BotSections";
 import { ChartsPage } from "./dashboard/ChartsPage";
 import { StopBotDialog } from "./dashboard/StopBotDialog";
 import { BarChart, Gauge, PriceChart, Sparkline } from "./dashboard/charts";
+import { SentimentsPanel } from "./dashboard/SentimentsPanel";
 import { ALL_AGENTS, BTC_SNAPSHOT, SAMPLE, type AgentCard } from "./dashboard/sampleData";
 import {
   SEEDED_STOPPED_ID,
@@ -377,25 +378,11 @@ export function Dashboard() {
             <SampleBadge />
           </div>
           <p className="mb-3 text-[13px] text-[var(--color-text-muted)]">
-            Where the mood sits, sample only: the meter on the Dashboard is the price side of the same idea.
+            The readings a crypto desk checks for mood: fear and greed, altseason, dominance, derivatives
+            and flows. Sample numbers, nothing refreshes; the Fear &amp; Greed reading matches the meter on
+            the Dashboard.
           </p>
-          <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 md:grid-cols-2">
-            {SAMPLE.sentiments.map((row) => (
-              <li
-                key={row.source}
-                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3"
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-[13px] font-semibold">{row.source}</span>
-                  <b className={`whitespace-nowrap text-[13px] ${tone(row.score)}`}>
-                    {row.mood} {row.score > 0 ? "+" : ""}
-                    {row.score}
-                  </b>
-                </div>
-                <p className="mt-1 text-[12.5px] text-[var(--color-text-muted)]">{row.note}</p>
-              </li>
-            ))}
-          </ul>
+          <SentimentsPanel />
         </section>
       )}
 

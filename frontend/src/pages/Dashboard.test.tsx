@@ -162,7 +162,7 @@ describe("Dashboard", () => {
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("BTC-USDT");
 
     await click(named("Sentiments"));
-    expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Funding rates");
+    expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Altcoin Season");
 
     await click(named("News"));
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain(
