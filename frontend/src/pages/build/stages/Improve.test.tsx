@@ -137,6 +137,43 @@ describe("improve chat", () => {
     render(draft({ title: "" }));
     expect(text()).toContain("let's improve your bot (Market Making Strategy).");
   });
+
+  it("greets the selected bot, its own style and its kind", () => {
+    // The stage hands the chat the selected draft: nothing is hard-coded here.
+    render(
+      draft({
+        title: "Range Grid v3",
+        botKind: "agent",
+        strategyType: "Arbitrage",
+        exchange: "Gate",
+        pairs: ["BTC-USDT"],
+        pairsText: "BTC-USDT",
+      }),
+    );
+    expect(text()).toContain("Hi Algo Trader, let's improve Range Grid v3 (Arbitrage Agent).");
+    // Arbitrage is not Market Making, so the generic sample is used.
+    expect(text()).not.toContain("Repeated 'not enough budget' errors.");
+  });
+
+  it("does not print its own 'Improve' heading over the chat", () => {
+    render();
+    // The stage tab already says Improve; the heading is kept for the landmark.
+    const heading = container.querySelector("h1")!;
+    expect(heading.textContent).toBe("Improve");
+    expect(heading.className).toContain("sr-only");
+  });
+
+  it("starts a new conversation when the selected bot changes", async () => {
+    render();
+    // The chat is no longer at its opening: the user has said something.
+    await click(button("Go ahead with these"));
+    expect(text()).toContain("You: Go ahead with these");
+
+    // Another bot is selected while the stage stays open.
+    render(draft({ title: "Cross-Venue Arb v1", strategyType: "Arbitrage", botKind: "strategy" }));
+    expect(text()).toContain("let's improve Cross-Venue Arb v1 (Arbitrage Strategy).");
+    expect(text()).not.toContain("You: Go ahead with these");
+  });
 });
 
 describe("iterating", () => {

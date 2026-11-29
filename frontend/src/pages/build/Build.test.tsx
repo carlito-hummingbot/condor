@@ -342,6 +342,25 @@ describe("Build shell", () => {
     expect(text()).toContain("Draft: Range Grid v3");
   });
 
+  it("opens Improve on the selected bot's chat, and starts a new one when the bot changes", async () => {
+    renderAt("/build");
+    await flush();
+
+    // Cross-Venue Arb v1 is an Arbitrage Strategy: the chat says so.
+    await click(button(/^Cross-Venue Arb v1$/));
+    expect(where()).toBe("/build?stage=improve");
+    expect(text()).toContain("let's improve Cross-Venue Arb v1 (Arbitrage Strategy).");
+
+    // Changing the bot while Improve is open is a new conversation.
+    await click(button("Change"));
+    const other = [...container.querySelectorAll("button")].find((b) =>
+      /^Use Range Grid v3/.test(b.getAttribute("aria-label") ?? ""),
+    );
+    await click(other);
+    expect(text()).toContain("let's improve Range Grid v3 (Market Making Strategy).");
+    expect(text()).not.toContain("let's improve Cross-Venue Arb v1");
+  });
+
   it("needs a selected bot for Improve but not a finished Dry Run", async () => {
     // Designed only: Improve is reachable, as it is any live bot's stage.
     sessionStorage.setItem(

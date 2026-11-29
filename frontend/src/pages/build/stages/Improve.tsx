@@ -74,12 +74,14 @@ export default function Improve({ draft, setDraft, goTo }: StageProps) {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold text-[var(--color-text)]">
-            <Sparkles className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
-            Improve
-          </h1>
+          {/* The tab already says Improve; the heading stays for the landmark. */}
+          <h1 className="sr-only">Improve</h1>
+          <p className="text-sm font-semibold text-[var(--color-text)]">
+            <Sparkles className="mr-1.5 inline h-4 w-4 align-[-2px] text-[var(--color-primary)]" aria-hidden="true" />
+            {draftLine}
+          </p>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            {draftLine}. What the live bot did, how to make it better, and how to start the next version.
+            What the live bot did, how to make it better, and how to start the next version.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -94,7 +96,9 @@ export default function Improve({ draft, setDraft, goTo }: StageProps) {
       </header>
 
       {/* The chat: what to change, before the evidence behind it. */}
+      {/* The selected bot is this conversation: another bot starts a new one. */}
       <ImproveChat
+        key={`${title}|${draft.strategyType ?? ""}|${draft.botKind ?? ""}`}
         userName={userName}
         botName={title || "your bot"}
         tradingStyle={draft.strategyType ?? "Market Making"}
