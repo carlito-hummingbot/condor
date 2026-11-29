@@ -117,6 +117,15 @@ export const BUILD_ORIGIN_KEY = "condor.build.origin.v1";
  */
 export const BUILD_HIDDEN_SAMPLES_KEY = "condor.build.hidden-samples.v1";
 
+/**
+ * The Dashboard's stopped bots: which bot ids the user stopped, and when.
+ *
+ * CLEARED, for the reason the draft is: it says what this person did to their
+ * bots, not how the device is set up. Session-scoped, so the showcase survives a
+ * reload and a tab close puts the demo back the way it started.
+ */
+export const DASHBOARD_STOPPED_BOTS_KEY = "condor.dashboard.stopped-bots.v1";
+
 // ── KEPT keys ──
 //
 // Declared here and deliberately absent from SESSION_KEYS below, each with the

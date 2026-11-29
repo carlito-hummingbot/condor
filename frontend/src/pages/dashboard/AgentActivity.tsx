@@ -24,6 +24,7 @@ import {
   CircleAlert,
   Lightbulb,
   Sparkles,
+  Square,
   TriangleAlert,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -45,7 +46,7 @@ const cardId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-"
 
 const BULLET = "flex items-start gap-2 py-1 text-[12.5px] leading-snug";
 
-export function AgentActivity({ bot }: { bot: string }) {
+export function AgentActivity({ bot, stoppedAt }: { bot: string; stoppedAt?: number }) {
   const entries = ACTIVITY[cardId(bot)] ?? [];
   const shown = entries.filter((entry) => !entry.earlier);
   const earlier = entries.filter((entry) => entry.earlier);
@@ -92,6 +93,21 @@ export function AgentActivity({ bot }: { bot: string }) {
           </AssistantBubble>
           <div className="mt-1">
           <ul className="m-0 list-none p-0">
+            {/* A bot the user stopped says so first, in its own words. */}
+            {stoppedAt !== undefined && (
+              <li className={BULLET}>
+                <Square
+                  aria-hidden="true"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-text-muted)]"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold text-[var(--color-text)]">Stopped by you</span>{" "}
+                  <span className="whitespace-nowrap text-[11.5px] text-[var(--color-text-muted)]">
+                    · {stampFor(new Date(stoppedAt), now)}
+                  </span>
+                </span>
+              </li>
+            )}
             {shown.map(row)}
             {open && earlier.map(row)}
           </ul>

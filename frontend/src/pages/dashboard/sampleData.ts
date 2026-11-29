@@ -191,3 +191,29 @@ export const SAMPLE = {
     },
   ] satisfies AgentCard[],
 } as const;
+
+/**
+ * The one bot the Dashboard starts with already stopped, so the Stopped Bots
+ * section is not empty on first view. It is one of Build's own sample bots
+ * (`Range Grid v3`), so its Improve link opens that bot in Build rather than a
+ * stranger.
+ */
+export const STOPPED_SAMPLE: AgentCard = {
+  title: "Range Grid v3",
+  botKind: "strategy",
+  strategyType: "Market Making",
+  subtitle: "KuCoin (spot)",
+  pnl: 34.2,
+  pnlPct: 0.6,
+  realized: 51.8,
+  unrealized: -17.6,
+  pair: "SOL-USDT",
+  filledOrders: 512,
+  volume: 96_480,
+  agentStarted: "26-Nov-26 at 8:20 am",
+  totalRuntime: "2D 9H 10Mins",
+  pnlSeries: [51, 88, -40, 120, 64, -18, 30],
+};
+
+/** Every bot the Dashboard knows about: the three running ones, then the stopped one. */
+export const ALL_AGENTS: readonly AgentCard[] = [...SAMPLE.agents, STOPPED_SAMPLE];

@@ -11,7 +11,7 @@
  * (category, venue), so the sample stays consistent with the Explore page.
  */
 
-import { SAMPLE } from "@/pages/dashboard/sampleData";
+import { ALL_AGENTS } from "@/pages/dashboard/sampleData";
 import { AGENTS, STRATEGIES } from "@/pages/explore/sampleData";
 
 import type { BotKind, MarketType, StartingPoint, StrategyType } from "../types";
@@ -135,7 +135,7 @@ export function pickCatalogItem(
  * Explore rows do, and they are seeded as running bots: version 1, all stages
  * done, so "Improve" opens the last stage of the lifecycle.
  */
-export const DASHBOARD_AGENTS: readonly CatalogItem[] = SAMPLE.agents.map((card) => {
+export const DASHBOARD_AGENTS: readonly CatalogItem[] = ALL_AGENTS.map((card) => {
   const lower = card.subtitle.toLowerCase();
   return {
     id: card.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),

@@ -51,6 +51,14 @@ export const ACTIVITY: Record<string, readonly ActivityEntry[]> = {
     { tag: "Fill", text: "Covered 0.05 BTC-USDT at 95,880", minutesAgo: 1_500, earlier: true },
     { tag: "Error", text: "Gateway timeout, retried and filled", minutesAgo: 1_980, earlier: true },
   ],
+  "range-grid-v3": [
+    { tag: "Fill", text: "Bought 1.8 SOL-USDT at the lower band", minutesAgo: 1_080 },
+    { tag: "Issue", text: "Grid sat out of range for 40 minutes", minutesAgo: 1_320 },
+    { tag: "Insight", text: "Paid best when the price crossed the middle band", minutesAgo: 1_500 },
+    { tag: "Tip", text: "Add one more band on each side before restarting", minutesAgo: 1_740, improve: true },
+    { tag: "Fill", text: "Sold 1.2 SOL-USDT at the upper band", minutesAgo: 1_980 },
+    { tag: "Error", text: "Rejected order: not enough SOL", minutesAgo: 2_400, earlier: true },
+  ],
   jev: [
     { tag: "Fill", text: "Added 4.2 SOL-USDC to the pool", minutesAgo: 16 },
     { tag: "Issue", text: "Position out of range for 25 minutes", minutesAgo: 64 },
