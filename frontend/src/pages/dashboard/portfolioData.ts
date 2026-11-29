@@ -109,6 +109,67 @@ export function periodChange(values: readonly number[]): { usd: number; pct: num
   return { usd: last - first, pct: Math.round((last / first - 1) * 1000) / 10 };
 }
 
+/** A unit price: whole dollars for the big ones, cents above a dollar, and
+ *  three decimals for the coins that trade below it. */
+export function priceLabel(price: number): string {
+  const digits = price >= 1000 ? 0 : price >= 1 ? 2 : 3;
+  return usd(price, digits);
+}
+
+export interface VenueSlice {
+  symbol: string;
+  value: number;
+  color: string;
+}
+
+export interface Venue {
+  id: string;
+  name: string;
+  slices: readonly VenueSlice[];
+  total: number;
+}
+
+/**
+ * How each coin's value sits across the three venues. The two named weights
+ * come first and the third venue takes whatever is left of that coin, so the
+ * venues always add up to the portfolio exactly, whatever the rounding.
+ */
+const BINANCE: Record<string, number> = { BTC: 0.6, ETH: 0.55, USDT: 1, SOL: 0.4, HYPE: 0, XLM: 1, XRP: 1 };
+const HYPERLIQUID: Record<string, number> = { BTC: 0.4, ETH: 0, USDT: 0, SOL: 0, HYPE: 1, XLM: 0, XRP: 0 };
+
+export const EXCHANGES: readonly Venue[] = (() => {
+  const slices: Record<string, VenueSlice[]> = { binance: [], hyperliquid: [], okx: [] };
+  for (const h of HOLDINGS) {
+    const binance = Math.round(h.value * (BINANCE[h.symbol] ?? 0));
+    const hyperliquid = Math.round(h.value * (HYPERLIQUID[h.symbol] ?? 0));
+    const okx = h.value - binance - hyperliquid;
+    for (const [venue, value] of [
+      ["binance", binance],
+      ["hyperliquid", hyperliquid],
+      ["okx", okx],
+    ] as const) {
+      if (value > 0) slices[venue].push({ symbol: h.symbol, value, color: h.color });
+    }
+  }
+  return (
+    [
+      ["binance", "Binance"],
+      ["hyperliquid", "Hyperliquid"],
+      ["okx", "OKX"],
+    ] as const
+  ).map(([id, name]) => ({
+    id,
+    name,
+    slices: slices[id].sort((a, b) => b.value - a.value),
+    total: slices[id].reduce((sum, s) => sum + s.value, 0),
+  }));
+})();
+
+/** A slice's share of its own venue, to one decimal. */
+export function venuePct(venue: Venue, value: number): number {
+  return Math.round((value / venue.total) * 1000) / 10;
+}
+
 export function usd(n: number, digits = 0): string {
   return `$${n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }

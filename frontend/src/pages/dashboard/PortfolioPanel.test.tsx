@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { PortfolioPanel } from "./PortfolioPanel";
 import {
+  EXCHANGES,
   HOLDINGS,
   PERIODS,
   PERPS_VALUE,
@@ -18,8 +19,10 @@ import {
   SPOT_VALUE,
   allocationPct,
   periodChange,
+  priceLabel,
   series,
   usd,
+  venuePct,
 } from "./portfolioData";
 
 declare global {
@@ -63,8 +66,52 @@ describe("Portfolio", () => {
     expect(text()).toContain(usd(SPOT_VALUE));
     expect(text()).toContain(usd(PERPS_VALUE));
     expect(SPOT_VALUE + PERPS_VALUE).toBe(PORTFOLIO_TOTAL);
-    // Two drawings, each labelled for a screen reader.
-    expect(container.querySelectorAll('svg[role="img"]')).toHaveLength(2);
+    // Five drawings, each labelled for a screen reader: the value line and the
+    // four donuts (overall plus one per exchange).
+    expect(container.querySelectorAll('svg[role="img"]')).toHaveLength(5);
+  });
+
+  it("names the card Overall Allocation and shows a price per unit", () => {
+    render();
+    const cards = [...container.querySelectorAll("article")];
+    const overall = cards.find((c) => c.querySelector("h3")?.textContent?.startsWith("Overall Allocation"));
+    expect(overall).toBeTruthy();
+    // The old, ambiguous title is gone.
+    expect(cards.some((c) => c.querySelector("h3")?.textContent?.trim() === "Allocation")).toBe(false);
+
+    const headers = [...container.querySelectorAll("table th")].map((th) => th.textContent?.trim());
+    expect(headers).toEqual(["Asset", "Price", "Holdings", "Value", "Allocation", "24h"]);
+    // Each row shows that holding's own price, formatted for its size.
+    for (const h of HOLDINGS) expect(text()).toContain(priceLabel(h.price));
+    expect(priceLabel(58_716)).toBe("$58,716");
+    expect(priceLabel(0.372)).toBe("$0.372");
+  });
+
+  it("splits the portfolio across exchanges, and the venues add up", () => {
+    render();
+    expect(EXCHANGES).toHaveLength(3);
+    expect(EXCHANGES.map((v) => v.name)).toEqual(["Binance", "Hyperliquid", "OKX"]);
+
+    // Every venue's slices are its own total, and the three totals are the portfolio.
+    for (const venue of EXCHANGES) {
+      expect(venue.slices.length).toBeGreaterThan(0);
+      expect(venue.slices.reduce((sum, s) => sum + s.value, 0)).toBe(venue.total);
+      expect(text()).toContain(venue.name);
+      expect(text()).toContain(usd(venue.total));
+      for (const slice of venue.slices) {
+        expect(text()).toContain(`${venuePct(venue, slice.value).toFixed(1)}%`);
+      }
+    }
+    expect(EXCHANGES.reduce((sum, v) => sum + v.total, 0)).toBe(PORTFOLIO_TOTAL);
+
+    // No coin is invented or lost on the way: the venues' slices for a symbol
+    // add up to that holding's value.
+    for (const h of HOLDINGS) {
+      const across = EXCHANGES.flatMap((v) => v.slices).filter((s) => s.symbol === h.symbol);
+      expect(across.reduce((sum, s) => sum + s.value, 0)).toBe(h.value);
+    }
+    // Three exchange donuts beside the overall one.
+    expect(container.querySelectorAll('svg[role="img"][aria-label^="Allocation by value"]')).toHaveLength(4);
   });
 
   it("keeps the numbers consistent: value is units x price, shares sum to 100", () => {

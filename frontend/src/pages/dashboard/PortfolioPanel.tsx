@@ -8,6 +8,7 @@
 import { useState, type ReactNode } from "react";
 
 import {
+  EXCHANGES,
   HOLDINGS,
   PERIODS,
   PERPS_VALUE,
@@ -15,10 +16,13 @@ import {
   SPOT_VALUE,
   allocationPct,
   periodChange,
+  priceLabel,
   series,
   signedPct,
   usd,
+  venuePct,
   type PeriodId,
+  type VenueSlice,
 } from "./portfolioData";
 
 const UP = "text-[var(--color-green)]";
@@ -55,6 +59,7 @@ export function PortfolioPanel() {
   const change = periodChange(values);
   const perpsPct = Math.round((PERPS_VALUE / PORTFOLIO_TOTAL) * 100);
   const topThree = HOLDINGS.slice(0, 3).reduce((sum, h) => sum + allocationPct(h.value), 0);
+  const largestVenue = EXCHANGES.reduce((big, v) => (v.total > big.total ? v : big), EXCHANGES[0]);
 
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
@@ -117,9 +122,9 @@ export function PortfolioPanel() {
         </div>
       </Card>
 
-      <Card title="Allocation" className="md:col-span-1 xl:col-span-2">
+      <Card title="Overall Allocation" className="md:col-span-1 xl:col-span-2">
         <div className="flex items-center gap-4">
-          <Donut />
+          <Donut slices={HOLDINGS} total={PORTFOLIO_TOTAL} caption="total" />
           <ul className="min-w-0 flex-1 list-none p-0 text-[12.5px]">
             {HOLDINGS.map((h) => (
               <li key={h.symbol} className="flex items-baseline gap-2 py-[3px]">
@@ -152,6 +157,12 @@ export function PortfolioPanel() {
               {HOLDINGS.filter((h) => h.change24h > 0).length} of {HOLDINGS.length}
             </dd>
           </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <dt className="text-[var(--color-text-muted)]">Largest venue</dt>
+            <dd className="font-medium tabular-nums">
+              {largestVenue.name} {((largestVenue.total / PORTFOLIO_TOTAL) * 100).toFixed(1)}%
+            </dd>
+          </div>
         </dl>
       </Card>
 
@@ -159,16 +170,16 @@ export function PortfolioPanel() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <caption className="sr-only">
-              Holdings: asset, units held, dollar value, share of the portfolio and 24-hour change. A gain is
-              green with a plus sign, a loss red with a minus sign.
+              Holdings: asset, price per unit, units held, dollar value, share of the portfolio and 24-hour
+              change. A gain is green with a plus sign, a loss red with a minus sign.
             </caption>
             <thead>
               <tr className="border-b border-[var(--color-border)]">
-                {["Asset", "Holdings", "Value", "Allocation", "24h"].map((head, i) => (
+                {["Asset", "Price", "Holdings", "Value", "Allocation", "24h"].map((head, i) => (
                   <th
                     key={head}
                     scope="col"
-                    className={`px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] ${
+                    className={`px-1.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] sm:px-2 ${
                       i === 0 ? "text-left" : "text-right"
                     } ${head === "Holdings" || head === "Allocation" ? "hidden sm:table-cell" : ""}`}
                   >
@@ -180,7 +191,7 @@ export function PortfolioPanel() {
             <tbody>
               {HOLDINGS.map((h) => (
                 <tr key={h.symbol} className="border-b border-[var(--color-border)] last:border-0">
-                  <td className="whitespace-nowrap px-2 py-2">
+                  <td className="whitespace-nowrap px-1.5 py-2 sm:px-2">
                     <span className="flex items-center gap-2">
                       <span
                         aria-hidden="true"
@@ -199,13 +210,16 @@ export function PortfolioPanel() {
                       </span>
                     </span>
                   </td>
-                  <td className="hidden whitespace-nowrap px-2 py-2 text-right text-[12.5px] tabular-nums text-[var(--color-text-muted)] sm:table-cell">
+                  <td className="whitespace-nowrap px-1.5 py-2 text-right text-[12.5px] tabular-nums text-[var(--color-text-muted)] sm:px-2">
+                    {priceLabel(h.price)}
+                  </td>
+                  <td className="hidden whitespace-nowrap px-1.5 py-2 text-right text-[12.5px] tabular-nums text-[var(--color-text-muted)] sm:table-cell sm:px-2">
                     {h.qty.toLocaleString("en-US", { maximumFractionDigits: 4 })}
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2 text-right text-[12.5px] tabular-nums text-[var(--color-text)]">
+                  <td className="whitespace-nowrap px-1.5 py-2 text-right text-[12.5px] tabular-nums text-[var(--color-text)] sm:px-2">
                     {usd(h.value)}
                   </td>
-                  <td className="hidden px-2 py-2 sm:table-cell">
+                  <td className="hidden px-1.5 py-2 sm:table-cell sm:px-2">
                     <span className="flex items-center justify-end gap-2">
                       <span aria-hidden="true" className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-[var(--color-text-muted)]/15 sm:block">
                         <span
@@ -219,7 +233,7 @@ export function PortfolioPanel() {
                     </span>
                   </td>
                   <td
-                    className={`whitespace-nowrap px-2 py-2 text-right text-[12.5px] font-semibold tabular-nums ${
+                    className={`whitespace-nowrap px-1.5 py-2 text-right text-[12.5px] font-semibold tabular-nums sm:px-2 ${
                       h.change24h === 0 ? "text-[var(--color-text-muted)]" : h.change24h > 0 ? UP : DOWN
                     }`}
                   >
@@ -227,7 +241,10 @@ export function PortfolioPanel() {
                       "flat"
                     ) : (
                       <>
-                        <span aria-hidden="true">{h.change24h > 0 ? "▲" : "▼"}</span> {signedPct(h.change24h)}
+                        <span aria-hidden="true" className="hidden sm:inline">
+                          {h.change24h > 0 ? "▲" : "▼"}
+                        </span>{" "}
+                        {signedPct(h.change24h)}
                       </>
                     )}
                   </td>
@@ -237,6 +254,38 @@ export function PortfolioPanel() {
           </table>
         </div>
       </Card>
+
+      {EXCHANGES.map((venue) => (
+        <Card
+          key={venue.id}
+          title={venue.name}
+          aside={<span className="normal-case">Sample venue</span>}
+          className="md:col-span-1 xl:col-span-2"
+        >
+          <div className="flex items-center gap-3">
+            <Donut slices={venue.slices} total={venue.total} caption={venue.name} size="sm" />
+            <ul className="min-w-0 flex-1 list-none p-0 text-[12px]">
+              {venue.slices.map((slice) => (
+                <li key={slice.symbol} className="flex items-baseline gap-2 py-[2px]">
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: slice.color }}
+                  />
+                  <span className="min-w-[34px] font-medium text-[var(--color-text)]">{slice.symbol}</span>
+                  <span className="ml-auto tabular-nums text-[var(--color-text-muted)]">
+                    {venuePct(venue, slice.value).toFixed(1)}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="mt-2 text-[11.5px] leading-snug text-[var(--color-text-muted)]">
+            {usd(venue.total)} on {venue.name}, {((venue.total / PORTFOLIO_TOTAL) * 100).toFixed(1)}% of the
+            portfolio.
+          </p>
+        </Card>
+      ))}
     </div>
   );
 }
@@ -306,49 +355,72 @@ function ValueChart({
   );
 }
 
-/** Value by coin: one arc per holding, sized by its share, with the total in
- *  the middle so the drawing says what it is a share of. */
-function Donut() {
-  const R = 56;
+/** Value by coin: one arc per slice, sized by its share of `total`, with the
+ *  total in the middle so the drawing says what it is a share of. The overall
+ *  card passes the whole portfolio, an exchange card its own holdings. */
+function Donut({
+  slices,
+  total,
+  caption,
+  size = "md",
+}: {
+  slices: readonly VenueSlice[];
+  total: number;
+  caption: string;
+  size?: "md" | "sm";
+}) {
+  const box = size === "sm" ? 104 : 132;
+  const centre = box / 2;
+  const R = size === "sm" ? 43 : 56;
   const C = 2 * Math.PI * R;
   // Each slice starts where the ones before it end: the arcs are drawn as
   // dashes on one circle, so the offsets are cumulative lengths.
-  const offsets = HOLDINGS.map((_, i) =>
-    HOLDINGS.slice(0, i).reduce((sum, h) => sum + (h.value / PORTFOLIO_TOTAL) * C, 0),
-  );
+  const offsets = slices.map((_, i) => slices.slice(0, i).reduce((sum, s) => sum + (s.value / total) * C, 0));
   return (
-    <div className="relative h-[132px] w-[132px] shrink-0">
+    <div className={`relative shrink-0 ${size === "sm" ? "h-[104px] w-[104px]" : "h-[132px] w-[132px]"}`}>
       <svg
-        viewBox="0 0 132 132"
+        viewBox={`0 0 ${box} ${box}`}
         className="h-full w-full"
         role="img"
-        aria-label={`Allocation by value: ${HOLDINGS.map(
-          (h) => `${h.symbol} ${allocationPct(h.value).toFixed(1)}%`,
-        ).join(", ")}`}
+        aria-label={`Allocation by value: ${slices
+          .map((s) => `${s.symbol} ${((s.value / total) * 100).toFixed(1)}%`)
+          .join(", ")}`}
       >
-        <circle cx="66" cy="66" r={R} fill="none" stroke="var(--color-border)" strokeWidth="16" opacity="0.5" />
-        {HOLDINGS.map((h, i) => {
-          const len = (h.value / PORTFOLIO_TOTAL) * C;
+        <circle
+          cx={centre}
+          cy={centre}
+          r={R}
+          fill="none"
+          stroke="var(--color-border)"
+          strokeWidth="16"
+          opacity="0.5"
+        />
+        {slices.map((slice, i) => {
+          const len = (slice.value / total) * C;
           const drawn = Math.max(0, len - 2);
           return (
             <circle
-              key={h.symbol}
-              cx="66"
-              cy="66"
+              key={slice.symbol}
+              cx={centre}
+              cy={centre}
               r={R}
               fill="none"
-              stroke={h.color}
+              stroke={slice.color}
               strokeWidth="16"
               strokeDasharray={`${drawn} ${C - drawn}`}
               strokeDashoffset={-offsets[i]}
-              transform="rotate(-90 66 66)"
+              transform={`rotate(-90 ${centre} ${centre})`}
             />
           );
         })}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[15px] font-bold leading-none tracking-tight">{usd(PORTFOLIO_TOTAL)}</span>
-        <span className="mt-0.5 text-[10.5px] uppercase tracking-wider text-[var(--color-text-muted)]">total</span>
+        <span className={`font-bold leading-none tracking-tight ${size === "sm" ? "text-[12.5px]" : "text-[15px]"}`}>
+          {usd(total)}
+        </span>
+        <span className="mt-0.5 max-w-[92px] truncate text-[9.5px] uppercase tracking-wider text-[var(--color-text-muted)]">
+          {caption}
+        </span>
       </div>
     </div>
   );
