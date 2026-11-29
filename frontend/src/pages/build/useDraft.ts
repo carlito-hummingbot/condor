@@ -57,6 +57,13 @@ export interface BuildState {
   discard: () => void;
   /** True when the page should offer "Continue where you left off". */
   canResume: boolean;
+  /**
+   * Counts the times a different bot was put in front of the stages (New bot,
+   * Discard, or another bot picked). The stages key on it, so their own state —
+   * the Design guide's chat, the notes it left there — starts again with the
+   * draft instead of outliving it.
+   */
+  generation: number;
 }
 
 export function useDraft(linkSeed: Seed | null = null): BuildState {
@@ -75,6 +82,7 @@ export function useDraft(linkSeed: Seed | null = null): BuildState {
     linkSeed && !starter.blocked ? linkSeed.origin : readOrigin(),
   );
   const [savedDrafts, setSavedDrafts] = useState<SavedDraft[]>(() => readDrafts());
+  const [generation, setGeneration] = useState(0);
   // An entry point that met a draft with work in it waits for Replace / Keep both.
   const [pending, setPending] = useState<Seed | null>(() =>
     linkSeed && starter.blocked ? linkSeed : null,
@@ -103,6 +111,7 @@ export function useDraft(linkSeed: Seed | null = null): BuildState {
     setDraftState(seed.draft);
     setOrigin(seed.origin);
     setPending(null);
+    setGeneration((count) => count + 1);
   }, []);
 
   const replacePending = useCallback(() => {
@@ -140,16 +149,19 @@ export function useDraft(linkSeed: Seed | null = null): BuildState {
   const openProject = useCallback((next: Draft) => {
     setDraftState(next);
     setOrigin(null);
+    setGeneration((count) => count + 1);
   }, []);
 
   const startNew = useCallback(() => {
     setDraftState(emptyDraft());
     setOrigin(null);
+    setGeneration((count) => count + 1);
   }, []);
 
   const discard = useCallback(() => {
     setDraftState(emptyDraft());
     setOrigin(null);
+    setGeneration((count) => count + 1);
   }, []);
 
   const dismissOrigin = useCallback(() => setOrigin(null), []);
@@ -171,5 +183,6 @@ export function useDraft(linkSeed: Seed | null = null): BuildState {
     startNew,
     discard,
     canResume,
+    generation,
   };
 }

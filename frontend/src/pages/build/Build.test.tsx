@@ -211,6 +211,37 @@ describe("Build shell", () => {
     expect(text()).toContain("Draft: Untitled");
   });
 
+  it("drops the finished Design chat when a new bot is started", async () => {
+    sessionStorage.setItem(
+      "condor.build.draft.v1",
+      JSON.stringify({
+        ...emptyDraft(),
+        title: "GateForum v1",
+        designDone: true,
+        startingPoint: "scratch",
+        botKind: "strategy",
+        strategyType: "Market Making",
+        howItWorks: "fade the perp basis",
+      }),
+    );
+    // A finished draft opens on its chat, which quotes what the user wrote.
+    renderAt("/build?stage=design");
+    await flush();
+    expect(text()).toContain("fade the perp basis");
+    expect(text()).toContain("Design notes");
+
+    // Start new is on the overview's resume card; a new bot, so the old
+    // conversation goes with the draft it belonged to.
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderAt("/build");
+    await flush();
+    await click(button("Start new"));
+    expect(text()).not.toContain("fade the perp basis");
+    expect(text()).toContain("Where do you start?");
+    expect(readDraft()?.title).toBe("");
+  });
+
   it("asks Discard twice before dropping the draft", async () => {
     sessionStorage.setItem(
       "condor.build.draft.v1",

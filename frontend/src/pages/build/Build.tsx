@@ -427,6 +427,7 @@ export function Build() {
           // Backtest / Dry Run / Deploy / Improve work on one bot: until a
           // designed one is selected, the form is greyed out behind the gate.
           <StageGate
+            key={state.generation}
             draft={draft}
             rows={rows}
             current={current}
@@ -447,7 +448,7 @@ export function Build() {
             </div>
           </StageGate>
         ) : Stage ? (
-          <div data-stage={stage}>
+          <div data-stage={stage} key={state.generation}>
             <Stage draft={draft} setDraft={setDraft} goTo={goTo} />
           </div>
         ) : (
