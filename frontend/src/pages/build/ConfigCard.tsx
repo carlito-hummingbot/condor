@@ -25,7 +25,7 @@ const HIDDEN = new Set(["Starting point"]);
 
 export function ConfigCard({ draft, sample }: { draft: Draft; sample: boolean }) {
   const [open, setOpen] = useState(true);
-  const rows = draftAnswerRows(draft).filter((row) => !HIDDEN.has(row.label));
+  const rows = draftAnswerRows(draft, "start").filter((row) => !HIDDEN.has(row.label));
 
   return (
     <section

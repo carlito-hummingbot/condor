@@ -28,9 +28,14 @@ export interface DraftRow {
  * config card above Backtest / Dry Run / Deploy shows the same answers, in the
  * same order, as the box beside the wizard — one rule, two places.
  */
-export function draftAnswerRows(draft: Draft): DraftRow[] {
+export function draftAnswerRows(
+  draft: Draft,
+  /** The box pads its values to the right; a tight grid reads better flush left. */
+  chips: "end" | "start" = "end",
+): DraftRow[] {
   const pairs = parsePairs(draft.pairsText).valid;
   const spreads = parseSpreads(draft.spreads).valid;
+  const chipRow = chips === "end" ? "justify-end" : "justify-start";
   const rows: DraftRow[] = [
     {
       step: "starting",
@@ -58,7 +63,7 @@ export function draftAnswerRows(draft: Draft): DraftRow[] {
       value: draft.pairsDynamic ? (
         "Dynamic (chosen by the agent)"
       ) : pairs.length > 0 ? (
-        <span className="flex flex-wrap justify-end gap-1">
+        <span className={`flex flex-wrap gap-1 ${chipRow}`}>
           {pairs.map((pair) => (
             <span
               key={pair}
@@ -79,7 +84,7 @@ export function draftAnswerRows(draft: Draft): DraftRow[] {
       label: "Spreads",
       value:
         spreads.length > 0 ? (
-          <span className="flex flex-wrap justify-end gap-1">
+          <span className={`flex flex-wrap gap-1 ${chipRow}`}>
             {spreads.map((spread) => (
               <span
                 key={spread}

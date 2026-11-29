@@ -19,7 +19,6 @@
 
 import { Plus } from "lucide-react";
 
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
@@ -34,8 +33,8 @@ import {
 import type { Draft, StageId } from "./types";
 
 const TH =
-  "px-2.5 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]";
-const TD = "whitespace-nowrap px-2.5 py-2 text-[12.5px] text-[var(--color-text)]";
+  "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]";
+const TD = "whitespace-nowrap px-2 py-2 text-[12.5px] text-[var(--color-text)]";
 
 export function Projects({
   rows,
@@ -80,7 +79,7 @@ export function Projects({
         </Card>
       ) : (
         <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
-          <table className="w-full min-w-[840px] border-collapse">
+          <table className="w-full min-w-[780px] border-collapse">
             <caption className="sr-only">
               Bots you have worked on, with how far each one got in Design, Backtest, Dry Run,
               Deploy and Improve.
@@ -103,7 +102,7 @@ export function Projects({
                   Pairs
                 </th>
                 {STAGES.map((stage) => (
-                  <th key={stage} scope="col" className={TH}>
+                  <th key={stage} scope="col" className={`${TH} px-1.5`}>
                     {STAGE_LABEL[stage]}
                   </th>
                 ))}
@@ -122,22 +121,28 @@ export function Projects({
                       scope="row"
                       className={`${TD} sticky left-0 z-10 bg-[var(--color-surface)] font-normal`}
                     >
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onOpen(row)}
-                          className="text-left font-semibold text-[var(--color-text)] underline decoration-transparent underline-offset-2 hover:decoration-[var(--color-text-muted)]"
-                        >
-                          {row.name}
-                        </button>
-                        {row.sample && <Badge tone="primary">Sample data</Badge>}
-                        {current && <Badge tone="success">Working on</Badge>}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onOpen(row)}
+                        className="text-left font-semibold text-[var(--color-text)] underline decoration-transparent underline-offset-2 hover:decoration-[var(--color-text-muted)]"
+                      >
+                        {row.name}
+                      </button>
+                      {row.sample && (
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                          Sample data
+                        </span>
+                      )}
+                      {current && (
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-green)]">
+                          · Working on
+                        </span>
+                      )}
                     </th>
                     <td className={TD}>{row.draft.botKind === "agent" ? "Agent" : "Strategy"}</td>
                     <td className={TD}>{row.draft.strategyType ?? "—"}</td>
                     <td className={TD}>{row.draft.exchange ?? "—"}</td>
-                    <td className={TD}>
+                    <td className={`${TD} max-w-[130px] whitespace-normal`}>
                       {row.draft.pairsDynamic
                         ? "Dynamic"
                         : row.draft.pairs.length > 0
@@ -147,12 +152,12 @@ export function Projects({
                     {STAGES.map((stage) => {
                       const state = states[stage];
                       return (
-                        <td key={stage} className={TD}>
+                        <td key={stage} className={`${TD} px-1.5`}>
                           <button
                             type="button"
                             onClick={() => onStage(row, stage)}
                             aria-label={`${row.name}: ${STAGE_LABEL[stage]}, ${STAGE_STATE_LABEL[state]}`}
-                            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[12px] hover:bg-[var(--color-surface-hover)] ${
+                            className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] hover:bg-[var(--color-surface-hover)] ${
                               state === "done"
                                 ? "font-semibold text-[var(--color-green)]"
                                 : state === "in-progress"
