@@ -89,7 +89,10 @@ export function AgentActivity({ bot, stoppedAt }: { bot: string; stoppedAt?: num
         <AssistantAvatar />
         <div className="min-w-0 flex-1">
           <AssistantBubble className="border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)]">
-            <p>Here&rsquo;s what happened with {bot} lately.</p>
+            <p>
+              <span className="font-semibold text-[var(--color-text)]">Recent Logs:</span> what it ran
+              into lately.
+            </p>
           </AssistantBubble>
           <div className="mt-1">
           <ul className="m-0 list-none p-0">

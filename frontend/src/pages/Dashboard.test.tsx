@@ -188,7 +188,8 @@ describe("Dashboard", () => {
       // A labelled region, the assistant's opening line, real bullets.
       const region = card.querySelector(`section[aria-label="Recent activity for ${name}"]`);
       expect(region).toBeTruthy();
-      expect(region!.textContent).toContain(`what happened with ${name} lately.`);
+      expect(region!.textContent).toContain("Recent Logs:");
+      expect(region!.textContent).not.toContain("what happened");
       const bullets = [...region!.querySelectorAll("li")];
       expect(bullets.length).toBeGreaterThanOrEqual(4);
       expect(bullets.length).toBeLessThanOrEqual(6);
@@ -250,11 +251,10 @@ describe("Dashboard", () => {
     // Red at rest, from the theme's own token, and a faint red tint on hover.
     expect(stop.className).toContain("text-[var(--color-red)]");
     expect(stop.className).toContain("hover:bg-[var(--color-red)]/10");
-    // The size, name, tooltip and focus ring are unchanged.
+    // The red mark now sits beside the word, and the touch height is unchanged.
+    expect(stop.textContent?.trim()).toBe("Stop");
     expect(stop.className).toContain("h-11");
-    expect(stop.className).toContain("w-11");
     expect(stop.className).toContain("sm:h-9");
-    expect(stop.className).toContain("sm:w-9");
     expect(stop.className).toContain("focus-visible:ring-2");
     expect(stop.getAttribute("aria-label")).toBe("Stop Stable Churn");
     expect(stop.getAttribute("title")).toBe("Stop");
@@ -338,6 +338,47 @@ describe("Dashboard", () => {
     expect(container.querySelector('[role="alertdialog"]')).toBeNull();
     expect(liveNames()).toContain("Stable Churn");
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Stop Stable Churn");
+  });
+
+  it("says Live beside the dot on a running card, and Stop beside the mark", async () => {
+    renderAt("/?tab=live-bots", <Dashboard />);
+    await flush();
+
+    const live = container.querySelector('section[aria-label="Live bots"] article')!;
+    // Top left: the dot, then the word; the dot keeps its own label for a reader.
+    const dot = live.querySelector("[role='img']")!;
+    expect(dot.getAttribute("aria-label")).toBe("Live");
+    expect(live.textContent).toContain("Live");
+
+    // Top right: the red mark and the word together.
+    const stop = live.querySelector('[aria-label^="Stop "]') as HTMLElement;
+    expect(stop.textContent?.trim()).toBe("Stop");
+    expect(stop.querySelector("svg.lucide-ban")).not.toBeNull();
+  });
+
+  it("gives a stopped card both Improve and Re-deploy, and the live card neither", async () => {
+    renderAt("/?tab=live-bots", <Dashboard />);
+    await flush();
+
+    const live = container.querySelector('section[aria-label="Live bots"] article')!;
+    expect(live.querySelector('a[aria-label^="Improve "]')).toBeNull();
+    expect(live.querySelector('a[aria-label^="Re-deploy "]')).toBeNull();
+
+    await tap(container.querySelector('[aria-label="Stop Stable Churn"]'));
+    await tap(within(container.querySelector('[role="alertdialog"]')!, /^Stop bot$/));
+
+    const card = container.querySelector('section[aria-label="Stopped bots"] article:last-of-type')!;
+    const improve = card.querySelector('a[aria-label="Improve Stable Churn"]') as HTMLAnchorElement;
+    const redeploy = card.querySelector('a[aria-label="Re-deploy Stable Churn"]') as HTMLAnchorElement;
+    // Both are on the card, both underlined.
+    expect(improve).not.toBeNull();
+    expect(redeploy).not.toBeNull();
+    expect(improve.textContent).toContain("Improve");
+    expect(redeploy.textContent).toContain("Re-deploy");
+    expect(redeploy.className).toContain("underline");
+    // Improve still opens the Improve stage; Re-deploy opens Deploy for the same bot.
+    expect(improve.getAttribute("href")).toBe("/build?stage=improve&from=dashboard&item=stable-churn");
+    expect(redeploy.getAttribute("href")).toBe("/build?stage=deploy&from=dashboard&item=stable-churn");
   });
 
   it("moves a stopped bot to Stopped Bots, with its time, and says so", async () => {

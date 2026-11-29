@@ -64,7 +64,8 @@ describe("the activity feed", () => {
     // implicit roles, so the element and its label are what is checked here.
     const region = container.querySelector('section[aria-label="Recent activity for Stable Churn"]');
     expect(region).toBeTruthy();
-    expect(text()).toContain("what happened with Stable Churn lately.");
+    expect(text()).toContain("Recent Logs:");
+    expect(text()).not.toContain("what happened with");
     // The avatar is decorative: no label to read out.
     expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy();
   });

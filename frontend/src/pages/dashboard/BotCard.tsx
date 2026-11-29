@@ -12,7 +12,7 @@
  * activity feed. A stopped card is drawn muted, with no live indicator.
  */
 
-import { Ban, Bot, SlidersHorizontal, Wand2 } from "lucide-react";
+import { Ban, Bot, Rocket, SlidersHorizontal, Wand2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { AgentCard } from "./sampleData";
@@ -23,6 +23,10 @@ import { cardId, stoppedLabel } from "./stoppedBots";
 
 /** What a card's type chip says: the Design stage's two kinds, in words. */
 const KIND_LABEL: Record<AgentCard["botKind"], string> = { agent: "Agent", strategy: "Strategy" };
+
+/** The underlined text link both stopped-card controls use. */
+const LINK =
+  "inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11.5px] font-semibold text-[var(--color-primary)] underline decoration-[var(--color-primary)]/40 underline-offset-2 hover:decoration-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none";
 
 const toned = (value: number) =>
   value >= 0 ? "text-[var(--color-green-strong)]" : "text-[var(--color-red)]";
@@ -72,17 +76,30 @@ export function BotCard({
                 : "bg-[var(--color-green)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-green)_26%,transparent)]"
             }`}
           />
-          {stopped ? stoppedLabel(stoppedAt, now) : null}
+          {stopped ? stoppedLabel(stoppedAt, now) : "Live"}
         </span>
         {stopped ? (
-          <Link
-            to={`/build?stage=improve&from=dashboard&item=${encodeURIComponent(cardId(agent.title))}`}
-            aria-label={`Improve ${agent.title}`}
-            className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11.5px] font-semibold text-[var(--color-primary)] underline decoration-[var(--color-primary)]/40 underline-offset-2 hover:decoration-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
-          >
-            <Wand2 aria-hidden="true" className="h-3.5 w-3.5" />
-            Improve
-          </Link>
+          /* Two ways on from a stopped bot, both underlined: improve it, or take
+             it back through Deploy. Showcase only: the links go to Build, and
+             nothing here deploys anything. */
+          <span className="flex shrink-0 items-center gap-2.5">
+            <Link
+              to={`/build?stage=improve&from=dashboard&item=${encodeURIComponent(cardId(agent.title))}`}
+              aria-label={`Improve ${agent.title}`}
+              className={LINK}
+            >
+              <Wand2 aria-hidden="true" className="h-3.5 w-3.5" />
+              Improve
+            </Link>
+            <Link
+              to={`/build?stage=deploy&from=dashboard&item=${encodeURIComponent(cardId(agent.title))}`}
+              aria-label={`Re-deploy ${agent.title}`}
+              className={LINK}
+            >
+              <Rocket aria-hidden="true" className="h-3.5 w-3.5" />
+              Re-deploy
+            </Link>
+          </span>
         ) : onStop ? (
           <button
             type="button"
@@ -93,9 +110,10 @@ export function BotCard({
             /* Red at rest, so the one control on a live card reads as a stop
                before it is hovered; the tint on hover lifts it further, and the
                label and tooltip mean the colour is never the only signal. */
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[var(--color-red)] hover:bg-[var(--color-red)]/10 focus-visible:ring-2 focus-visible:ring-[var(--color-red)]/60 focus-visible:outline-none sm:h-9 sm:w-9"
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-semibold text-[var(--color-red)] hover:bg-[var(--color-red)]/10 focus-visible:ring-2 focus-visible:ring-[var(--color-red)]/60 focus-visible:outline-none sm:h-9"
           >
             <Ban aria-hidden="true" className="h-4 w-4" />
+            Stop
           </button>
         ) : null}
       </div>
