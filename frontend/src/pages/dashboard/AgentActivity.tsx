@@ -27,7 +27,6 @@ import {
   Square,
   TriangleAlert,
 } from "lucide-react";
-import { Link } from "react-router-dom";
 
 import { AssistantAvatar, AssistantBubble } from "@/components/chat/assistant";
 
@@ -44,7 +43,12 @@ const TAGS: Record<ActivityTag, { icon: typeof CircleAlert; tone: string }> = {
 /** The card's own id, the same one Build's Improve link uses. */
 const cardId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
-const BULLET = "flex items-start gap-2 py-1 text-[12.5px] leading-snug";
+/** One feed line: the time on the left (its own column from `sm` up), then the
+ *  icon and the words. The gap between the two is what makes the icons line up. */
+const BULLET =
+  "flex flex-col gap-0.5 py-1 text-[12.5px] leading-snug sm:flex-row sm:items-start sm:gap-4";
+/** The time column: wide enough for "Yesterday 16:05" and "Nov 27 15:35". */
+const TIME = "shrink-0 tabular-nums text-[11.5px] text-[var(--color-text-muted)] sm:w-[96px]";
 
 export function AgentActivity({ bot, stoppedAt }: { bot: string; stoppedAt?: number }) {
   const entries = ACTIVITY[cardId(bot)] ?? [];
@@ -60,22 +64,18 @@ export function AgentActivity({ bot, stoppedAt }: { bot: string; stoppedAt?: num
 
   const row = (entry: ActivityEntry) => {
     const { icon: Icon, tone } = TAGS[entry.tag];
+    const at = new Date(now.getTime() - entry.minutesAgo * 60_000);
     return (
       <li key={`${entry.tag}-${entry.minutesAgo}`} className={BULLET}>
-        <Icon aria-hidden="true" className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${tone}`} />
-        <span className="min-w-0 flex-1">
-          <span className="font-semibold text-[var(--color-text)]">{entry.tag}</span>{" "}
-          <span className="text-[var(--color-text)]">{entry.text}</span>{" "}
-          {entry.improve ? (
-            <Link
-              to={`/build?stage=improve&from=dashboard&item=${encodeURIComponent(cardId(bot))}`}
-              className="font-semibold text-[var(--color-primary)] underline decoration-[var(--color-primary)]/40 underline-offset-2 hover:decoration-[var(--color-primary)]"
-            >
-              Open Improve
-            </Link>
-          ) : null}{" "}
-          <span className="whitespace-nowrap text-[11.5px] text-[var(--color-text-muted)]">
-            · {stamp(entry)}
+        {/* The time first, as a real time element, so a reader hears when. */}
+        <time dateTime={at.toISOString()} className={TIME}>
+          {stamp(entry)}
+        </time>
+        <span className="flex min-w-0 flex-1 items-start gap-2">
+          <Icon aria-hidden="true" className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${tone}`} />
+          <span className="min-w-0">
+            <span className="font-semibold text-[var(--color-text)]">{entry.tag}</span>{" "}
+            <span className="text-[var(--color-text)]">{entry.text}</span>
           </span>
         </span>
       </li>
@@ -96,14 +96,16 @@ export function AgentActivity({ bot, stoppedAt }: { bot: string; stoppedAt?: num
             {/* A bot the user stopped says so first, in its own words. */}
             {stoppedAt !== undefined && (
               <li className={BULLET}>
-                <Square
-                  aria-hidden="true"
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-text-muted)]"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="font-semibold text-[var(--color-text)]">Stopped by you</span>{" "}
-                  <span className="whitespace-nowrap text-[11.5px] text-[var(--color-text-muted)]">
-                    · {stampFor(new Date(stoppedAt), now)}
+                <time dateTime={new Date(stoppedAt).toISOString()} className={TIME}>
+                  {stampFor(new Date(stoppedAt), now)}
+                </time>
+                <span className="flex min-w-0 flex-1 items-start gap-2">
+                  <Square
+                    aria-hidden="true"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-text-muted)]"
+                  />
+                  <span className="min-w-0 font-semibold text-[var(--color-text)]">
+                    Stopped by you
                   </span>
                 </span>
               </li>

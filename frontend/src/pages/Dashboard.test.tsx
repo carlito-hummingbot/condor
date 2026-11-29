@@ -193,10 +193,12 @@ describe("Dashboard", () => {
       expect(bullets.length).toBeGreaterThanOrEqual(4);
       expect(bullets.length).toBeLessThanOrEqual(6);
       for (const bullet of bullets) {
-        // Every bullet starts with one of the plain-word tags.
-        expect(bullet.textContent).toMatch(/^(Fill|Error|Issue|Insight|Tip) /);
-        // ... and carries a time.
-        expect(bullet.textContent).toMatch(/· (Today|Yesterday|[A-Z][a-z]{2} \d{1,2}) \d\d:\d\d/);
+        // Every bullet starts with its time, then one of the plain-word tags.
+        expect(bullet.firstElementChild?.tagName).toBe("TIME");
+        expect(bullet.querySelector("time")?.textContent).toMatch(
+          /^(Today|Yesterday|[A-Z][a-z]{2} \d{1,2}) \d\d:\d\d$/,
+        );
+        expect(bullet.textContent).toMatch(/(Fill|Error|Issue|Insight|Tip) /);
       }
       expect(region!.textContent).toContain("Updated just now · Sample data");
 
@@ -215,8 +217,8 @@ describe("Dashboard", () => {
       // No chart and no detail rows in the body: the feed replaced them.
       expect(card.querySelector("dl")).toBeNull();
       expect(card.querySelector('svg[role="img"][aria-label*="daily P&L"]')).toBeNull();
-      // No Improve control in the header: the feed's own Tip keeps that link.
-      const improve = [...card.querySelectorAll("button")].filter(
+      // Nothing in a live card — header or body — goes to Improve.
+      const improve = [...card.querySelectorAll("button, a")].filter(
         (b) => /Improve/.test(b.textContent ?? "") || /^Improve/.test(b.getAttribute("aria-label") ?? ""),
       );
       expect(improve).toHaveLength(0);

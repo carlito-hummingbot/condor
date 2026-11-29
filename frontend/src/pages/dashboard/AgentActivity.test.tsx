@@ -72,7 +72,7 @@ describe("the activity feed", () => {
   it("shows five one-line bullets, each tagged in plain words", () => {
     draw();
     expect(bullets()).toHaveLength(5);
-    const tags = bullets().map((b) => b.textContent?.match(/^(Fill|Error|Issue|Insight|Tip)/)?.[1]);
+    const tags = bullets().map((b) => b.textContent?.match(/(Fill|Error|Issue|Insight|Tip) /)?.[1]);
     expect(tags).toEqual(["Fill", "Issue", "Tip", "Insight", "Fill"]);
     for (const bullet of bullets()) {
       // Every line is short enough to read at a glance.
@@ -119,14 +119,49 @@ describe("the activity feed", () => {
     expect(text()).toContain("Updated just now · Sample data");
   });
 
-  it("points a Tip at that bot's Improve stage", () => {
+  it("keeps the Tip as plain text: no link into Build from the feed", () => {
     draw();
-    const link = [...container.querySelectorAll("a")].find((a) =>
-      /Open Improve/.test(a.textContent ?? ""),
-    );
-    expect(link?.getAttribute("href")).toBe(
-      "/build?stage=improve&from=dashboard&item=stable-churn",
-    );
+    expect(container.querySelector("a")).toBeNull();
+    expect(text()).not.toContain("Open Improve");
+    // The tip still says something useful.
+    expect(text()).toContain("Widen the spread when volatility is high");
+  });
+
+  it("puts each row's time first, then the icon and the words", () => {
+    draw();
+    for (const row of bullets()) {
+      const time = row.firstElementChild!;
+      expect(time.tagName).toBe("TIME");
+      expect(time.getAttribute("datetime")).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(time.textContent).toMatch(/^(Today|Yesterday|[A-Z][a-z]{2} \d{1,2}) \d\d:\d\d$/);
+      // The icon and the tag sit in the second cell, after the gap.
+      expect(row.children).toHaveLength(2);
+      expect(row.children[1].querySelector("svg")).toBeTruthy();
+    }
+  });
+
+  it("gives the stopped row the same time-first shape", () => {
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <AgentActivity bot="Stable Churn" stoppedAt={NOW.getTime() - 60 * 60_000} />
+        </MemoryRouter>,
+      );
+    });
+    const first = bullets()[0];
+    expect(first.firstElementChild?.tagName).toBe("TIME");
+    expect(first.textContent).toContain("Stopped by you");
+    // Six rows: the stop plus the five shown.
+    expect(bullets()).toHaveLength(6);
+  });
+
+  it("puts time first on the older rows too", async () => {
+    draw();
+    await act(async () => {
+      expander()!.click();
+    });
+    expect(bullets()).toHaveLength(8);
+    for (const row of bullets()) expect(row.firstElementChild?.tagName).toBe("TIME");
   });
 
   it("gives each bot its own events", () => {

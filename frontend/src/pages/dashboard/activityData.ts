@@ -23,8 +23,6 @@ export interface ActivityEntry {
   minutesAgo: number;
   /** Older entries: behind "Show earlier". */
   earlier?: boolean;
-  /** A Tip that points at this bot's Improve stage. */
-  improve?: boolean;
 }
 
 /**
@@ -35,7 +33,7 @@ export const ACTIVITY: Record<string, readonly ActivityEntry[]> = {
   "stable-churn": [
     { tag: "Fill", text: "Bought 0.4 ETH-USDT at 2,310", minutesAgo: 12 },
     { tag: "Issue", text: "Two partial fills in the last hour", minutesAgo: 38 },
-    { tag: "Tip", text: "Widen the spread when volatility is high", minutesAgo: 95, improve: true },
+    { tag: "Tip", text: "Widen the spread when volatility is high", minutesAgo: 95 },
     { tag: "Insight", text: "Most of this week's profit came from quiet hours", minutesAgo: 260 },
     { tag: "Fill", text: "Sold 0.2 ETH-USDT at 2,322", minutesAgo: 420 },
     { tag: "Error", text: "Rejected order: not enough USDT", minutesAgo: 1_410, earlier: true },
@@ -47,7 +45,7 @@ export const ACTIVITY: Record<string, readonly ActivityEntry[]> = {
     { tag: "Fill", text: "Shorted 0.05 BTC-USDT at 96,140", minutesAgo: 26 },
     { tag: "Insight", text: "Funding turned positive, so holding costs less now", minutesAgo: 120 },
     { tag: "Issue", text: "Position sat 12% above the size you set", minutesAgo: 300 },
-    { tag: "Tip", text: "Cap leverage lower before the next funding window", minutesAgo: 480, improve: true },
+    { tag: "Tip", text: "Cap leverage lower before the next funding window", minutesAgo: 480 },
     { tag: "Fill", text: "Covered 0.05 BTC-USDT at 95,880", minutesAgo: 1_500, earlier: true },
     { tag: "Error", text: "Gateway timeout, retried and filled", minutesAgo: 1_980, earlier: true },
   ],
@@ -55,7 +53,7 @@ export const ACTIVITY: Record<string, readonly ActivityEntry[]> = {
     { tag: "Fill", text: "Bought 1.8 SOL-USDT at the lower band", minutesAgo: 1_080 },
     { tag: "Issue", text: "Grid sat out of range for 40 minutes", minutesAgo: 1_320 },
     { tag: "Insight", text: "Paid best when the price crossed the middle band", minutesAgo: 1_500 },
-    { tag: "Tip", text: "Add one more band on each side before restarting", minutesAgo: 1_740, improve: true },
+    { tag: "Tip", text: "Add one more band on each side before restarting", minutesAgo: 1_740 },
     { tag: "Fill", text: "Sold 1.2 SOL-USDT at the upper band", minutesAgo: 1_980 },
     { tag: "Error", text: "Rejected order: not enough SOL", minutesAgo: 2_400, earlier: true },
   ],
@@ -63,7 +61,7 @@ export const ACTIVITY: Record<string, readonly ActivityEntry[]> = {
     { tag: "Fill", text: "Added 4.2 SOL-USDC to the pool", minutesAgo: 16 },
     { tag: "Issue", text: "Position out of range for 25 minutes", minutesAgo: 64 },
     { tag: "Insight", text: "Fees earned most when the price hovered at the edge", minutesAgo: 200 },
-    { tag: "Tip", text: "Narrow the range slightly on calm days", minutesAgo: 350, improve: true },
+    { tag: "Tip", text: "Narrow the range slightly on calm days", minutesAgo: 350 },
     { tag: "Fill", text: "Collected 0.9 SOL-USDC in fees", minutesAgo: 640 },
     { tag: "Error", text: "Pool RPC timed out; reconnected on its own", minutesAgo: 1_320, earlier: true },
     { tag: "Insight", text: "Impermanent loss has stayed under 0.4% this week", minutesAgo: 2_200, earlier: true },
