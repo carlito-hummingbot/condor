@@ -29,8 +29,9 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
 import { DeleteBotDialog } from "./DeleteBotDialog";
+import { DryRunSessions } from "./DryRunSessions";
 import { isWorking, phaseOf, type Project } from "./projectModel";
-import type { Draft } from "./types";
+import type { Draft, StageId } from "./types";
 
 const TH =
   "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]";
@@ -48,6 +49,7 @@ export function Projects({
   onClone,
   onDelete,
   onRestoreSamples,
+  onOpenAt,
 }: {
   rows: Project[];
   /** The draft the stages are on, so its row can say so. */
@@ -64,6 +66,8 @@ export function Projects({
   onDelete: (row: Project) => void;
   /** Bring the seeded bots back. */
   onRestoreSamples: () => void;
+  /** Open one bot at a stage of the lifecycle, from the Dry Run table. */
+  onOpenAt: (row: Project, stage: StageId) => void;
 }) {
   const [confirming, setConfirming] = useState<Project | null>(null);
   const [status, setStatus] = useState("");
@@ -247,6 +251,10 @@ export function Projects({
       <p role="status" className="mt-1 text-[11.5px] text-[var(--color-text-muted)]">
         {status}
       </p>
+
+      {/* Below the Bots table: the paper sessions for these bots, each one a
+          row you can open, analyse, or repeat as the next session. */}
+      <DryRunSessions rows={rows} onOpenAt={onOpenAt} />
 
       {confirming && (
         <DeleteBotDialog

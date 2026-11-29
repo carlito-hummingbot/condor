@@ -47,6 +47,7 @@ function draw(rows: Project[], working: Draft, handlers = {}) {
     onClone: vi.fn(),
     onDelete: vi.fn(),
     onRestoreSamples: vi.fn(),
+    onOpenAt: vi.fn(),
     hiddenSamples: 0,
     ...handlers,
   };
@@ -64,8 +65,11 @@ async function click(el: Element | null | undefined) {
 }
 
 const text = () => container.textContent ?? "";
-const cols = () => [...container.querySelectorAll("thead th")].map((th) => th.textContent?.trim());
-const rows = () => [...container.querySelectorAll("tbody tr")];
+// The Bots table only: the Dry Run sessions section below it has its own header.
+const cols = () =>
+  [...container.querySelectorAll("#bots-table thead th")].map((th) => th.textContent?.trim());
+// The Bots table's rows: the Dry Run sessions table below it has its own.
+const rows = () => [...container.querySelectorAll("#bots-table tbody tr")];
 const buttonNamed = (name: RegExp) =>
   [...container.querySelectorAll("button")].find((b) =>
     name.test(b.getAttribute("aria-label") ?? b.textContent ?? ""),
@@ -148,7 +152,10 @@ describe("the Bots table", () => {
       "Cross-Venue Arb v1",
     ]);
     // The page carries the one Sample data badge; the rows do not repeat it.
-    expect(text()).not.toContain("Sample data");
+    // The Dry Run section below the table has its own label, so this reads the
+    // Bots table rather than the whole page.
+    const botsText = container.querySelector("#bots-table")?.textContent ?? "";
+    expect(botsText).not.toContain("Sample data");
     expect(text()).not.toContain("Untitled");
   });
 

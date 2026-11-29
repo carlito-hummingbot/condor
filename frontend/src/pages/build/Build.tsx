@@ -336,6 +336,11 @@ export function Build() {
               state.openProject({ ...row.draft, projectId: row.id });
               goTo(row.stage);
             }}
+            onOpenAt={(row, stage) => {
+              // Same selection as onOpen, then the stage the row asked for.
+              state.openProject({ ...row.draft, projectId: row.id });
+              goTo(stage);
+            }}
             onNew={() => {
               state.startNew();
               goTo("design");

@@ -80,7 +80,8 @@ const tabNamed = (name: string) =>
   tabs().find((t) => t.textContent?.replace(/^\d+\s*/, "").trim() === name) as HTMLButtonElement;
 const where = () => container.querySelector('[data-testid="where"]')?.textContent ?? "";
 /** The rows of the Bots table. */
-const tableRows = () => [...container.querySelectorAll("tbody tr")];
+// Only the Bots table: the Dry Run sessions section has a table of its own.
+const tableRows = () => [...container.querySelectorAll("#bots-table tbody tr")];
 /** The bot name in the block above the stage bar, or null when it is not drawn. */
 const workingOnName = () =>
   container.querySelector("[data-working-on] > :first-child")?.textContent?.trim() ?? null;
