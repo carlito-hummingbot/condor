@@ -1,12 +1,13 @@
 /**
- * Build: one bot's life in five stages — Design, Backtest, Dry Run, Deploy,
- * Improve — and the draft they all edit.
+ * Build: the bots a user has worked on (Projects), then one bot's life —
+ * Design, Backtest, Dry Run, Deploy — and Improve, which any live bot can be
+ * taken into at any time.
  *
- * The shell owns everything around the stages: the tab row and the stepper
- * (`BuildNav`), the draft (`useDraft`), the origin banner for the two entry
- * points (Explore, Dashboard), the resume card, "My drafts", and the gentle
- * notice a stage shows when the one before it is unfinished. Nothing is ever
- * locked: the demo must be free to jump.
+ * The shell owns everything around the stages: the tab row (`BuildNav`), the
+ * draft (`useDraft`), the origin banner for the two entry points (Explore,
+ * Dashboard), the resume card, "My drafts", and the gentle notice a stage
+ * shows when the one before it is unfinished. Nothing is ever locked: the demo
+ * must be free to jump.
  *
  * Showcase only. Every value the stages show is sample data, labelled as such,
  * and no stage calls the API: the navigation is real, the trading is not.
@@ -17,6 +18,8 @@ import { useCallback, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { BuildNav } from "./BuildNav";
+import { Projects } from "./Projects";
+import { projectList } from "./projectModel";
 import {
   draftName,
   emptyDraft,
@@ -103,6 +106,15 @@ function seedFromLink(from: string | null, item: string | null, intent: string |
   return null;
 }
 
+/** The tabs: the overview first, then the four numbered stages and Improve. */
+export type BuildTab = "projects" | StageId;
+
+/** Projects is the front door: `/build` with no `?stage=` opens the overview. */
+function readTab(value: string | null): BuildTab {
+  if (!value || value === "projects") return "projects";
+  return readStage(value);
+}
+
 export function Build() {
   const [params, setParams] = useSearchParams();
   // The entry point's link is read once, on the first render, so the seeded
@@ -112,14 +124,17 @@ export function Build() {
   );
   const state = useDraft(linkSeed);
   const { draft, setDraft } = state;
-  const stage = readStage(params.get("stage"));
+  // A link from Explore or Dashboard lands on the stage it named; anything else
+  // opens the overview.
+  const tab: BuildTab = linkSeed ? linkSeed.stage : readTab(params.get("stage"));
+  const stage: StageId = tab === "projects" ? "design" : tab;
   const from = params.get("from");
   const [guardsDismissed, setGuardsDismissed] = useState<StageId[]>([]);
   const [discardAsk, setDiscardAsk] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
 
   const goTo = useCallback(
-    (next: StageId) => {
+    (next: BuildTab) => {
       setParams(
         (current) => {
           const copy = new URLSearchParams(current);
@@ -136,7 +151,8 @@ export function Build() {
   const failed = stageFailed(draft, stage);
   const showGuard = failed && !guardsDismissed.includes(stage);
   const linked = from === "explore" || from === "dashboard";
-  const showResume = state.canResume && !linked && !params.get("stage");
+  const showResume = state.canResume && !linked && tab === "projects";
+  const rows = projectList(state.savedDrafts, draft, draftName(draft));
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
@@ -152,7 +168,7 @@ export function Build() {
           )}
           <h1 className="text-[22px] font-bold tracking-tight text-[var(--color-text)]">Build</h1>
           <p className="mt-0.5 text-[13px] text-[var(--color-text-muted)]">
-            One bot, five stages: design it, test it, dry-run it, send it live, then make it better.
+            Design it, test it, dry-run it, send it live. Improve any bot at any time.
           </p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -295,7 +311,7 @@ export function Build() {
       )}
 
       <div className="mt-4">
-        <BuildNav stage={stage} onStage={goTo} />
+        <BuildNav tab={tab} onStage={goTo} />
       </div>
 
       {showGuard && failed && (
@@ -364,11 +380,28 @@ export function Build() {
 
       <section
         role="tabpanel"
-        id={`build-panel-${stage}`}
-        aria-labelledby={`build-tab-${stage}`}
+        id={`build-panel-${tab}`}
+        aria-labelledby={`build-tab-${tab}`}
         className="mt-4"
       >
-        {Stage ? (
+        {tab === "projects" ? (
+          <Projects
+            rows={rows}
+            working={draft}
+            onOpen={(row) => {
+              state.openProject(row.draft);
+              goTo(row.stage);
+            }}
+            onStage={(row, next) => {
+              state.openProject(row.draft);
+              goTo(next);
+            }}
+            onNew={() => {
+              state.startNew();
+              goTo("design");
+            }}
+          />
+        ) : Stage ? (
           <div data-stage={stage}>
             <Stage draft={draft} setDraft={setDraft} goTo={goTo} />
           </div>
@@ -394,7 +427,10 @@ export function Build() {
       )}
 
       <p className="mt-6 text-[11.5px] text-[var(--color-text-muted)]">
-        {STAGE_HINT[stage]}. Sample data only: nothing here trades, deploys or calls the API.
+        {tab === "projects"
+          ? "Pick a bot to carry on with, or start a new one"
+          : STAGE_HINT[stage]}
+        . Sample data only: nothing here trades, deploys or calls the API.
       </p>
     </div>
   );

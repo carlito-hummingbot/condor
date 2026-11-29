@@ -101,18 +101,21 @@ afterEach(() => {
 });
 
 describe("Build shell", () => {
-  it("draws the five stages in order, Design first, and opens on Design", async () => {
+  it("opens on Projects, then the four numbered stages, then an unnumbered Improve", async () => {
     renderAt("/build");
     await flush();
 
     expect(tabs().map((t) => t.textContent?.trim())).toEqual([
+      "Projects",
       "1 Design",
       "2 Backtest",
       "3 Dry Run",
       "4 Deploy",
-      "5 Improve",
+      "Improve",
     ]);
-    expect(tabNamed("Design").getAttribute("aria-selected")).toBe("true");
+    expect(tabNamed("Projects").getAttribute("aria-selected")).toBe("true");
+    // An overview is not a stage: it has no number.
+    expect(tabNamed("Design").getAttribute("aria-selected")).toBe("false");
     expect(text()).toContain("Sample data");
     expect(where()).toBe("/build");
   });
@@ -148,9 +151,9 @@ describe("Build shell", () => {
     await key("End");
     expect(where()).toBe("/build?stage=improve");
     await key("Home");
-    expect(where()).toBe("/build?stage=design");
+    expect(where()).toBe("/build?stage=projects");
     await key("ArrowLeft");
-    expect(where()).toBe("/build?stage=design");
+    expect(where()).toBe("/build?stage=projects");
   });
 
   it("draws one bar only: the numbered stages, with no second stepper", async () => {
@@ -330,6 +333,47 @@ describe("Build shell", () => {
     expect(kept?.title).toBe("Stable Churn v2");
     expect(kept?.designDone).toBe(false);
     expect(kept?.deployed).toBe(false);
+  });
+
+  it("opens a bot from Projects where it stopped, and one stage from a status cell", async () => {
+    renderAt("/build");
+    await flush();
+
+    // The name opens the bot's own next stage: Range Grid v3 is through Dry Run.
+    await click(button(/^Range Grid v3$/));
+    expect(where()).toBe("/build?stage=deploy");
+    expect(text()).toContain("Draft: Range Grid v3");
+    expect(readDraft()?.title).toBe("Range Grid v3");
+
+    // A status cell goes to that stage with that bot, not the one on screen.
+    await click(tabNamed("Projects"));
+    const cell = [...container.querySelectorAll("button")].find((b) =>
+      /^Funding Basis v2: Dry Run/.test(b.getAttribute("aria-label") ?? ""),
+    );
+    await click(cell);
+    expect(where()).toBe("/build?stage=dry-run");
+    expect(readDraft()?.title).toBe("Funding Basis v2");
+    expect(text()).toContain("Draft: Funding Basis v2");
+  });
+
+  it("starts a fresh Design from New bot on the overview", async () => {
+    renderAt("/build");
+    await flush();
+
+    await click(button(/New bot/));
+    expect(where()).toBe("/build?stage=design");
+    expect(text()).toContain("Draft: Untitled");
+    expect(readDraft()?.title).toBe("");
+  });
+
+  it("goes back to the overview from the stage bar", async () => {
+    renderAt("/build?stage=design");
+    await flush();
+
+    await click(tabNamed("Projects"));
+    expect(where()).toBe("/build?stage=projects");
+    expect(tabNamed("Projects").getAttribute("aria-selected")).toBe("true");
+    expect(text()).toContain("Cross-Venue Arb v1");
   });
 
   it("keeps the same one bar on a phone, scrolling sideways instead of stacking", async () => {

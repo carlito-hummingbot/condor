@@ -1,30 +1,38 @@
 /**
- * The Build page's nav: one row of five stages, and nothing above it.
+ * The Build page's nav: the overview, then the four numbered stages, then
+ * Improve.
  *
- * Design · Backtest · Dry Run · Deploy · Improve, numbered so the lifecycle is
- * legible at a glance ("1 Design" … "5 Improve"). It is the same `PageNav` as
- * Dashboard's and Explore's, so all three pages share one yellow pill look; the
- * old extra stepper is gone, because two bars for one set of stages read as an
- * accident.
+ * Projects sits before "1 Design" because it is where the page starts: the
+ * bots a user has worked on. The four stages after it are numbered, because
+ * they are one path through one bot ("1 Design" … "4 Deploy"). Improve is not
+ * on that path: it takes a live bot and never continues from Deploy, so it has
+ * no number, a different look and a gap before it.
  *
- * The stages stay freely clickable — the draft's flags colour nothing here and
- * never lock a jump; `Build` shows the gentle notice when a predecessor is
- * unfinished.
+ * It is the same `PageNav` as Dashboard's and Explore's, so all three pages
+ * share one yellow look and one keyboard behaviour. The stages stay freely
+ * clickable — the draft's flags colour nothing here and never lock a jump.
  */
 
 import { PageNav } from "@/components/nav/PageNav";
 
 import { STAGE_LABEL, STAGES } from "./draftStore";
-import type { StageId } from "./types";
+import type { BuildTab } from "./Build";
 
-export function BuildNav({ stage, onStage }: { stage: StageId; onStage: (stage: StageId) => void }) {
+export function BuildNav({ tab, onStage }: { tab: BuildTab; onStage: (tab: BuildTab) => void }) {
   return (
     <PageNav
       label="Build stages"
       idPrefix="build"
-      current={stage}
-      onSelect={(id) => onStage(id as StageId)}
-      items={STAGES.map((id, i) => ({ id, label: `${i + 1} ${STAGE_LABEL[id]}` }))}
+      current={tab}
+      onSelect={(id) => onStage(id as BuildTab)}
+      items={[
+        { id: "projects", label: "Projects" },
+        ...STAGES.map((id, i) => ({
+          id,
+          // Improve is independent: no number, and set apart from the numbered path.
+          label: id === "improve" ? STAGE_LABEL[id] : `${i + 1} ${STAGE_LABEL[id]}`,
+        })),
+      ]}
     />
   );
 }

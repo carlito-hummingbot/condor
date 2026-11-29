@@ -51,6 +51,8 @@ export interface BuildState {
   deleteSaved: (id: string) => void;
   /** Set aside the current draft without opening another. */
   keepCurrent: () => void;
+  /** Make another bot the one the stages work on. */
+  openProject: (draft: Draft) => void;
   startNew: () => void;
   discard: () => void;
   /** True when the page should offer "Continue where you left off". */
@@ -133,6 +135,13 @@ export function useDraft(linkSeed: Seed | null = null): BuildState {
     setSavedDrafts((list) => list.filter((row) => row.id !== id));
   }, []);
 
+  // Projects: choosing a bot hands its draft to the stages. The draft is the
+  // selection, so there is nothing else to keep and nothing new to store.
+  const openProject = useCallback((next: Draft) => {
+    setDraftState(next);
+    setOrigin(null);
+  }, []);
+
   const startNew = useCallback(() => {
     setDraftState(emptyDraft());
     setOrigin(null);
@@ -158,6 +167,7 @@ export function useDraft(linkSeed: Seed | null = null): BuildState {
     openSaved,
     deleteSaved,
     keepCurrent,
+    openProject,
     startNew,
     discard,
     canResume,
