@@ -16,7 +16,7 @@
  * Showcase only, like the pages that use it.
  */
 
-import { Fragment, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 export interface PageNavItem {
   id: string;
@@ -62,6 +62,24 @@ export function PageNav({
   /** Draw a divider before this item: it is set apart from the rest. */
   separatorBefore?: string;
 }) {
+  // A phone shows about three tabs and the row scrolls. When the current tab is
+  // off the right edge — which it is whenever the stage changes from outside
+  // the row, such as a link from Projects or a keyboard Home — bring it back
+  // into view. `scrollIntoView` on the tab would also move the page, so the
+  // row's own `scrollLeft` is moved instead.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = row.current;
+    const tab = list?.querySelector<HTMLButtonElement>(`[aria-selected="true"]`);
+    if (!list || !tab) return;
+    const left = tab.offsetLeft;
+    const right = left + tab.offsetWidth;
+    if (left < list.scrollLeft) list.scrollLeft = left - 4;
+    else if (right > list.scrollLeft + list.clientWidth) {
+      list.scrollLeft = right - list.clientWidth + 4;
+    }
+  }, [current, items]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = items.findIndex((item) => item.id === current);
     const last = items.length - 1;
@@ -85,6 +103,7 @@ export function PageNav({
     <div
       role="tablist"
       aria-label={label}
+      ref={row}
       onKeyDown={onKeyDown}
       className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
