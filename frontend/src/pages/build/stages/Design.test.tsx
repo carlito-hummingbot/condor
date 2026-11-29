@@ -66,6 +66,13 @@ function render(initial?: Partial<Draft>, onGo: (stage: StageId) => void = () =>
 }
 
 const text = () => container.textContent ?? "";
+/** What a sighted user reads: text with the sr-only parts taken out. */
+const visibleIn = (el: Element | null) => {
+  if (!el) return "";
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll(".sr-only").forEach((node) => node.remove());
+  return copy.textContent ?? "";
+};
 const draft = () => JSON.parse(container.querySelector('[data-testid="draft"]')!.textContent ?? "{}") as Draft;
 
 async function click(el: Element | null | undefined) {
@@ -852,5 +859,44 @@ describe("Design wizard", () => {
       s.textContent?.startsWith("Step 2 of 5"),
     );
     expect(status?.textContent).toContain("Bot type & Trading Style");
+  });
+
+  /* ── The card shows the count, not its own title ────────────────────── */
+
+  /** The card's header block: the eyebrow and the badge, and nothing else. */
+  const cardHeader = () => {
+    const eyebrow = [...container.querySelectorAll("form p")].find((p) =>
+      /^Step \d of \d$/.test(p.textContent?.trim() ?? ""),
+    )!;
+    return eyebrow.parentElement!;
+  };
+
+  it("has no visible step title on step 1, only the eyebrow and the question", async () => {
+    render();
+    await flush();
+    // The eyebrow (uppercase by CSS) is on screen, the step's name is not.
+    expect(visibleIn(cardHeader())).toBe("Step 1 of 5");
+    expect(cardHeader().querySelector("h3.sr-only")).toBeTruthy();
+    // The question's own legend is untouched.
+    expect(container.querySelector('legend')?.textContent).toContain("Where do you start?");
+    // The name is still a heading, level 3, hidden from sight but not from AT.
+    const heading = [...container.querySelectorAll("form h3")].find((h) => h.textContent === "Starting point")!;
+    expect(heading).toBeTruthy();
+    expect(heading.classList.contains("sr-only")).toBe(true);
+  });
+
+  it("does the same on step 2", async () => {
+    render({ startingPoint: "scratch" });
+    await flush();
+    await click(next());
+    expect(visibleIn(cardHeader())).toBe("Step 2 of 5");
+    expect(cardHeader().querySelector("h3.sr-only")).toBeTruthy();
+    // The card's question controls are still there.
+    expect(container.querySelector('[role="radiogroup"][aria-label="Bot type"]')).toBeTruthy();
+    expect(container.querySelector('[role="radiogroup"][aria-label="Trading Style"]')).toBeTruthy();
+    const heading = [...container.querySelectorAll("form h3")].find(
+      (h) => h.textContent === "Bot type & Trading Style",
+    )!;
+    expect(heading.classList.contains("sr-only")).toBe(true);
   });
 });

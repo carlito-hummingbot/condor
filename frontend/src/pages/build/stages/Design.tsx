@@ -554,7 +554,10 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
               <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                 Step {step + 1} of {DESIGN_STEPS.length}
               </p>
-              <h3 className="mt-0.5 text-md font-semibold text-[var(--color-text)]">{DESIGN_STEPS[step].title}</h3>
+              {/* The step's name is not printed twice: the count above and the
+                  question's own legend say where this is. The heading stays for
+                  assistive technology, so the card still has a named heading. */}
+              <h3 className="sr-only">{DESIGN_STEPS[step].title}</h3>
             </div>
             <Badge tone="primary">Sample data</Badge>
           </div>
