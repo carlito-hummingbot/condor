@@ -73,7 +73,6 @@ export default function DryRun({ draft, setDraft, goTo }: StageProps) {
   const [paperBalance, setPaperBalance] = useState<number>(DRY_RUN_DEFAULTS.paperBalance);
   const [maxDrawdownPct, setMaxDrawdownPct] = useState<number>(DRY_RUN_DEFAULTS.maxDrawdownPct);
   const [stopLossPct, setStopLossPct] = useState<number>(DRY_RUN_DEFAULTS.stopLossPct);
-  const [notifyWhenDone, setNotifyWhenDone] = useState<boolean>(DRY_RUN_DEFAULTS.notifyWhenDone);
   const [tick, setTick] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -256,16 +255,6 @@ export default function DryRun({ draft, setDraft, goTo }: StageProps) {
                 </div>
               </label>
             </div>
-
-            <label className="mt-4 flex items-center gap-2.5 text-[13px] text-[var(--color-text)]">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-[var(--color-border)] accent-[var(--color-primary)]"
-                checked={notifyWhenDone}
-                onChange={(e) => setNotifyWhenDone(e.target.checked)}
-              />
-              Notify me when the run finishes
-            </label>
           </div>
 
           <div className={`${CARD} flex flex-col p-4`}>

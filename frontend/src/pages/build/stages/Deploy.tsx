@@ -31,8 +31,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Field, Input, Select } from "@/components/ui/Field";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Field, Input } from "@/components/ui/Field";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
@@ -43,7 +42,6 @@ import {
   DEPLOY_STEPS,
   LIMITS,
   SAMPLE_DRAFT_LINE,
-  SCHEDULE,
   STEP_MS,
   confirmMatches,
   formatUsd,
@@ -52,8 +50,6 @@ import {
   preFlightRows,
   type CheckStatus,
   type PreFlightRow,
-  type ScheduleId,
-  type StartMode,
 } from "../sample/deployData";
 
 const FOCUSABLE =
@@ -70,14 +66,6 @@ type Phase = "form" | "deploying" | "live";
 export default function Deploy({ draft, setDraft, goTo }: StageProps) {
   const [capital, setCapital] = useState<number>(CAPITAL.initial);
   const [maxLossPerDay, setMaxLossPerDay] = useState<number>(LIMITS.maxLossPerDay);
-  const [maxLossTotal, setMaxLossTotal] = useState<number>(LIMITS.maxLossTotal);
-  const [maxOrderSize, setMaxOrderSize] = useState<number>(LIMITS.maxOrderSize);
-  const [refreshSec, setRefreshSec] = useState(SCHEDULE.refreshSec);
-  const [hours, setHours] = useState<ScheduleId>("always");
-  const [notifyFills, setNotifyFills] = useState(true);
-  const [notifyErrors, setNotifyErrors] = useState(true);
-  const [notifyDaily, setNotifyDaily] = useState(false);
-  const [startMode, setStartMode] = useState<StartMode>("paused");
   const [phase, setPhase] = useState<Phase>("form");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
@@ -133,13 +121,9 @@ export default function Deploy({ draft, setDraft, goTo }: StageProps) {
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-green)]/10 text-[var(--color-green)]">
             <CircleCheck className="h-6 w-6" aria-hidden="true" />
           </span>
-          <h2 className="text-xl font-semibold text-[var(--color-text)]">
-            {startMode === "paused" ? "Your bot is live, paused" : "Your bot is live"}
-          </h2>
+          <h2 className="text-xl font-semibold text-[var(--color-text)]">Your bot is live</h2>
           <p className="max-w-md text-sm text-[var(--color-text-muted)]">
-            {startMode === "paused"
-              ? `${title || "The bot"} is deployed on ${venue} with ${formatUsd(capital)} of capital, waiting for you to start it.`
-              : `${title || "The bot"} is trading on ${venue} with ${formatUsd(capital)} of capital and the stops you set.`}
+            {`${title || "The bot"} is trading on ${venue} with ${formatUsd(capital)} of capital and the stops you set.`}
           </p>
           <p className="text-xs text-[var(--color-text-muted)]">Sample data: nothing was deployed.</p>
           <div className="mt-2 flex flex-col gap-2 sm:flex-row">
@@ -239,75 +223,6 @@ export default function Deploy({ draft, setDraft, goTo }: StageProps) {
                   onChange={(e) => setMaxLossPerDay(Number(e.target.value))}
                 />
               </Field>
-              <Field label="Max loss in total" hint="The stop that ends this version.">
-                <Input
-                  aria-label="Maximum total loss"
-                  type="number"
-                  min={1}
-                  value={maxLossTotal}
-                  onChange={(e) => setMaxLossTotal(Number(e.target.value))}
-                />
-              </Field>
-              <Field label="Max position size" hint="Per order, in quote currency.">
-                <Input
-                  aria-label="Maximum position size"
-                  type="number"
-                  min={1}
-                  value={maxOrderSize}
-                  onChange={(e) => setMaxOrderSize(Number(e.target.value))}
-                />
-              </Field>
-              <Field label="Order refresh" hint="Seconds between quote updates.">
-                <Input
-                  aria-label="Order refresh seconds"
-                  type="number"
-                  min={1}
-                  max={60}
-                  value={refreshSec}
-                  onChange={(e) => setRefreshSec(Number(e.target.value))}
-                />
-              </Field>
-              <Field label="Hours" hint="When the bot is allowed to trade.">
-                <Select
-                  aria-label="Trading hours"
-                  value={hours}
-                  onChange={(e) => setHours(e.target.value as ScheduleId)}
-                >
-                  {SCHEDULE.hours.map((h) => (
-                    <option key={h.id} value={h.id}>
-                      {h.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-
-            <fieldset className="mt-5 border-t border-[var(--color-border)] pt-4">
-              <legend className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)]">
-                Notifications
-              </legend>
-              <div className="mt-2 flex flex-col gap-2">
-                <Toggle label="When an order fills" checked={notifyFills} onChange={setNotifyFills} />
-                <Toggle label="When an order is rejected" checked={notifyErrors} onChange={setNotifyErrors} />
-                <Toggle label="A daily summary" checked={notifyDaily} onChange={setNotifyDaily} />
-              </div>
-            </fieldset>
-
-            <div className="mt-5 border-t border-[var(--color-border)] pt-4">
-              <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)]">Start mode</p>
-              <SegmentedControl<StartMode>
-                aria-label="Start mode"
-                className="mt-2"
-                value={startMode}
-                onChange={setStartMode}
-                options={[
-                  { value: "paused", label: "Start paused" },
-                  { value: "live", label: "Start live" },
-                ]}
-              />
-              <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-                Starting paused lets you watch the first quotes before it can fill.
-              </p>
             </div>
           </Card>
         </div>
@@ -333,8 +248,6 @@ export default function Deploy({ draft, setDraft, goTo }: StageProps) {
                 }
               />
               <Summary label="Daily stop" value={formatUsd(maxLossPerDay)} />
-              <Summary label="Total stop" value={formatUsd(maxLossTotal)} />
-              <Summary label="Starts" value={startMode === "paused" ? "Paused" : "Live"} />
             </dl>
           </Card>
 
@@ -430,22 +343,6 @@ function Summary({ label, value }: { label: string; value: string }) {
       <dt className="shrink-0 text-[var(--color-text-muted)]">{label}</dt>
       <dd className="truncate text-right font-medium text-[var(--color-text)]">{value}</dd>
     </div>
-  );
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-[var(--color-text)]">
-      <span>{label}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        aria-checked={checked}
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 accent-[var(--color-primary)]"
-      />
-    </label>
   );
 }
 

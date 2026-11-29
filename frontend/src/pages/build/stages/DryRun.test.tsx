@@ -116,10 +116,27 @@ describe("Dry Run", () => {
       "Sample draft: Stable Churn on Binance, USDC-USDT",
     );
     const radios = Array.from(container.querySelectorAll('[role="radio"]')).map((r) => r.textContent);
-    expect(radios).toEqual(["1 hour", "6 hours", "24 hours", "7 days"]);
-    // 6 hours is the default.
+    expect(radios).toEqual(["12 hours", "1 Day", "3 Days", "7 Days"]);
+    // The shortest session is the one selected.
     const chosen = container.querySelector('[role="radio"][aria-checked="true"]');
-    expect(chosen?.textContent).toBe("6 hours");
+    expect(chosen?.textContent).toBe("12 hours");
+    // The notify control is gone, with nothing left that offers to notify.
+    expect(container.textContent).not.toMatch(/notify/i);
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+
+  it("survives a saved draft that still carries the removed fields", () => {
+    // A draft kept from before the trim: the extra keys are simply ignored.
+    const old = {
+      ...DESIGNED,
+      duration: "6h",
+      notifyWhenDone: true,
+      startMode: "paused",
+      maxLossTotal: 160,
+    } as unknown as Draft;
+    mount(old);
+    expect(testid("dry-run-setup")).not.toBeNull();
+    expect(container.textContent).toContain("12 hours");
   });
 
   it("starts paper trading and ticks the figures every second", async () => {
@@ -209,15 +226,14 @@ describe("Dry Run", () => {
 
   it("ends the session on its own clock and reviews it", async () => {
     mount(DESIGNED);
-    click(byText(/^1 hour$/));
     click(byText(/^Start dry run$/));
     expect(testid("dry-run-live")).not.toBeNull();
 
-    // Four simulated minutes a second, so an hour of session is fifteen ticks.
-    await elapse(16_000);
+    // Four simulated minutes a second, so the 12-hour default is 180 ticks.
+    await elapse(181_000);
     expect(testid("dry-run-review")).not.toBeNull();
     expect(vi.getTimerCount()).toBe(0);
-    expect(container.textContent).toContain("1h 00m of a 1h 00m session");
+    expect(container.textContent).toContain("12h 00m of a 12h 00m session");
   });
 
   it("stops ticking when it unmounts mid-session", async () => {

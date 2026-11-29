@@ -231,7 +231,7 @@ describe("deploying and live", () => {
     expect(stages).toEqual(["improve"]);
   });
 
-  it("says paused when started paused", async () => {
+  it("always starts the bot trading, with no start-mode wording left", async () => {
     vi.useFakeTimers();
     render();
     await click(button("Deploy bot"));
@@ -240,8 +240,60 @@ describe("deploying and live", () => {
     await act(async () => {
       vi.advanceTimersByTime(STEP_MS * 4);
     });
-    // Start mode defaults to paused, so the live card says so.
-    expect(text()).toContain("Your bot is live, paused");
+    expect(text()).toContain("Your bot is live");
+    expect(text()).not.toMatch(/paused/i);
+    expect(text()).not.toMatch(/start mode/i);
+  });
+
+  it("offers none of the six controls the revision removed", () => {
+    render();
+    const form = text();
+    expect(form).not.toContain("Max loss in total");
+    expect(form).not.toContain("Max position size");
+    expect(form).not.toContain("Order refresh");
+    expect(form).not.toContain("Notifications");
+    expect(form).not.toContain("Start mode");
+    expect(form).not.toContain("Start paused");
+    // "Hours" was the active-hours select; no select is left on the form.
+    expect(container.querySelector("select")).toBeNull();
+    expect(container.querySelector('input[aria-label="Trading hours"]')).toBeNull();
+
+    // What stays: capital, the daily stop, and the Max Positions line from Design.
+    expect(form).toContain("Capital allocation");
+    expect(form).toContain("Max loss per day");
+    expect(form).toContain("Max positions");
+    expect(form).toContain("3");
+  });
+
+  it("leaves no removed rows in the review", () => {
+    render();
+    const review = container.querySelectorAll("dl")[0]?.textContent ?? "";
+    expect(review).toContain("Daily stop");
+    expect(review).not.toContain("Total stop");
+    expect(review).not.toContain("Starts");
+  });
+
+  it("deploys a draft that still carries the removed fields", async () => {
+    vi.useFakeTimers();
+    // A draft kept from before the trim: extra keys are ignored, not fatal.
+    const old = {
+      ...draft(),
+      startMode: "paused",
+      notifyWhenDone: true,
+      maxLossTotal: 160,
+      maxOrderSize: 120,
+      refreshSec: 5,
+      hours: "always",
+    } as unknown as Draft;
+    render(old);
+    await click(button("Deploy bot"));
+    await typeInto("Stable Churn");
+    await click(dialog()!.querySelector("button:last-of-type"));
+    await act(async () => {
+      vi.advanceTimersByTime(STEP_MS * 4);
+    });
+    expect(text()).toContain("Your bot is live");
+    expect(patches).toEqual([{ deployed: true }]);
   });
 
   it("clears its timers when the stage unmounts mid-deploy", async () => {

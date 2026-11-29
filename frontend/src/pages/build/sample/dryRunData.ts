@@ -7,20 +7,19 @@
  */
 
 export const DURATIONS = [
-  { id: "1h", label: "1 hour", minutes: 60 },
-  { id: "6h", label: "6 hours", minutes: 360 },
-  { id: "24h", label: "24 hours", minutes: 1440 },
-  { id: "7d", label: "7 days", minutes: 10_080 },
+  { id: "12h", label: "12 hours", minutes: 720 },
+  { id: "1d", label: "1 Day", minutes: 1440 },
+  { id: "3d", label: "3 Days", minutes: 4320 },
+  { id: "7d", label: "7 Days", minutes: 10_080 },
 ] as const;
 
 export type DurationId = (typeof DURATIONS)[number]["id"];
 
 export const DRY_RUN_DEFAULTS = {
-  duration: "6h" as DurationId,
+  duration: "12h" as DurationId,
   paperBalance: 10_000,
   maxDrawdownPct: 5,
   stopLossPct: 8,
-  notifyWhenDone: true,
 } as const;
 
 export interface OpenOrder {

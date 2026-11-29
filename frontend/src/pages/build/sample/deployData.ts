@@ -19,23 +19,7 @@ export const CAPITAL = { min: 100, max: 10_000, step: 100, initial: 800 } as con
 
 export const LIMITS = {
   maxLossPerDay: 40,
-  maxLossTotal: 160,
-  maxOrderSize: 120,
 } as const;
-
-/** How often the bot refreshes its quotes, and the hours it is allowed to run. */
-export const SCHEDULE = {
-  refreshSec: 5,
-  hours: [
-    { id: "always", label: "24/7" },
-    { id: "market", label: "Exchange hours" },
-    { id: "custom", label: "Custom window" },
-  ] as const,
-};
-
-export type ScheduleId = (typeof SCHEDULE.hours)[number]["id"];
-
-export type StartMode = "paused" | "live";
 
 export type CheckStatus = "pass" | "action" | "fail";
 
@@ -107,8 +91,8 @@ export function preFlightRows(input: PreFlightInput): PreFlightRow[] {
       id: "limits",
       label: "Risk limits set",
       detail: capital === null
-        ? "Set the capital and the stop conditions below."
-        : "Daily and total loss stops set, plus a maximum order size.",
+        ? "Set the capital and the daily stop below."
+        : "Daily loss stop set.",
       status: capital === null ? "action" : "pass",
     },
   ];
