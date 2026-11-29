@@ -24,6 +24,7 @@ vi.mock("@/lib/auth", () => ({
 const { Dashboard } = await import("./Dashboard");
 const { Home } = await import("./Home");
 const { BTC_SNAPSHOT, SAMPLE } = await import("./dashboard/sampleData");
+const { HEADLINES, SOURCES } = await import("./dashboard/newsData");
 const { isChatLink } = await import("@/lib/chatLinks");
 // The Design stage's own list of Trading Styles: the chips must use its words.
 const { STRATEGY_TYPES } = await import("./build/sample/designData");
@@ -167,8 +168,9 @@ describe("Dashboard", () => {
 
     await click(named("News"));
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain(
-      "Bitcoin holds weekly gains",
+      "Spot bitcoin ETFs take in $412M",
     );
+    expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Token unlocks");
     // Every panel but the Dashboard is labelled sample data.
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Sample");
   });
@@ -760,19 +762,21 @@ describe("Dashboard", () => {
     fetchSpy.mockRestore();
   });
 
-  it("has no link that goes anywhere", async () => {
+  it("sends every Top News link to its outlet, in a new tab", async () => {
     renderAt("/", <Dashboard />);
     await flush();
-    // The example news links go nowhere; the stopped cards' Improve links are
-    // real and are checked separately.
-    const links = [...container.querySelectorAll('a[href="#"]')];
-    expect(links).toHaveLength(5);
-    for (const a of links) expect(a.getAttribute("href")).toBe("#");
-    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
-    act(() => {
-      links[0].dispatchEvent(click);
-    });
-    expect(click.defaultPrevented).toBe(true);
+    // The sample headlines are not dead text any more: each one leaves for the
+    // outlet's real front page, and nothing on the page is an href="#".
+    expect(container.querySelectorAll('a[href="#"]')).toHaveLength(0);
+    const news = [...container.querySelectorAll("article")].find((a) => a.textContent?.includes("Top News"))!;
+    const links = [...news.querySelectorAll("a")] as HTMLAnchorElement[];
+    expect(links).toHaveLength(HEADLINES.length);
+    for (const a of links) {
+      expect(a.getAttribute("href")).toMatch(/^https:\/\//);
+      expect(a.getAttribute("target")).toBe("_blank");
+      expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+    }
+    expect(links[0].getAttribute("href")).toBe(SOURCES.coindesk.href);
   });
 
   it("draws every chart without a network call", async () => {

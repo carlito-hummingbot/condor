@@ -10,6 +10,8 @@ import { LiveBotsGrid, StoppedBotsSection } from "./dashboard/BotSections";
 import { ChartsPage } from "./dashboard/ChartsPage";
 import { StopBotDialog } from "./dashboard/StopBotDialog";
 import { BarChart, Gauge, PriceChart, Sparkline } from "./dashboard/charts";
+import { NewsPanel } from "./dashboard/NewsPanel";
+import { HEADLINES, sourceOf } from "./dashboard/newsData";
 import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
 import { ALL_AGENTS, BTC_SNAPSHOT, SAMPLE, type AgentCard } from "./dashboard/sampleData";
@@ -25,10 +27,10 @@ import {
 /**
  * The showcase Dashboard: what a trader looks at first. Sample data only.
  *
- * Lives on `preview/combined` and nowhere else. Every number comes from
- * `dashboard/sampleData.ts`; nothing is fetched, nothing refreshes, and the
- * "Sample data" badges say so on the page. The real Dashboard is a later
- * proposal.
+ * Lives on `preview/combined` and nowhere else. The numbers come from
+ * `dashboard/sampleData.ts`, the news cards from `dashboard/newsData.ts`;
+ * nothing is fetched, nothing refreshes, and the "Sample data" badges say so on
+ * the page. The real Dashboard is a later proposal.
  */
 
 const UP = "text-[var(--color-green)]";
@@ -279,19 +281,22 @@ export function Dashboard() {
         </Card>
         <Card title="Top News" aside={<SampleBadge />}>
           <ul className="m-0 list-none p-0">
-            {SAMPLE.news.map((n) => (
+            {HEADLINES.map((n, i) => (
               <li
-                key={n.headline}
-                className="grid grid-cols-[auto_1fr_auto] items-center gap-2 border-t border-[var(--color-border)] py-2.5 text-[14.5px] first:border-t-0 first:pt-0.5"
+                key={n.id}
+                className={`grid grid-cols-[auto_1fr_auto] items-center gap-2 py-2.5 text-[14px] ${
+                  i === 0 ? "pt-0.5" : "border-t border-[var(--color-border)]"
+                }`}
               >
-                <span className="min-w-[62px] rounded-[5px] bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-center text-[11px] font-semibold uppercase tracking-wide text-[var(--color-primary)]">
-                  {n.tag}
+                <span className="max-w-[104px] truncate rounded-[5px] bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-center text-[9.5px] font-semibold uppercase tracking-wide text-[var(--color-primary)]">
+                  {sourceOf(n.source).name}
                 </span>
-                {/* Example links: they go nowhere. */}
+                {/* A sample headline; the link is the outlet's real front page. */}
                 <a
-                  href="#"
-                  onClick={(e) => e.preventDefault()}
-                  className="w-fit max-w-full truncate border-b border-[var(--color-primary)]/55 text-[var(--color-text)] no-underline"
+                  href={sourceOf(n.source).href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-fit max-w-full truncate border-b border-[var(--color-primary)]/55 text-[var(--color-text)] no-underline hover:border-[var(--color-primary)]"
                 >
                   {n.headline}
                 </a>
@@ -299,7 +304,9 @@ export function Dashboard() {
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-[11.5px] text-[var(--color-text-muted)]">Example headlines and links.</p>
+          <p className="mt-1.5 text-[11.5px] text-[var(--color-text-muted)]">
+            Sample headlines; each opens its outlet's front page.
+          </p>
         </Card>
       </section>
 
@@ -410,19 +417,11 @@ export function Dashboard() {
             <SampleBadge />
           </div>
           <p className="mb-3 text-[13px] text-[var(--color-text-muted)]">
-            The headlines from the Dashboard's Top News card. Sample text; the links go nowhere.
+            The headlines from the desks a crypto desk reads, the fast feeds beside them, the Fed's calendar and
+            the token unlocks worth knowing about. Sample content, real links: every item opens its outlet in a
+            new tab.
           </p>
-          <ul className="m-0 list-none divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0">
-            {SAMPLE.news.map((n) => (
-              <li key={n.headline} className="flex items-baseline gap-3 px-4 py-2.5 text-[14px]">
-                <span className="shrink-0 rounded-[5px] bg-[var(--color-text-muted)]/15 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  {n.tag}
-                </span>
-                <span className="min-w-0 flex-1">{n.headline}</span>
-                <span className="shrink-0 text-[12.5px] text-[var(--color-text-muted)]">{n.ago}</span>
-              </li>
-            ))}
-          </ul>
+          <NewsPanel />
         </section>
       )}
       </div>

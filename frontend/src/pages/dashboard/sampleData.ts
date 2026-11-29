@@ -80,12 +80,6 @@ export const BTC_SNAPSHOT: BtcSnapshot = {
   meter: { value: 11, label: "Extreme Fear", source: "Alternative.me Fear & Greed" },
 };
 
-export interface NewsItem {
-  tag: string;
-  headline: string;
-  ago: string;
-}
-
 export const SAMPLE = {
   funds: {
     total: 128_450,
@@ -119,13 +113,6 @@ export const SAMPLE = {
     22, 35, 18, -12, 40, 55, 31, 28, -8, 46, 62, 38, 25, 44, -15, 52, 71, 66, 48, 39, 57, 80,
     64, 73,
   ],
-  news: [
-    { tag: "Market", headline: "Bitcoin holds weekly gains on rising volume", ago: "1h" },
-    { tag: "Macro", headline: "Traders eye rate-decision week", ago: "2h" },
-    { tag: "On-chain", headline: "Exchange balances keep falling", ago: "4h" },
-    { tag: "Ethereum", headline: "Network activity rises, fees stay low", ago: "5h" },
-    { tag: "Rules", headline: "Crypto reporting guidance open for comment", ago: "8h" },
-  ] satisfies NewsItem[],
   agents: [
     {
       title: "Stable Churn",
