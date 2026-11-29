@@ -10,6 +10,7 @@ import { LiveBotsGrid, StoppedBotsSection } from "./dashboard/BotSections";
 import { ChartsPage } from "./dashboard/ChartsPage";
 import { StopBotDialog } from "./dashboard/StopBotDialog";
 import { BarChart, Gauge, PriceChart, Sparkline } from "./dashboard/charts";
+import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
 import { ALL_AGENTS, BTC_SNAPSHOT, SAMPLE, type AgentCard } from "./dashboard/sampleData";
 import {
@@ -106,11 +107,13 @@ function hourLabels(now: Date, count: number): string[] {
   });
 }
 
-type DashboardTab = "dashboard" | "live-bots" | "charts" | "sentiments" | "news";
+type DashboardTab = "dashboard" | "live-bots" | "portfolio" | "charts" | "sentiments" | "news";
 
 const DASHBOARD_TABS: readonly { id: DashboardTab; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
   { id: "live-bots", label: "Live Bots" },
+  // What the account holds, next to the bots that move it.
+  { id: "portfolio", label: "Portfolio" },
   // One chart to look at a price on: its own page, next to the bots.
   { id: "charts", label: "Charts" },
   { id: "sentiments", label: "Sentiments" },
@@ -341,6 +344,20 @@ export function Dashboard() {
           onRestart={restartStopped}
         />
         </>
+      )}
+
+      {tab === "portfolio" && (
+        <section aria-label="Portfolio" className="mt-3">
+          <div className="mb-2.5 flex flex-wrap items-center gap-3">
+            <h2 className="text-base font-semibold">Portfolio</h2>
+            <SampleBadge />
+          </div>
+          <p className="mb-3 text-[13px] text-[var(--color-text-muted)]">
+            What the account is worth, how the money is split between coins, and the holdings behind both.
+            Sample numbers, nothing refreshes.
+          </p>
+          <PortfolioPanel />
+        </section>
       )}
 
       {tab === "charts" && <ChartsPage />}

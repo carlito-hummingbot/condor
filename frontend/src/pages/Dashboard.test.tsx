@@ -131,7 +131,7 @@ describe("Dashboard", () => {
     expect(container.textContent).toContain("Welcome back, Ada.");
   });
 
-  it("has the five page items, with Dashboard selected, and switches panels", async () => {
+  it("has the six page items, with Dashboard selected, and switches panels", async () => {
     renderAt("/", <Dashboard />);
     await flush();
 
@@ -141,6 +141,7 @@ describe("Dashboard", () => {
     expect(tabs().map((t) => t.textContent?.trim())).toEqual([
       "Dashboard",
       "Live Bots",
+      "Portfolio",
       "Charts",
       "Sentiments",
       "News",
@@ -170,6 +171,19 @@ describe("Dashboard", () => {
     );
     // Every panel but the Dashboard is labelled sample data.
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Sample");
+  });
+
+  it("shows the Portfolio panel on its own tab, marked sample data", async () => {
+    renderAt("/?tab=portfolio", <Dashboard />);
+    await flush();
+    const panel = container.querySelector('[role="tabpanel"]');
+    expect(panel?.textContent).toContain("Portfolio");
+    expect(panel?.textContent).toContain("Allocation");
+    expect(panel?.textContent).toContain("Your assets");
+    expect(panel?.textContent).toContain("Sample data");
+    expect(panel?.querySelector("table")).not.toBeNull();
+    // The other panels are not mounted with it.
+    expect(panel?.textContent).not.toContain("Coin heatmap");
   });
 
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
