@@ -149,7 +149,10 @@ export const DASHBOARD_AGENTS: readonly CatalogItem[] = ALL_AGENTS.map((card) =>
       pair: card.pair.replace(/\s*perp$/, ""),
       startingPoint: "import",
       howItWorks: `Live on ${card.subtitle}, ${card.pair}, started ${card.agentStarted}. Sample data.`,
-      title: `${card.title} v1`,
+      // A card that already carries a version keeps it ("Range Grid v3"); the
+      // others get the v1 a live bot would. The title is what the Bots table
+      // matches on, so a link lands on that bot rather than beside it.
+      title: /\sv\d+$/.test(card.title) ? card.title : `${card.title} v1`,
     },
   };
 });
