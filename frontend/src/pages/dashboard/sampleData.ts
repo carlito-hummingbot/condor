@@ -6,8 +6,16 @@
  * proposal and will read real data; this file is what that work deletes.
  */
 
+import type { BotKind, StrategyType } from "@/pages/build/types";
+
 export interface AgentCard {
   title: string;
+  /**
+   * What it is, and how it trades — said in the Design stage's own words, so the
+   * card, the Bots table and the wizard never disagree about the same bot.
+   */
+  botKind: BotKind;
+  strategyType: StrategyType;
   subtitle: string;
   pnl: number;
   pnlPct: number;
@@ -135,6 +143,8 @@ export const SAMPLE = {
   agents: [
     {
       title: "Stable Churn",
+      botKind: "agent",
+      strategyType: "Market Making",
       subtitle: "Binance (spot)",
       pnl: 412.8,
       pnlPct: 2.1,
@@ -149,6 +159,8 @@ export const SAMPLE = {
     },
     {
       title: "GateForum",
+      botKind: "strategy",
+      strategyType: "Directional",
       subtitle: "Gate (perps)",
       pnl: 1_236.4,
       pnlPct: 4.8,
@@ -163,6 +175,8 @@ export const SAMPLE = {
     },
     {
       title: "JEV",
+      botKind: "agent",
+      strategyType: "LP",
       subtitle: "Meteora",
       pnl: 96.3,
       pnlPct: 1.3,

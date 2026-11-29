@@ -105,7 +105,7 @@ export function PriceChart({ values, labels }: { values: readonly number[]; labe
   const ticks = [0, 1, 2, 3].map((k) => min + ((max - min) * k) / 3);
   const last = values[values.length - 1];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="BTC hourly price chart (sample data)">
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="BTC hourly price chart, real snapshot">
       <defs>
         <linearGradient id="dash-btc-fill" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor={UP} stopOpacity="0.3" />

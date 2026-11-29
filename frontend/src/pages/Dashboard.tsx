@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Bot, SlidersHorizontal } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
 import { PageNav } from "@/components/nav/PageNav";
 
@@ -96,11 +97,10 @@ function hourLabels(now: Date, count: number): string[] {
   });
 }
 
-/** The Dashboard's cards have no ids of their own; this is the one Build names. */
-const liveId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+/** What a card's type chip says: the Design stage's two kinds, in words. */
+const KIND_LABEL: Record<AgentCard["botKind"], string> = { agent: "Agent", strategy: "Strategy" };
 
 function AgentCardView({ agent, feed = false }: { agent: AgentCard; feed?: boolean }) {
-  const navigate = useNavigate();
   return (
     <article className="relative h-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 pb-2 pt-4">
       <span
@@ -109,18 +109,31 @@ function AgentCardView({ agent, feed = false }: { agent: AgentCard; feed?: boole
         className="absolute right-3.5 top-3.5 h-[9px] w-[9px] rounded-full bg-[var(--color-green)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-green)_26%,transparent)]"
       />
       <h3 className="text-center text-[19px] font-bold tracking-tight">{agent.title}</h3>
-      {/* Showcase continuity: the same bot opens in Build's Improve stage. */}
-      <div className="mb-2 flex justify-center">
-        <button
-          type="button"
-          onClick={() =>
-            navigate(`/build?stage=improve&from=dashboard&item=${encodeURIComponent(liveId(agent.title))}`)
-          }
-          aria-label={`Improve ${agent.title}`}
-          className="rounded-md border border-[var(--color-border)] px-2.5 py-1 text-[12px] font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
+      {/* What the bot is, in one line: a tinted type chip and a plain style
+          chip. Static labels, not controls; the pair's name is on the group, so
+          a reader hears "Agent, Market Making" rather than two loose words. */}
+      <div
+        role="group"
+        aria-label={`${KIND_LABEL[agent.botKind]}, ${agent.strategyType}`}
+        className="mb-2 flex flex-wrap items-center justify-center gap-1.5"
+      >
+        <span
+          aria-hidden="true"
+          className="inline-flex items-center gap-1 rounded-full border border-[var(--color-primary)]/35 bg-[var(--color-primary)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]"
         >
-          Improve
-        </button>
+          {agent.botKind === "agent" ? (
+            <Bot className="h-3 w-3" />
+          ) : (
+            <SlidersHorizontal className="h-3 w-3" />
+          )}
+          {KIND_LABEL[agent.botKind]}
+        </span>
+        <span
+          aria-hidden="true"
+          className="inline-flex items-center rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]"
+        >
+          {agent.strategyType}
+        </span>
       </div>
       {/* The Live Bots page shows what happened, not the numbers the Dashboard
           already carries: same header, an activity feed instead of the body. */}
@@ -330,10 +343,10 @@ export function Dashboard() {
       </section>
 
       <h2 className="mb-2.5 mt-5 flex items-center gap-3 text-base font-semibold">
-        Live Agents
+        Live Bots
         <LiveDot label={`${SAMPLE.agents.length} running`} />
       </h2>
-      <section aria-label="Live agents" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+      <section aria-label="Live bots" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
         {SAMPLE.agents.map((a) => (
           <AgentCardView key={a.title} agent={a} />
         ))}

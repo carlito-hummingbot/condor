@@ -25,6 +25,8 @@ const { Dashboard } = await import("./Dashboard");
 const { Home } = await import("./Home");
 const { BTC_SNAPSHOT, SAMPLE } = await import("./dashboard/sampleData");
 const { isChatLink } = await import("@/lib/chatLinks");
+// The Design stage's own list of Trading Styles: the chips must use its words.
+const { STRATEGY_TYPES } = await import("./build/sample/designData");
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -183,8 +185,11 @@ describe("Dashboard", () => {
       // No chart and no detail rows in the body: the feed replaced them.
       expect(card.querySelector("dl")).toBeNull();
       expect(card.querySelector('svg[role="img"][aria-label*="daily P&L"]')).toBeNull();
-      // The header and its action stayed.
-      expect(body).toContain("Improve");
+      // No Improve control in the header: the feed's own Tip keeps that link.
+      const improve = [...card.querySelectorAll("button")].filter(
+        (b) => /Improve/.test(b.textContent ?? "") || /^Improve/.test(b.getAttribute("aria-label") ?? ""),
+      );
+      expect(improve).toHaveLength(0);
     }
   });
 
@@ -192,7 +197,7 @@ describe("Dashboard", () => {
     renderAt("/", <Dashboard />);
     await flush();
 
-    const cards = [...container.querySelectorAll('section[aria-label="Live agents"] article')];
+    const cards = [...container.querySelectorAll('section[aria-label="Live bots"] article')];
     expect(cards).toHaveLength(3);
     for (const card of cards) {
       expect(card.textContent).toContain("Realized / Unrealized");
@@ -202,10 +207,62 @@ describe("Dashboard", () => {
     }
   });
 
-  it("shows the three live agents, each with the chart and the Exchange row", async () => {
+  it("calls the section Live Bots, and never Live Agents", async () => {
     renderAt("/", <Dashboard />);
     await flush();
-    const cards = [...container.querySelectorAll('section[aria-label="Live agents"] article')];
+    const page = container.textContent ?? "";
+    expect(page).toContain("Live Bots");
+    expect(page).not.toContain("Live Agents");
+    expect(page).not.toContain("Live agents");
+    expect(container.querySelector('section[aria-label="Live bots"]')).toBeTruthy();
+  });
+
+  it("says what each bot is: a type chip and a trading-style chip", async () => {
+    renderAt("/", <Dashboard />);
+    await flush();
+
+    const cards = [...container.querySelectorAll('section[aria-label="Live bots"] article')];
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      const group = card.querySelector('[role="group"]')!;
+      expect(group).toBeTruthy();
+      // The pair has a name of its own for assistive technology ...
+      expect(group.getAttribute("aria-label")).toMatch(/^(Agent|Strategy), /);
+      // ... and the visible chips spell the same two words out.
+      const chips = [...group.children].map((chip) => chip.textContent?.trim());
+      expect(chips).toHaveLength(2);
+      expect(["Agent", "Strategy"]).toContain(chips[0]);
+      // A style from the Design stage's own list.
+      expect(STRATEGY_TYPES.map((type) => type.value)).toContain(chips[1]);
+      // Not controls: nothing to click or tab to.
+      expect(group.querySelector("button")).toBeNull();
+      expect(group.querySelector("a")).toBeNull();
+      expect(group.querySelector("[tabindex]")).toBeNull();
+    }
+
+    // Stable Churn is the user's example: Agent - Market Making.
+    expect(cards[0].querySelector('[role="group"]')?.getAttribute("aria-label")).toBe(
+      "Agent, Market Making",
+    );
+    const kinds = cards.map((card) =>
+      card.querySelector('[role="group"]')?.getAttribute("aria-label")?.split(", ")[0],
+    );
+    expect(kinds).toEqual(["Agent", "Strategy", "Agent"]);
+  });
+
+  it("labels the real BTC hourly chart as a snapshot, not sample data", async () => {
+    renderAt("/", <Dashboard />);
+    await flush();
+    const hourly = [...container.querySelectorAll('svg[role="img"]')].find((svg) =>
+      (svg.getAttribute("aria-label") ?? "").startsWith("BTC hourly"),
+    );
+    expect(hourly?.getAttribute("aria-label")).toBe("BTC hourly price chart, real snapshot");
+  });
+
+  it("shows the three live bots, each with the chart and the Exchange row", async () => {
+    renderAt("/", <Dashboard />);
+    await flush();
+    const cards = [...container.querySelectorAll('section[aria-label="Live bots"] article')];
     expect(cards.map((c) => c.querySelector("h3")?.textContent)).toEqual(["Stable Churn", "GateForum", "JEV"]);
     for (const card of cards) {
       expect(card.textContent).toContain("Realized / Unrealized");
@@ -229,7 +286,9 @@ describe("Dashboard", () => {
       expect(chart!.compareDocumentPosition(dl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(card.textContent).toContain("22");
       expect(card.textContent).toContain("28");
-      expect(card.textContent).toContain("Improve");
+      // The header carries what the bot is, not a link into Build.
+      expect(card.querySelector('button[aria-label^="Improve"]')).toBeNull();
+      expect([...card.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Improve")).toBe(false);
     }
     expect(cards.map((c) => c.querySelectorAll("dd")[0]?.textContent)).toEqual([
       "Binance (spot)",
