@@ -13,6 +13,7 @@
  */
 
 import { RotateCcw } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import type { AgentCard } from "./sampleData";
 import { BotCard } from "./BotCard";
@@ -22,15 +23,32 @@ export function LiveBotsGrid({
   agents,
   feed,
   onStop,
+  stoppedHref,
 }: {
   agents: readonly AgentCard[];
   /** The Live Bots page: the cards carry the activity feed. */
   feed?: boolean;
   onStop?: (agent: AgentCard) => void;
+  /**
+   * Where this section's page keeps the stopped bots. The Dashboard page hides
+   * that section, so its empty state offers the way to it; the Live Bots page
+   * has the section right below and needs no link.
+   */
+  stoppedHref?: string;
 }) {
   if (agents.length === 0) {
     return (
-      <p className="text-[13px] text-[var(--color-text-muted)]">No live bots running.</p>
+      <div>
+        <p className="text-[13px] text-[var(--color-text-muted)]">No live bots running.</p>
+        {stoppedHref && (
+          <Link
+            to={stoppedHref}
+            className="mt-1 inline-block text-[12.5px] font-semibold text-[var(--color-primary)] underline decoration-[var(--color-primary)]/40 underline-offset-2 hover:decoration-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
+          >
+            See stopped bots
+          </Link>
+        )}
+      </div>
     );
   }
   return (

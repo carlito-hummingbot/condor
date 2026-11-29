@@ -295,22 +295,32 @@ describe("Dashboard", () => {
     await tap(container.querySelector('[aria-label="Stop Stable Churn"]'));
     await tap(within(container.querySelector('[role="alertdialog"]')!, /^Stop bot$/));
 
-    // Out of Live Bots, into Stopped Bots, once.
+    // Out of the Dashboard's Live Bots section: the page has no Stopped Bots,
+    // so the card simply leaves.
     expect(liveNames()).toEqual(["GateForum", "JEV"]);
+    expect(stoppedNames()).toEqual([]);
+    // Both headings count where they are: one here, both on the bot page.
+    expect(headingText()).toContain("2 running");
+    expect(headingText()).not.toContain("2 stopped");
+    // The polite status, and focus on the next live card's stop button.
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Stable Churn stopped");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Stop GateForum");
+    // Stopping changed no totals.
+    expect(fundsAndPnl()).toEqual(before);
+
+    // The bot page has stopped it, with its time.
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderAt("/?tab=live-bots", <Dashboard />);
+    await flush();
     expect(stoppedNames()).toEqual(["Range Grid v3", "Stable Churn"]);
     // With the stop time and the muted look, and no stop button left on it.
     const stoppedCard = container.querySelector('section[aria-label="Stopped bots"] article:last-of-type')!;
     expect(stoppedCard.textContent).toMatch(/Stopped today \d\d:\d\d/);
     expect(stoppedCard.querySelector('button[aria-label^="Stop"]')).toBeNull();
     expect(stoppedCard.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Stopped");
-    // Both headings count.
     expect(headingText()).toContain("2 running");
     expect(headingText()).toContain("2 stopped");
-    // The polite status, and focus on the next live card's stop button.
-    expect(container.querySelector('[role="status"]')?.textContent).toBe("Stable Churn stopped");
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Stop GateForum");
-    // Stopping changed no totals.
-    expect(fundsAndPnl()).toEqual(before);
   });
 
   it("moves focus to the Live Bots heading when the last live bot stops", async () => {
@@ -322,6 +332,11 @@ describe("Dashboard", () => {
     }
     expect(liveNames()).toEqual([]);
     expect(container.textContent).toContain("No live bots running.");
+    // One short way over to the bots that are stopped, and nothing else.
+    const seeStopped = [...container.querySelectorAll("a")].find((a) =>
+      /See stopped bots/.test(a.textContent ?? ""),
+    )!;
+    expect(seeStopped.getAttribute("href")).toBe("/?tab=live-bots");
     expect(document.activeElement?.id).toBe("live-bots-heading");
   });
 
@@ -337,7 +352,7 @@ describe("Dashboard", () => {
     renderAt("/", <Dashboard />);
     await flush();
     expect(liveNames()).toEqual(["Stable Churn", "JEV"]);
-    expect(stoppedNames()).toContain("GateForum");
+    expect(stoppedNames()).toEqual([]);
 
     // And the other page of the same section.
     act(() => root.unmount());
@@ -351,8 +366,8 @@ describe("Dashboard", () => {
     expect(card.textContent).toMatch(/Stopped by you/);
   });
 
-  it("shows the seeded stopped bot on first view, with a working Improve link", async () => {
-    renderAt("/", <Dashboard />);
+  it("shows the seeded stopped bot on first view of the bot page, with a working Improve link", async () => {
+    renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
 
     // Seeded stopped: Range Grid v3, yesterday evening.
@@ -374,7 +389,7 @@ describe("Dashboard", () => {
   });
 
   it("restarts only the bots the user stopped", async () => {
-    renderAt("/", <Dashboard />);
+    renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
     await tap(container.querySelector('[aria-label="Stop JEV"]'));
     await tap(within(container.querySelector('[role="alertdialog"]')!, /^Stop bot$/));
@@ -396,12 +411,45 @@ describe("Dashboard", () => {
       "condor.dashboard.stopped-bots.v1",
       JSON.stringify([{ id: "range-grid-v3", stoppedAt: Date.now() }]),
     );
-    renderAt("/", <Dashboard />);
+    renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
     // The seeded bot is always in the stopped list, so the empty text is only
     // reachable by the component itself: check the wording exists in the source
     // contract through the section's empty branch.
     expect(stoppedNames()).toEqual(["Range Grid v3"]);
+  });
+
+  it("shows no Stopped Bots on the Dashboard page, in any state", async () => {
+    renderAt("/", <Dashboard />);
+    await flush();
+
+    // Default state: no heading, no cards, no restart button, no note.
+    const page = container.textContent ?? "";
+    expect(page).not.toContain("Stopped Bots");
+    expect(sectionCards("Stopped bots")).toHaveLength(0);
+    expect(restartButton()).toBeUndefined();
+    expect(page).not.toContain("No stopped bots.");
+
+    // And after stopping one, still none: the bot simply leaves this page.
+    await tap(container.querySelector('[aria-label="Stop Stable Churn"]'));
+    await tap(within(container.querySelector('[role="alertdialog"]')!, /^Stop bot$/));
+    expect(container.textContent ?? "").not.toContain("Stopped Bots");
+    expect(sectionCards("Stopped bots")).toHaveLength(0);
+    expect(restartButton()).toBeUndefined();
+    expect(liveNames()).toEqual(["GateForum", "JEV"]);
+  });
+
+  it("keeps the Stopped Bots section on the bot page", async () => {
+    renderAt("/?tab=live-bots", <Dashboard />);
+    await flush();
+    expect(container.textContent).toContain("Stopped Bots");
+    expect(stoppedNames()).toEqual(["Range Grid v3"]);
+    // Its own quiet note and, once a user stop exists, the restart button.
+    expect(container.textContent).toContain("Sample data: nothing is stopped for real.");
+    await tap(container.querySelector('[aria-label="Stop JEV"]'));
+    await tap(within(container.querySelector('[role="alertdialog"]')!, /^Stop bot$/));
+    expect(stoppedNames()).toEqual(["Range Grid v3", "JEV"]);
+    expect(restartButton()).toBeTruthy();
   });
 
   it("calls the section Live Bots, and never Live Agents", async () => {

@@ -308,14 +308,10 @@ export function Dashboard() {
           Live Bots
           <LiveDot label={`${liveAgents.length} running`} />
         </h2>
-        <LiveBotsGrid agents={liveAgents} onStop={setStopTarget} />
+        {/* No Stopped Bots on the Dashboard page: the bot status page has it,
+            and a bot stopped here leaves this section for that one. */}
+        <LiveBotsGrid agents={liveAgents} onStop={setStopTarget} stoppedHref="/?tab=live-bots" />
       </section>
-      <StoppedBotsSection
-        stopped={stoppedAgents}
-        now={now}
-        canRestart={stopped.some((row) => row.id !== SEEDED_STOPPED_ID)}
-        onRestart={restartStopped}
-      />
       </>
       )}
 
