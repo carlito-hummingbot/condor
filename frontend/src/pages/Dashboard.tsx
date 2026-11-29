@@ -9,7 +9,7 @@ import { DEFAULT_DASHBOARD_TITLE } from "@/lib/onboarding";
 import { AgentActivity } from "./dashboard/AgentActivity";
 import { ChartsPage } from "./dashboard/ChartsPage";
 import { BarChart, Gauge, MiniPriceChart, PriceChart, Sparkline } from "./dashboard/charts";
-import { PRICE_DAYS, SAMPLE, type AgentCard } from "./dashboard/sampleData";
+import { BTC_SNAPSHOT, PRICE_DAYS, SAMPLE, type AgentCard } from "./dashboard/sampleData";
 
 /**
  * The showcase Dashboard: what a trader looks at first. Sample data only.
@@ -28,12 +28,31 @@ const usd = (n: number, digits = 0) =>
 /** "+$412.80" or "-$22.60". */
 const signed = (n: number, digits = 0) => `${n < 0 ? "-" : "+"}${usd(n, digits)}`;
 const tone = (n: number) => (n < 0 ? DOWN : UP);
+/** The meter's bands: fear below 40, neutral to 60, greed above, as the gauge draws them. */
+const meterTone = (v: number) => (v < 40 ? DOWN : v < 60 ? "text-[var(--color-yellow)]" : UP);
 
 function SampleBadge() {
   return (
     <span className="rounded-full border border-[var(--color-primary)]/55 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-primary)]">
       Sample data
     </span>
+  );
+}
+
+/** "Real BTC snapshot - Binance - 29 Nov 2026, 08:43 UTC": what the numbers are,
+ *  where they came from and when. Never "live": nothing here refreshes. */
+function snapshotStamp(iso: string): string {
+  const [date, time] = iso.split("T");
+  const [year, month, day] = date.split("-");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${Number(day)} ${months[Number(month) - 1]} ${year}, ${time.slice(0, 5)} UTC`;
+}
+
+function SnapshotNote({ source }: { source: string }) {
+  return (
+    <p className="mt-2 text-[11.5px] leading-snug text-[var(--color-text-muted)]">
+      Real BTC snapshot · {source} · {snapshotStamp(BTC_SNAPSHOT.capturedAt)}
+    </p>
   );
 }
 
@@ -245,11 +264,12 @@ export function Dashboard() {
             <Gauge value={meter.value} />
             <div className="mt-0.5 text-center leading-tight">
               <b className="block text-[26px]">{meter.value}</b>
-              <span className={`text-[13px] font-semibold ${UP}`}>{meter.label}</span>
+              <span className={`text-[13px] font-semibold ${meterTone(meter.value)}`}>{meter.label}</span>
             </div>
           </div>
+          <SnapshotNote source={BTC_SNAPSHOT.meter.source} />
         </Card>
-        <Card title="BTC Price Timeframes" aside={<LiveDot />}>
+        <Card title="BTC Price Timeframes">
           <div className="text-[30px] font-bold leading-tight tracking-tight">{usd(btc.price)}</div>
           <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1.5">
             {btc.changes.map((c) => (
@@ -265,6 +285,7 @@ export function Dashboard() {
               </div>
             ))}
           </div>
+          <SnapshotNote source={BTC_SNAPSHOT.source} />
         </Card>
       </section>
 
@@ -278,8 +299,9 @@ export function Dashboard() {
       </section>
 
       <section aria-label="Market" className="mt-3.5 grid grid-cols-1 gap-3.5 xl:grid-cols-[1.5fr_1fr]">
-        <Card title="BTC hourly" aside={<LiveDot />}>
+        <Card title="BTC hourly">
           <PriceChart values={btc.hourly} labels={hourLabels(now, btc.hourly.length)} />
+          <SnapshotNote source={BTC_SNAPSHOT.source} />
         </Card>
         <Card title="Top News" aside={<SampleBadge />}>
           <ul className="m-0 list-none p-0">

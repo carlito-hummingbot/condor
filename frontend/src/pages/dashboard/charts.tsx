@@ -158,7 +158,7 @@ export function Gauge({ value }: { value: number }) {
   };
   const [nx, ny] = at(value, 52);
   return (
-    <svg viewBox="0 0 200 118" className="w-[190px]" role="img" aria-label={`Fear and greed meter: ${value} (sample data)`}>
+    <svg viewBox="0 0 200 118" className="w-[190px]" role="img" aria-label={`Fear and greed meter: ${value}`}>
       {ZONES.map((z) => {
         const [x1, y1] = at(z.from + 0.8);
         const [x2, y2] = at(z.to - 0.8);

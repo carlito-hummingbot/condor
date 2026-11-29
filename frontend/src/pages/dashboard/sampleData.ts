@@ -26,6 +26,52 @@ export interface AgentCard {
 /** The seven day labels the bot cards' P&L bars share, ending 28 Nov. */
 export const PRICE_DAYS = ["22", "23", "24", "25", "26", "27", "28"] as const;
 
+/**
+ * One snapshot of real BTC market data, pulled once and baked in (2026-11-29).
+ *
+ * Not a feed: the values are what the public APIs said at `capturedAt`, and the
+ * app makes no request to refresh them. Every figure here comes from the same
+ * pull, so they agree with each other: the price is the last hourly close, and
+ * the four changes are that close against the real closes 1h, 24h, 7d and 30d
+ * earlier. The meter is the public Fear & Greed index, which uses the same
+ * 0-100 fear-to-greed scale the gauge draws.
+ *
+ * Raw responses and the derivation: Shared/condor-ui-review/dashboard/btc-snapshot/.
+ */
+export interface BtcSnapshot {
+  /** When the numbers were pulled, ISO 8601 UTC. */
+  capturedAt: string;
+  /** Where the price and the candles came from. */
+  source: string;
+  /** Last hourly close, in USD. */
+  price: number;
+  /** The four figures the Price Timeframes card shows, from real closes. */
+  changes: readonly { label: string; pct: number }[];
+  /** 48 hourly closes, oldest first, ending at the capture hour. */
+  hourly: readonly number[];
+  /** The Fear & Greed index the meter draws. */
+  meter: { value: number; label: string; source: string };
+}
+
+export const BTC_SNAPSHOT: BtcSnapshot = {
+  capturedAt: "2026-11-29T08:43:27Z",
+  source: "Binance",
+  price: 58_716,
+  changes: [
+    { label: "1h", pct: -1.1 },
+    { label: "24h", pct: -1.4 },
+    { label: "7d", pct: -4.2 },
+    { label: "30d", pct: -24.1 },
+  ],
+  hourly: [
+    61630, 61666, 61663, 61636, 61460, 59217, 60117, 59958, 59928, 59913, 59910, 59799,
+    59798, 59737, 59923, 59897, 60187, 59968, 60029, 59997, 59738, 59749, 59832, 59572,
+    59588, 59251, 59238, 59204, 59102, 59320, 59497, 59588, 59405, 59484, 59343, 59312,
+    59300, 59418, 59373, 59242, 59248, 59352, 59293, 59332, 59577, 59470, 59381, 58716,
+  ],
+  meter: { value: 11, label: "Extreme Fear", source: "Alternative.me Fear & Greed" },
+};
+
 export interface SentimentRow {
   source: string;
   mood: string;
@@ -59,23 +105,12 @@ export const SAMPLE = {
     todayPct: 1.0,
     spark: [2, 6, 5, 10, 15, 13, 20, 23, 26, 30, 33, 36],
   },
-  /** 0 is extreme fear, 100 is extreme greed. */
-  meter: { value: 68, label: "Greed" },
+  /** The real snapshot, on the gauge's own 0-100 fear-to-greed scale. */
+  meter: { value: BTC_SNAPSHOT.meter.value, label: BTC_SNAPSHOT.meter.label },
   btc: {
-    price: 97_419,
-    changes: [
-      { label: "1h", pct: 0.4 },
-      { label: "24h", pct: 2.1 },
-      { label: "7d", pct: 5.8 },
-      { label: "30d", pct: 12.3 },
-    ],
-    /** 48 hourly closes, oldest first. */
-    hourly: [
-      96148, 95959, 96170, 95918, 96037, 96020, 95756, 95851, 95571, 95609, 95354, 95117,
-      95147, 95499, 95288, 95156, 95347, 95795, 95948, 95955, 96426, 96153, 96530, 96452,
-      96257, 96041, 95978, 96321, 96155, 96310, 96512, 96499, 96628, 96369, 96106, 95960,
-      96195, 96227, 96169, 96327, 96379, 96309, 96635, 96883, 96770, 96919, 97029, 97419,
-    ],
+    price: BTC_SNAPSHOT.price,
+    changes: BTC_SNAPSHOT.changes,
+    hourly: BTC_SNAPSHOT.hourly,
   },
   /** Last 14 days of combined P&L in dollars, oldest first. */
   daily: [420, 310, -90, 680, 540, 721, 260, -140, 891, 760, 640, 1010, 480, 1285],
