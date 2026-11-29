@@ -16,7 +16,7 @@
  * Showcase only, like the pages that use it.
  */
 
-import type { KeyboardEvent, ReactNode } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
 export interface PageNavItem {
   id: string;
@@ -24,6 +24,13 @@ export interface PageNavItem {
   label: string;
   /** An optional count or dot after the label. */
   badge?: ReactNode;
+  /**
+   * "outline" marks an item that is not part of the numbered path but an action
+   * in its own right (Build's Improve, which does not follow Deploy): a yellow
+   * border instead of the filled selected pill, and a dot so its selected state
+   * is not colour alone.
+   */
+  variant?: "solid" | "outline";
 }
 
 const TAB =
@@ -31,6 +38,11 @@ const TAB =
 const ON = "bg-[var(--color-primary)]/15 text-[var(--color-primary)]";
 const OFF =
   "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]";
+/** The outlined action: always a yellow border, filled only while selected. */
+const OUTLINE_ON =
+  "border border-[var(--color-primary)] bg-[var(--color-primary)]/15 font-bold text-[var(--color-primary)]";
+const OUTLINE_OFF =
+  "border border-[var(--color-primary)]/55 font-semibold text-[var(--color-text)] hover:bg-[var(--color-primary)]/10";
 
 export function PageNav({
   label,
@@ -38,6 +50,7 @@ export function PageNav({
   current,
   onSelect,
   idPrefix,
+  separatorBefore,
 }: {
   /** The tablist's accessible name: "Dashboard sections", "Build stages". */
   label: string;
@@ -46,6 +59,8 @@ export function PageNav({
   onSelect: (id: string) => void;
   /** Prefix for the tab and panel ids, so two pages never share one. */
   idPrefix: string;
+  /** Draw a divider before this item: it is set apart from the rest. */
+  separatorBefore?: string;
 }) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = items.findIndex((item) => item.id === current);
@@ -75,21 +90,34 @@ export function PageNav({
     >
       {items.map((item) => {
         const selected = item.id === current;
+        const outline = item.variant === "outline";
+        const look = outline ? (selected ? OUTLINE_ON : OUTLINE_OFF) : selected ? ON : OFF;
         return (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            id={`${idPrefix}-tab-${item.id}`}
-            aria-selected={selected}
-            aria-controls={`${idPrefix}-panel-${item.id}`}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onSelect(item.id)}
-            className={`${TAB} ${selected ? ON : OFF}`}
-          >
-            {item.label}
-            {item.badge}
-          </button>
+          <Fragment key={item.id}>
+            {item.id === separatorBefore && (
+              <span
+                aria-hidden="true"
+                className="mx-0.5 my-1 w-px shrink-0 self-stretch bg-[var(--color-border)]"
+              />
+            )}
+            <button
+              type="button"
+              role="tab"
+              id={`${idPrefix}-tab-${item.id}`}
+              aria-selected={selected}
+              aria-controls={`${idPrefix}-panel-${item.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onSelect(item.id)}
+              className={`${TAB} ${look}`}
+            >
+              {/* A dot as well as the fill: an outlined tab must not rely on colour. */}
+              {outline && selected && (
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+              )}
+              {item.label}
+              {item.badge}
+            </button>
+          </Fragment>
         );
       })}
     </div>

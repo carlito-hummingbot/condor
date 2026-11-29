@@ -14,18 +14,21 @@
  */
 
 import { X } from "lucide-react";
+
+import { Badge } from "@/components/ui/Badge";
 import { useCallback, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { BuildNav } from "./BuildNav";
 import { Projects } from "./Projects";
-import { projectList } from "./projectModel";
+import { designComplete, designedOnly, projectList } from "./projectModel";
+import { ProjectPicker } from "./ProjectPicker";
+import { StageGate } from "./StageGate";
 import {
   draftName,
   emptyDraft,
   reachedStage,
   readStage,
-  stageFailed,
   STAGE_LABEL,
   STAGE_HINT,
 } from "./draftStore";
@@ -129,9 +132,9 @@ export function Build() {
   const tab: BuildTab = linkSeed ? linkSeed.stage : readTab(params.get("stage"));
   const stage: StageId = tab === "projects" ? "design" : tab;
   const from = params.get("from");
-  const [guardsDismissed, setGuardsDismissed] = useState<StageId[]>([]);
   const [discardAsk, setDiscardAsk] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const goTo = useCallback(
     (next: BuildTab) => {
@@ -148,11 +151,16 @@ export function Build() {
   );
 
   const Stage = STAGE_COMPONENTS[stage];
-  const failed = stageFailed(draft, stage);
-  const showGuard = failed && !guardsDismissed.includes(stage);
   const linked = from === "explore" || from === "dashboard";
   const showResume = state.canResume && !linked && tab === "projects";
   const rows = projectList(state.savedDrafts, draft, draftName(draft));
+  // The selected bot is the draft the stages are on, so its row is the one that
+  // carries the same draft object.
+  const current = rows.find((row) => row.draft === draft) ?? null;
+  const selected = designComplete(draft);
+  const designedRows = designedOnly(rows);
+  // The stages that work on one bot, and so sit behind the gate.
+  const gatedStage = tab !== "projects" && tab !== "design";
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
@@ -311,30 +319,44 @@ export function Build() {
       )}
 
       <div className="mt-4">
+        {/* Which bot the stages are on. It appears once there is one — a
+            finished Design — and is the way to change it. */}
+        {tab !== "projects" && selected && (
+          <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+            <span className="text-[var(--color-text-muted)]">Working on:</span>
+            <strong className="min-w-0 truncate font-semibold text-[var(--color-text)]">
+              {draftName(draft)}
+            </strong>
+            {current?.sample && <Badge tone="primary">Sample data</Badge>}
+            <button
+              type="button"
+              aria-expanded={pickerOpen}
+              onClick={() => setPickerOpen((open) => !open)}
+              className="rounded px-1.5 py-0.5 font-semibold text-[var(--color-primary)] underline decoration-[var(--color-primary)]/40 underline-offset-2 hover:bg-[var(--color-surface-hover)]"
+            >
+              {pickerOpen ? "Close" : "Change"}
+            </button>
+          </div>
+        )}
+        {tab !== "projects" && selected && pickerOpen && (
+          <div className="mb-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
+            <ProjectPicker
+              rows={designedRows}
+              current={current}
+              onPick={(row) => {
+                state.openProject(row.draft);
+                setPickerOpen(false);
+              }}
+              onDesign={() => {
+                setPickerOpen(false);
+                state.startNew();
+                goTo("design");
+              }}
+            />
+          </div>
+        )}
         <BuildNav tab={tab} onStage={goTo} />
       </div>
-
-      {showGuard && failed && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-[12.5px]">
-          <span>
-            You have not finished <strong className="font-semibold">{STAGE_LABEL[failed]}</strong> yet.
-          </span>
-          <button
-            type="button"
-            onClick={() => goTo(failed)}
-            className="font-semibold text-[var(--color-primary)] hover:underline"
-          >
-            Go to {STAGE_LABEL[failed]}
-          </button>
-          <button
-            type="button"
-            onClick={() => setGuardsDismissed((list) => [...list, stage])}
-            className="text-[var(--color-text-muted)] underline underline-offset-2 hover:text-[var(--color-text)]"
-          >
-            Continue anyway
-          </button>
-        </div>
-      )}
 
       {state.pending && (
         <div
@@ -401,6 +423,29 @@ export function Build() {
               goTo("design");
             }}
           />
+        ) : gatedStage ? (
+          // Backtest / Dry Run / Deploy / Improve work on one bot: until a
+          // designed one is selected, the form is greyed out behind the gate.
+          <StageGate
+            draft={draft}
+            rows={rows}
+            current={current}
+            onPick={(row) => state.openProject(row.draft)}
+            onDesign={() => {
+              state.startNew();
+              goTo("design");
+            }}
+            // Improve is about the live bot, not about re-reading the design.
+            config={tab !== "improve"}
+          >
+            <div data-stage={stage}>
+              {Stage ? (
+                <Stage draft={draft} setDraft={setDraft} goTo={goTo} />
+              ) : (
+                <Placeholder stage={stage} draft={draft} setDraft={setDraft} goTo={goTo} />
+              )}
+            </div>
+          </StageGate>
         ) : Stage ? (
           <div data-stage={stage}>
             <Stage draft={draft} setDraft={setDraft} goTo={goTo} />

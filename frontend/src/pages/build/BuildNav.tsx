@@ -25,12 +25,15 @@ export function BuildNav({ tab, onStage }: { tab: BuildTab; onStage: (tab: Build
       idPrefix="build"
       current={tab}
       onSelect={(id) => onStage(id as BuildTab)}
+      separatorBefore="improve"
       items={[
         { id: "projects", label: "Projects" },
         ...STAGES.map((id, i) => ({
           id,
-          // Improve is independent: no number, and set apart from the numbered path.
           label: id === "improve" ? STAGE_LABEL[id] : `${i + 1} ${STAGE_LABEL[id]}`,
+          // Improve is independent: no number, an outlined look, and set apart
+          // from the numbered path by a divider.
+          variant: id === "improve" ? ("outline" as const) : ("solid" as const),
         })),
       ]}
     />

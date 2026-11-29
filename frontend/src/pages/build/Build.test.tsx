@@ -248,14 +248,117 @@ describe("Build shell", () => {
     expect(text()).not.toContain("You have not finished");
   });
 
-  it("warns before a stage whose predecessor is unfinished, and continues anyway", async () => {
+  it("greys out a stage until a bot is chosen", async () => {
     renderAt("/build?stage=deploy");
     await flush();
 
-    expect(text()).toContain("You have not finished");
-    await click(button(/Continue anyway/));
-    expect(text()).not.toContain("You have not finished");
-    expect(tabNamed("Deploy").getAttribute("aria-selected")).toBe("true");
+    // The seeded showcase bots are designed, so they are offered rather than
+    // the "nothing yet" notice; the form is greyed all the same.
+    expect(text()).toContain("Choose a bot to start.");
+    // The form is still on screen, so the process is visible ...
+    expect(text()).toContain("Send it live");
+    // ... but greyed, out of reach of the mouse, the keyboard and a screen reader.
+    const gated = container.querySelector("[data-gated]")!;
+    expect(gated.getAttribute("aria-disabled")).toBe("true");
+    expect(gated.hasAttribute("inert")).toBe(true);
+    expect(gated.className).toContain("pointer-events-none");
+
+    // One way forward from nothing designed: design a bot.
+    await click(button("Design a new bot"));
+    expect(where()).toBe("/build?stage=design");
+  });
+
+  it("offers the designed bots when there are some and none is selected", async () => {
+    // Answers, but an unfinished Design: not enough to start a stage.
+    sessionStorage.setItem(
+      "condor.build.draft.v1",
+      JSON.stringify({ ...emptyDraft(), startingPoint: "scratch" }),
+    );
+    renderAt("/build?stage=backtest");
+    await flush();
+
+    expect(text()).toContain("Choose a bot to start.");
+    const pick = [...container.querySelectorAll("button")].find((b) =>
+      /^Use Stable Churn v1/.test(b.getAttribute("aria-label") ?? ""),
+    )!;
+    expect(pick).toBeTruthy();
+    expect(container.querySelector("[data-gated]")).toBeTruthy();
+
+    await click(pick);
+    // The form is live, and the bot is the one the stages now work on.
+    expect(container.querySelector("[data-gated]")).toBeNull();
+    expect(readDraft()?.title).toBe("Stable Churn v1");
+    expect(text()).toContain("Working on:");
+  });
+
+  it("shows the selected bot's designed settings above the stage", async () => {
+    renderAt("/build");
+    await flush();
+    await click(button(/^Range Grid v3$/));
+    await flush();
+
+    // Range Grid v3 is Market Making, so Spreads is one of its settings.
+    expect(text()).toContain("Designed settings");
+    expect(text()).toContain("Trading Style");
+    expect(text()).toContain("Market Making");
+    expect(text()).toContain("KuCoin");
+    expect(text()).toContain("Spreads");
+    expect(text()).toContain("Target profit");
+    expect(text()).toContain("Max positions");
+  });
+
+  it("leaves Spreads out of the settings for a style that has none", async () => {
+    renderAt("/build");
+    await flush();
+    const pick = [...container.querySelectorAll("button")].find((b) =>
+      /^Funding Basis v2: Dry Run/.test(b.getAttribute("aria-label") ?? ""),
+    );
+    await click(pick);
+    await flush();
+
+    expect(text()).toContain("Funding Basis v2");
+    expect(text()).toContain("Funding Rate");
+    expect(text()).not.toContain("Spreads");
+  });
+
+  it("keeps the selected bot across stages, and changes it from the stage bar", async () => {
+    renderAt("/build");
+    await flush();
+    await click(button(/^Cross-Venue Arb v1$/));
+    expect(where()).toBe("/build?stage=improve");
+    expect(readDraft()?.title).toBe("Cross-Venue Arb v1");
+
+    await click(tabNamed("Backtest"));
+    expect(text()).toContain("Draft: Cross-Venue Arb v1");
+    expect(text()).toContain("Working on:");
+
+    // Change: the picker lists the designed bots, and choosing one swaps the bot.
+    await click(button("Change"));
+    const other = [...container.querySelectorAll("button")].find((b) =>
+      /^Use Range Grid v3/.test(b.getAttribute("aria-label") ?? ""),
+    );
+    await click(other);
+    expect(readDraft()?.title).toBe("Range Grid v3");
+    expect(text()).toContain("Draft: Range Grid v3");
+  });
+
+  it("needs a selected bot for Improve but not a finished Dry Run", async () => {
+    // Designed only: Improve is reachable, as it is any live bot's stage.
+    sessionStorage.setItem(
+      "condor.build.draft.v1",
+      JSON.stringify({ ...emptyDraft(), startingPoint: "scratch" }),
+    );
+    renderAt("/build?stage=improve");
+    await flush();
+    expect(text()).toContain("Choose a bot to start.");
+
+    const pick = [...container.querySelectorAll("button")].find((b) =>
+      /^Use Stable Churn v1/.test(b.getAttribute("aria-label") ?? ""),
+    );
+    await click(pick);
+    expect(container.querySelector("[data-gated]")).toBeNull();
+    // Improve does not repeat the design above it.
+    expect(text()).not.toContain("Designed settings");
   });
 
   it("asks before an entry point replaces a draft, and can keep both", async () => {
