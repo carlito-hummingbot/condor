@@ -46,40 +46,6 @@ export const HEALTH_ROWS: readonly HealthRow[] = [
   { id: "inventory", label: "Inventory skew", value: "+$18", status: "warn", detail: "Slightly long USDC over the last hour." },
 ];
 
-export type RiskLevel = "low" | "medium" | "high";
-
-export interface Suggestion {
-  id: string;
-  title: string;
-  reason: string;
-  impact: string;
-  risk: RiskLevel;
-}
-
-export const SUGGESTIONS: readonly Suggestion[] = [
-  {
-    id: "spread",
-    title: "Widen the spread from 0.08% to 0.10%",
-    reason: "Fills land 1.9 bp inside the backtest's captured spread, and the loss shows up in quiet hours.",
-    impact: "About +$26 a day at the same fill rate",
-    risk: "low",
-  },
-  {
-    id: "skew",
-    title: "Lean quotes against inventory after 2 fills",
-    reason: "Inventory skew reached +$18 twice today; the backtest re-centres faster than the live bot does.",
-    impact: "Less inventory risk, roughly flat P&L",
-    risk: "medium",
-  },
-  {
-    id: "hours",
-    title: "Stop between 02:00 and 04:00 UTC",
-    reason: "That window carries 31% of the drawdown and 6% of the P&L in the live results.",
-    impact: "Drawdown from 3.4% to about 2.6%",
-    risk: "high",
-  },
-];
-
 export interface VersionRow {
   id: string;
   version: string;

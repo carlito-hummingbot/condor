@@ -1,10 +1,11 @@
 /**
- * Build → Improve: what the live bot did, how healthy it is, what to change,
- * and how to iterate.
+ * Build → Improve: the assistant chat that proposes what to change, then what
+ * the live bot did, how healthy it is, and how to iterate.
  *
- * Sample data only. The two actions that matter are real draft moves: "Test in
- * Backtest" goes back a stage, and "Create v2 draft" writes a new title and
- * resets the three flags so the stepper starts again. Pause is UI only.
+ * Improve is independent of the numbered run: it does not continue from Deploy.
+ * Sample data only. The chat is canned text (`ImproveChat`), and the one real
+ * draft move is "Create v2 draft", which writes a new title and resets the three
+ * flags so the design starts again. Pause is UI only.
  */
 
 import { useState } from "react";
@@ -15,11 +16,12 @@ import {
   ClipboardList,
   Gauge,
   History,
-  Lightbulb,
   Pause,
   Play,
   Sparkles,
 } from "lucide-react";
+
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -31,7 +33,6 @@ import {
   PERF_ROWS,
   SAMPLE_DRAFT_LINE,
   SAMPLE_NOTE,
-  SUGGESTIONS,
   VERSIONS,
   delta,
   deltaIsGood,
@@ -40,9 +41,8 @@ import {
   nextVersionTitle,
   perfSummary,
   type HealthStatus,
-  type RiskLevel,
-  type Suggestion,
 } from "../sample/improveData";
+import ImproveChat from "./ImproveChat";
 
 const HEALTH_TONE: Record<HealthStatus, "success" | "warning" | "danger"> = {
   ok: "success",
@@ -50,22 +50,14 @@ const HEALTH_TONE: Record<HealthStatus, "success" | "warning" | "danger"> = {
   bad: "danger",
 };
 
-const RISK_TONE: Record<RiskLevel, "success" | "warning" | "danger"> = {
-  low: "success",
-  medium: "warning",
-  high: "danger",
-};
-
-type Decision = "accepted" | "dismissed";
-
 export default function Improve({ draft, setDraft, goTo }: StageProps) {
   const [paused, setPaused] = useState(false);
-  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
+  // The same helper the Design heading uses, so the chat greets the same name.
+  const { data } = useUserPreferences();
+  const userName = data?.profile?.display_name?.trim() || "algo trader";
 
   const title = draft.title.trim();
   const draftLine = title ? `Draft: ${title}` : SAMPLE_DRAFT_LINE;
-  const decide = (id: string, decision: Decision) =>
-    setDecisions((current) => ({ ...current, [id]: current[id] === decision ? undefined as unknown as Decision : decision }));
 
   const createV2 = () => {
     setDraft({
@@ -100,6 +92,14 @@ export default function Improve({ draft, setDraft, goTo }: StageProps) {
           </Button>
         </div>
       </header>
+
+      {/* The chat: what to change, before the evidence behind it. */}
+      <ImproveChat
+        userName={userName}
+        botName={title || "your bot"}
+        tradingStyle={draft.strategyType ?? "Market Making"}
+        botType={draft.botKind === "agent" ? "Agent" : "Strategy"}
+      />
 
       {/* 1. Performance review */}
       <Card>
@@ -175,28 +175,7 @@ export default function Improve({ draft, setDraft, goTo }: StageProps) {
         </ul>
       </Card>
 
-      {/* 3. Suggestions */}
-      <Card>
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text)]">
-          <Lightbulb className="h-4 w-4 text-[var(--color-yellow)]" aria-hidden="true" />
-          Suggestions
-        </h2>
-        <p className="mt-1 text-xs text-[var(--color-text-muted)]">Sample AI suggestions. Accept one, dismiss it, or test it before you keep it.</p>
-        <ul className="mt-3 space-y-3">
-          {SUGGESTIONS.map((s) => (
-            <SuggestionRow
-              key={s.id}
-              suggestion={s}
-              decision={decisions[s.id]}
-              onAccept={() => decide(s.id, "accepted")}
-              onDismiss={() => decide(s.id, "dismissed")}
-              onTest={() => goTo("backtest")}
-            />
-          ))}
-        </ul>
-      </Card>
-
-      {/* 4. Versions */}
+      {/* 2. Versions */}
       <Card>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text)]">
@@ -300,41 +279,5 @@ function PerfChart() {
         </span>
       </figcaption>
     </figure>
-  );
-}
-
-function SuggestionRow({
-  suggestion,
-  decision,
-  onAccept,
-  onDismiss,
-  onTest,
-}: {
-  suggestion: Suggestion;
-  decision?: Decision;
-  onAccept: () => void;
-  onDismiss: () => void;
-  onTest: () => void;
-}) {
-  return (
-    <li className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="text-sm font-medium text-[var(--color-text)]">{suggestion.title}</p>
-        <div className="flex items-center gap-1.5">
-          <Badge tone={RISK_TONE[suggestion.risk]}>{suggestion.risk} risk</Badge>
-          {decision === "accepted" && <Badge tone="success">Accepted</Badge>}
-          {decision === "dismissed" && <Badge tone="neutral">Dismissed</Badge>}
-        </div>
-      </div>
-      <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-text-muted)]">{suggestion.reason}</p>
-      <p className="mt-1 text-xs text-[var(--color-text)]">
-        Expected: <span className="font-medium">{suggestion.impact}</span>
-      </p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" onClick={onAccept}>Accept</Button>
-        <Button size="sm" variant="secondary" onClick={onTest}>Test in Backtest</Button>
-        <Button size="sm" variant="ghost" onClick={onDismiss}>Dismiss</Button>
-      </div>
-    </li>
   );
 }

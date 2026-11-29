@@ -1,16 +1,20 @@
 /**
- * Build → Improve: the comparison, the health cards, the three suggestion
- * actions, and the v2 reset that sends the draft back to Design.
+ * Build → Improve: the assistant chat, the comparison, the health cards, and
+ * the v2 reset that sends the draft back to Design.
  *
  * @vitest-environment jsdom
  */
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/hooks/useUserPreferences", () => ({
+  useUserPreferences: () => ({ data: { profile: { display_name: "Algo Trader" } } }),
+}));
 
 import Improve from "./Improve";
-import { HEALTH_ROWS, SUGGESTIONS, nextVersionTitle, perfSummary } from "../sample/improveData";
+import { HEALTH_ROWS, nextVersionTitle, perfSummary } from "../sample/improveData";
 import type { Draft, StageId } from "../types";
 
 declare global {
@@ -59,7 +63,6 @@ function render(d: Draft = draft()) {
 const text = () => container.textContent ?? "";
 const buttons = () => [...container.querySelectorAll("button")] as HTMLButtonElement[];
 const button = (name: string) => buttons().find((b) => (b.textContent ?? "").trim() === name);
-const nth = (name: string, index: number) => buttons().filter((b) => (b.textContent ?? "").trim() === name)[index];
 
 async function click(el: Element | null | undefined) {
   await act(async () => {
@@ -120,23 +123,19 @@ describe("health", () => {
   });
 });
 
-describe("suggestions", () => {
-  it("accepts and dismisses, one state per suggestion", async () => {
+describe("improve chat", () => {
+  it("opens on the assistant's summary, with no Suggestions section left", () => {
     render();
-    await click(nth("Accept", 0));
-    expect(text()).toContain("Accepted");
-    await click(nth("Accept", 0)); // same button again clears the decision
-    expect(text()).not.toContain("Accepted");
-
-    await click(nth("Dismiss", 0));
-    expect(text()).toContain("Dismissed");
-    expect(SUGGESTIONS.length).toBe(3);
+    expect(text()).toContain("Hi Algo Trader, let's improve Stable Churn (Market Making Strategy).");
+    expect(text()).toContain("Repeated 'not enough budget' errors.");
+    expect(text()).toContain("Sample data");
+    expect(text()).not.toContain("Suggestions");
+    expect(container.querySelector('[role="log"]')?.getAttribute("aria-label")).toBe("Improve chat");
   });
 
-  it("sends a suggestion to Backtest", async () => {
-    render();
-    await click(nth("Test in Backtest", 1));
-    expect(stages).toEqual(["backtest"]);
+  it("says 'your bot' when the draft has no title yet", () => {
+    render(draft({ title: "" }));
+    expect(text()).toContain("let's improve your bot (Market Making Strategy).");
   });
 });
 
