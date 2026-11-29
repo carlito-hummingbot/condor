@@ -1,5 +1,4 @@
-import { useState, type ReactNode } from "react";
-import { Bot, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { PageNav } from "@/components/nav/PageNav";
@@ -7,10 +6,19 @@ import { PageNav } from "@/components/nav/PageNav";
 import { useDashboardTitle, useDisplayName } from "@/hooks/useDisplayName";
 import { formatDateTime } from "@/lib/formatters";
 import { DEFAULT_DASHBOARD_TITLE } from "@/lib/onboarding";
-import { AgentActivity } from "./dashboard/AgentActivity";
+import { LiveBotsGrid, StoppedBotsSection } from "./dashboard/BotSections";
 import { ChartsPage } from "./dashboard/ChartsPage";
-import { BarChart, Gauge, MiniPriceChart, PriceChart, Sparkline } from "./dashboard/charts";
-import { BTC_SNAPSHOT, PRICE_DAYS, SAMPLE, type AgentCard } from "./dashboard/sampleData";
+import { StopBotDialog } from "./dashboard/StopBotDialog";
+import { BarChart, Gauge, PriceChart, Sparkline } from "./dashboard/charts";
+import { ALL_AGENTS, BTC_SNAPSHOT, SAMPLE, type AgentCard } from "./dashboard/sampleData";
+import {
+  SEEDED_STOPPED_ID,
+  cardId,
+  readStoppedBots,
+  stoppedList,
+  writeStoppedBots,
+  type StoppedBot,
+} from "./dashboard/stoppedBots";
 
 /**
  * The showcase Dashboard: what a trader looks at first. Sample data only.
@@ -97,95 +105,6 @@ function hourLabels(now: Date, count: number): string[] {
   });
 }
 
-/** What a card's type chip says: the Design stage's two kinds, in words. */
-const KIND_LABEL: Record<AgentCard["botKind"], string> = { agent: "Agent", strategy: "Strategy" };
-
-function AgentCardView({ agent, feed = false }: { agent: AgentCard; feed?: boolean }) {
-  return (
-    <article className="relative h-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 pb-2 pt-4">
-      <span
-        role="img"
-        aria-label="Live"
-        className="absolute right-3.5 top-3.5 h-[9px] w-[9px] rounded-full bg-[var(--color-green)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-green)_26%,transparent)]"
-      />
-      <h3 className="text-center text-[19px] font-bold tracking-tight">{agent.title}</h3>
-      {/* What the bot is, in one line: a tinted type chip and a plain style
-          chip. Static labels, not controls; the pair's name is on the group, so
-          a reader hears "Agent, Market Making" rather than two loose words. */}
-      <div
-        role="group"
-        aria-label={`${KIND_LABEL[agent.botKind]}, ${agent.strategyType}`}
-        className="mb-2 flex flex-wrap items-center justify-center gap-1.5"
-      >
-        <span
-          aria-hidden="true"
-          className="inline-flex items-center gap-1 rounded-full border border-[var(--color-primary)]/35 bg-[var(--color-primary)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]"
-        >
-          {agent.botKind === "agent" ? (
-            <Bot className="h-3 w-3" />
-          ) : (
-            <SlidersHorizontal className="h-3 w-3" />
-          )}
-          {KIND_LABEL[agent.botKind]}
-        </span>
-        <span
-          aria-hidden="true"
-          className="inline-flex items-center rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]"
-        >
-          {agent.strategyType}
-        </span>
-      </div>
-      {/* The Live Bots page shows what happened, not the numbers the Dashboard
-          already carries: same header, an activity feed instead of the body. */}
-      {feed ? (
-        <div className="pb-2">
-          <AgentActivity bot={agent.title} />
-        </div>
-      ) : (
-        <>
-      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pb-3 tabular-nums">
-        <div>
-          <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">P&amp;L</span>
-          <b className={`whitespace-nowrap text-[15px] ${tone(agent.pnl)}`}>
-            {signed(agent.pnl, 2)} ({agent.pnlPct >= 0 ? "+" : ""}
-            {agent.pnlPct.toFixed(1)}%)
-          </b>
-        </div>
-        <div className="ml-auto text-right">
-          <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">Realized / Unrealized</span>
-          <b className="whitespace-nowrap text-[15px]">
-            <span className={tone(agent.realized)}>{signed(agent.realized, 2)}</span> /{" "}
-            <span className={tone(agent.unrealized)}>{signed(agent.unrealized, 2)}</span>
-          </b>
-        </div>
-      </div>
-      <div className="border-t border-[var(--color-border)] pt-2">
-        <MiniPriceChart values={agent.pnlSeries} labels={PRICE_DAYS} pair={agent.pair} />
-      </div>
-      <dl className="m-0 tabular-nums">
-        {(
-          [
-            // The venue used to sit under the name; it is a detail row now.
-            ["Exchange", agent.subtitle],
-            ["Pair", agent.pair],
-            ["Filled Orders Qty", agent.filledOrders.toLocaleString("en-US")],
-            ["Volume", usd(agent.volume)],
-            ["Agent Started", agent.agentStarted],
-            ["Total Runtime", agent.totalRuntime],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between gap-3 border-t border-[var(--color-border)] py-2.5 text-[14.5px]">
-            <dt className="shrink-0 text-[var(--color-text-muted)]">{label}</dt>
-            <dd className="m-0 min-w-0 text-right font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
-        </>
-      )}
-    </article>
-  );
-}
-
 type DashboardTab = "dashboard" | "live-bots" | "charts" | "sentiments" | "news";
 
 const DASHBOARD_TABS: readonly { id: DashboardTab; label: string }[] = [
@@ -214,6 +133,44 @@ export function Dashboard() {
   // Taken once on load: nothing on this page refreshes, so "Updated" says when it was drawn.
   const [now] = useState(() => new Date());
   const { funds, pnl, meter, btc } = SAMPLE;
+
+  // Which bots the user has stopped, kept for the session. The two sections and
+  // both page tabs read the same list, so a bot stopped on one page is stopped on
+  // the other. Stopping changes nothing else: the Funds and P&L figures above are
+  // sample constants and stay where they are.
+  const [stopped, setStopped] = useState<StoppedBot[]>(() => readStoppedBots());
+  const [stopTarget, setStopTarget] = useState<AgentCard | null>(null);
+  const [stopStatus, setStopStatus] = useState("");
+  // Where focus goes once the stop dialog closes, by stable id: the next live
+  // card's stop button, or the Live Bots heading when none is left.
+  const focusAfter = useRef<string | null>(null);
+
+  useEffect(() => {
+    writeStoppedBots(stopped);
+  }, [stopped]);
+
+  useEffect(() => {
+    if (stopTarget) return;
+    const id = focusAfter.current;
+    if (!id) return;
+    focusAfter.current = null;
+    (
+      document.querySelector<HTMLElement>(`[data-stop="${id}"]`) ??
+      document.getElementById("live-bots-heading")
+    )?.focus();
+  }, [stopTarget, stopped]);
+
+  const stoppedIds = new Set(stoppedList(stopped, now).map((row) => row.id));
+  const liveAgents = SAMPLE.agents.filter((agent) => !stoppedIds.has(cardId(agent.title)));
+  const stoppedAgents = stoppedList(stopped, now).flatMap((row) => {
+    const agent = ALL_AGENTS.find((candidate) => cardId(candidate.title) === row.id);
+    return agent ? [{ agent, stoppedAt: row.stoppedAt }] : [];
+  });
+  const restartStopped = () => {
+    // Only the user's own stops go back: the seeded stopped bot is sample data.
+    setStopped((list) => list.filter((row) => row.id === SEEDED_STOPPED_ID));
+    setStopStatus("Sample bots restarted");
+  };
 
   return (
     <div className="mx-auto w-full max-w-[1400px] text-[var(--color-text)]">
@@ -342,37 +299,78 @@ export function Dashboard() {
         </Card>
       </section>
 
-      <h2 className="mb-2.5 mt-5 flex items-center gap-3 text-base font-semibold">
-        Live Bots
-        <LiveDot label={`${SAMPLE.agents.length} running`} />
-      </h2>
-      <section aria-label="Live bots" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-        {SAMPLE.agents.map((a) => (
-          <AgentCardView key={a.title} agent={a} />
-        ))}
+      <section aria-label="Live bots" className="mt-5">
+        <h2
+          id="live-bots-heading"
+          tabIndex={-1}
+          className="mb-2.5 flex items-center gap-3 text-base font-semibold focus-visible:outline-none"
+        >
+          Live Bots
+          <LiveDot label={`${liveAgents.length} running`} />
+        </h2>
+        <LiveBotsGrid agents={liveAgents} onStop={setStopTarget} />
       </section>
+      <StoppedBotsSection
+        stopped={stoppedAgents}
+        now={now}
+        canRestart={stopped.some((row) => row.id !== SEEDED_STOPPED_ID)}
+        onRestart={restartStopped}
+      />
       </>
       )}
 
       {tab === "live-bots" && (
+        <>
         <section aria-label="Live bots" className="mt-3">
           <div className="mb-2.5 flex flex-wrap items-center gap-3">
-            <h2 className="text-base font-semibold">Live Bots</h2>
-            <LiveDot label={`${SAMPLE.agents.length} running`} />
+            <h2 id="live-bots-heading" tabIndex={-1} className="text-base font-semibold focus-visible:outline-none">
+              Live Bots
+            </h2>
+            <LiveDot label={`${liveAgents.length} running`} />
             <SampleBadge />
           </div>
           <p className="mb-3 text-[13px] text-[var(--color-text-muted)]">
             The same three sample bots as the Dashboard, on their own page. Sample data: nothing here refreshes.
           </p>
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-            {SAMPLE.agents.map((a) => (
-              <AgentCardView key={a.title} agent={a} feed />
-            ))}
-          </div>
+          <LiveBotsGrid agents={liveAgents} feed onStop={setStopTarget} />
         </section>
+        <StoppedBotsSection
+          stopped={stoppedAgents}
+          feed
+          now={now}
+          canRestart={stopped.some((row) => row.id !== SEEDED_STOPPED_ID)}
+          onRestart={restartStopped}
+        />
+        </>
       )}
 
       {tab === "charts" && <ChartsPage />}
+
+      {stopTarget && (
+        <StopBotDialog
+          name={stopTarget.title}
+          onCancel={() => {
+            const opener = cardId(stopTarget.title);
+            setStopTarget(null);
+            focusAfter.current = opener;
+          }}
+          onConfirm={() => {
+            const target = stopTarget;
+            const index = liveAgents.findIndex((agent) => agent.title === target.title);
+            // The card that will sit where this one was, so focus does not fall
+            // to the document when it leaves.
+            const next = liveAgents[index + 1] ?? liveAgents[index - 1] ?? null;
+            setStopTarget(null);
+            setStopped((list) => [...list, { id: cardId(target.title), stoppedAt: Date.now() }]);
+            setStopStatus(`${target.title} stopped`);
+            focusAfter.current = next ? cardId(next.title) : "live-bots-heading";
+          }}
+        />
+      )}
+
+      <p role="status" className="sr-only">
+        {stopStatus}
+      </p>
 
       {tab === "sentiments" && (
         <section aria-label="Sentiments" className="mt-3">
