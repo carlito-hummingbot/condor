@@ -239,8 +239,26 @@ describe("Dashboard", () => {
     }
   });
 
-  it("puts the live dot first and the stop button last in a card's header", async () => {
+  it("gives the Dashboard page's cards nothing at the top right", async () => {
     renderAt("/", <Dashboard />);
+    await flush();
+
+    const cards = [...container.querySelectorAll('section[aria-label="Live bots"] article')];
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      const header = card.firstElementChild!;
+      // The green dot is still at the left ...
+      expect(header.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Live");
+      // ... and the right holds no control at all: nothing to press, nothing to tab to.
+      expect(header.querySelectorAll("button, a")).toHaveLength(0);
+      expect(header.querySelectorAll("[tabindex]")).toHaveLength(0);
+    }
+    // No element anywhere on the page is named "Stop <bot>".
+    expect(container.querySelector('[aria-label^="Stop "]')).toBeNull();
+  });
+
+  it("keeps the dot first and the stop button last on the bot page's cards", async () => {
+    renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
 
     const card = container.querySelector('section[aria-label="Live bots"] article')!;
@@ -250,14 +268,12 @@ describe("Dashboard", () => {
     expect(dot.getAttribute("aria-label")).toBe("Live");
     expect(stop.getAttribute("aria-label")).toBe("Stop Stable Churn");
     expect(stop.getAttribute("title")).toBe("Stop");
-    // Dot first, stop button last, nothing else in between.
     expect(header.firstElementChild?.contains(dot)).toBe(true);
     expect(header.lastElementChild).toBe(stop);
-    expect([...header.querySelectorAll('button, a')]).toHaveLength(1);
   });
 
   it("asks before stopping, and Cancel or Escape keeps the bot", async () => {
-    renderAt("/", <Dashboard />);
+    renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
     const stop = container.querySelector('[aria-label="Stop Stable Churn"]') as HTMLButtonElement;
 
@@ -288,43 +304,41 @@ describe("Dashboard", () => {
   });
 
   it("moves a stopped bot to Stopped Bots, with its time, and says so", async () => {
-    renderAt("/", <Dashboard />);
+    renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
     const before = fundsAndPnl();
 
     await tap(container.querySelector('[aria-label="Stop Stable Churn"]'));
     await tap(within(container.querySelector('[role="alertdialog"]')!, /^Stop bot$/));
 
-    // Out of the Dashboard's Live Bots section: the page has no Stopped Bots,
-    // so the card simply leaves.
+    // Out of Live Bots, into Stopped Bots, once, with its stop time.
     expect(liveNames()).toEqual(["GateForum", "JEV"]);
-    expect(stoppedNames()).toEqual([]);
-    // Both headings count where they are: one here, both on the bot page.
+    expect(stoppedNames()).toEqual(["Range Grid v3", "Stable Churn"]);
+    const stoppedCard = container.querySelector('section[aria-label="Stopped bots"] article:last-of-type')!;
+    expect(stoppedCard.textContent).toMatch(/Stopped today \d\d:\d\d/);
+    expect(stoppedCard.querySelector('button[aria-label^="Stop"]')).toBeNull();
+    expect(stoppedCard.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Stopped");
+    // Both headings count.
     expect(headingText()).toContain("2 running");
-    expect(headingText()).not.toContain("2 stopped");
+    expect(headingText()).toContain("2 stopped");
     // The polite status, and focus on the next live card's stop button.
     expect(container.querySelector('[role="status"]')?.textContent).toBe("Stable Churn stopped");
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Stop GateForum");
     // Stopping changed no totals.
     expect(fundsAndPnl()).toEqual(before);
 
-    // The bot page has stopped it, with its time.
+    // The Dashboard page shows it gone, and has no stopped section of its own.
     act(() => root.unmount());
     root = createRoot(container);
-    renderAt("/?tab=live-bots", <Dashboard />);
+    renderAt("/", <Dashboard />);
     await flush();
-    expect(stoppedNames()).toEqual(["Range Grid v3", "Stable Churn"]);
-    // With the stop time and the muted look, and no stop button left on it.
-    const stoppedCard = container.querySelector('section[aria-label="Stopped bots"] article:last-of-type')!;
-    expect(stoppedCard.textContent).toMatch(/Stopped today \d\d:\d\d/);
-    expect(stoppedCard.querySelector('button[aria-label^="Stop"]')).toBeNull();
-    expect(stoppedCard.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Stopped");
-    expect(headingText()).toContain("2 running");
-    expect(headingText()).toContain("2 stopped");
+    expect(liveNames()).toEqual(["GateForum", "JEV"]);
+    expect(stoppedNames()).toEqual([]);
+    expect(container.textContent ?? "").not.toContain("Stopped Bots");
   });
 
   it("moves focus to the Live Bots heading when the last live bot stops", async () => {
-    renderAt("/", <Dashboard />);
+    renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
     for (const name of ["Stable Churn", "GateForum", "JEV"]) {
       await tap(container.querySelector(`[aria-label="Stop ${name}"]`));
@@ -332,16 +346,23 @@ describe("Dashboard", () => {
     }
     expect(liveNames()).toEqual([]);
     expect(container.textContent).toContain("No live bots running.");
-    // One short way over to the bots that are stopped, and nothing else.
+    expect(document.activeElement?.id).toBe("live-bots-heading");
+
+    // The Dashboard page then shows its own empty state with the way over.
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderAt("/", <Dashboard />);
+    await flush();
+    expect(liveNames()).toEqual([]);
+    expect(container.textContent).toContain("No live bots running.");
     const seeStopped = [...container.querySelectorAll("a")].find((a) =>
       /See stopped bots/.test(a.textContent ?? ""),
     )!;
     expect(seeStopped.getAttribute("href")).toBe("/?tab=live-bots");
-    expect(document.activeElement?.id).toBe("live-bots-heading");
   });
 
   it("keeps a stopped bot stopped across a remount, and on the Live Bots page", async () => {
-    renderAt("/", <Dashboard />);
+    renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
     await tap(container.querySelector('[aria-label="Stop GateForum"]'));
     await tap(within(container.querySelector('[role="alertdialog"]')!, /^Stop bot$/));
@@ -349,19 +370,25 @@ describe("Dashboard", () => {
     // A remount, as a navigation or a reload would be.
     act(() => root.unmount());
     root = createRoot(container);
+    renderAt("/?tab=live-bots", <Dashboard />);
+    await flush();
+    expect(liveNames()).toEqual(["Stable Churn", "JEV"]);
+    expect(stoppedNames()).toContain("GateForum");
+
+    // And the Dashboard page shows it gone from its own section, without a
+    // Stopped Bots section of its own.
+    act(() => root.unmount());
+    root = createRoot(container);
     renderAt("/", <Dashboard />);
     await flush();
     expect(liveNames()).toEqual(["Stable Churn", "JEV"]);
     expect(stoppedNames()).toEqual([]);
 
-    // And the other page of the same section.
+    // The bot page's feed says who stopped it, first.
     act(() => root.unmount());
     root = createRoot(container);
     renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
-    expect(liveNames()).toEqual(["Stable Churn", "JEV"]);
-    expect(stoppedNames()).toContain("GateForum");
-    // The feed says who stopped it, first.
     const card = container.querySelector('section[aria-label="Stopped bots"] article:nth-of-type(2)')!;
     expect(card.textContent).toMatch(/Stopped by you/);
   });
@@ -430,13 +457,15 @@ describe("Dashboard", () => {
     expect(restartButton()).toBeUndefined();
     expect(page).not.toContain("No stopped bots.");
 
-    // And after stopping one, still none: the bot simply leaves this page.
-    await tap(container.querySelector('[aria-label="Stop Stable Churn"]'));
-    await tap(within(container.querySelector('[role="alertdialog"]')!, /^Stop bot$/));
+    // There is no stop control on this page at all, so nothing here can put a
+    // bot in a stopped state; one stopped on the bot page simply leaves this
+    // page's section.
+    expect(container.querySelector('[aria-label^="Stop "]')).toBeNull();
     expect(container.textContent ?? "").not.toContain("Stopped Bots");
     expect(sectionCards("Stopped bots")).toHaveLength(0);
     expect(restartButton()).toBeUndefined();
-    expect(liveNames()).toEqual(["GateForum", "JEV"]);
+    // All three still live: nothing on this page can stop one.
+    expect(liveNames()).toEqual(["Stable Churn", "GateForum", "JEV"]);
   });
 
   it("keeps the Stopped Bots section on the bot page", async () => {

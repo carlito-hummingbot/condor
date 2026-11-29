@@ -309,8 +309,10 @@ export function Dashboard() {
           <LiveDot label={`${liveAgents.length} running`} />
         </h2>
         {/* No Stopped Bots on the Dashboard page: the bot status page has it,
-            and a bot stopped here leaves this section for that one. */}
-        <LiveBotsGrid agents={liveAgents} onStop={setStopTarget} stoppedHref="/?tab=live-bots" />
+            and a bot stopped there leaves this section for that one. Its cards
+            are the same card without the stop control, so nothing sits at their
+            top right. */}
+        <LiveBotsGrid agents={liveAgents} stoppedHref="/?tab=live-bots" />
       </section>
       </>
       )}

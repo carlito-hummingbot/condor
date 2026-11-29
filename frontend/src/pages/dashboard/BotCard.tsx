@@ -44,7 +44,11 @@ export function BotCard({
   feed?: boolean;
   /** Set when the bot is stopped: when, in epoch milliseconds. */
   stoppedAt?: number;
-  /** Stop this bot. Absent on a stopped card, which offers Improve instead. */
+  /**
+   * Stop this bot. Only the bot-status page offers it, so this is what puts the
+   * button on the card at all: the Dashboard page passes nothing, and its cards
+   * have nothing at the top right.
+   */
   onStop?: (agent: AgentCard) => void;
 }) {
   const stopped = stoppedAt !== undefined;
@@ -79,7 +83,7 @@ export function BotCard({
             <Wand2 aria-hidden="true" className="h-3.5 w-3.5" />
             Improve
           </Link>
-        ) : (
+        ) : onStop ? (
           <button
             type="button"
             data-stop={cardId(agent.title)}
@@ -90,7 +94,7 @@ export function BotCard({
           >
             <Square aria-hidden="true" className="h-4 w-4" />
           </button>
-        )}
+        ) : null}
       </div>
 
       <h3 className="text-center text-[19px] font-bold tracking-tight">{agent.title}</h3>
