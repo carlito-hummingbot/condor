@@ -12,7 +12,7 @@
  * values go into the draft and nowhere else.
  */
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 import { Input } from "@/components/ui/Field";
@@ -68,6 +68,9 @@ export function CommaChips({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [keyboard, setKeyboard] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  // True between a pointer going down outside and the click that follows it.
+  const pointerLeft = useRef(false);
 
   // The token being typed is whatever follows the last comma.
   const token = value.slice(value.lastIndexOf(",") + 1).trim();
@@ -78,6 +81,29 @@ export function CommaChips({
       )
     : [];
   const listVisible = Boolean(suggestions) && !disabled && open;
+  // The list is in the flow, so it pushes the form's buttons down rather than
+  // covering them: closing it on blur would move the button out from under the
+  // pointer between mousedown and mouseup, and the click would be lost. So a
+  // press outside only closes the list once its click has been delivered.
+  useEffect(() => {
+    if (!listVisible) return;
+    const inside = (target: EventTarget | null) =>
+      Boolean(wrap.current && target instanceof Node && wrap.current.contains(target));
+    const onDown = (event: Event) => {
+      pointerLeft.current = !inside(event.target);
+    };
+    const onClick = (event: Event) => {
+      if (!inside(event.target)) setOpen(false);
+      pointerLeft.current = false;
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [listVisible]);
+
   // While the list is open the token is still being typed, so it is not yet an
   // error to fix: "Not reading as a valid entry: ET." would sit under the list.
   const shownInvalid = listVisible
@@ -140,7 +166,7 @@ export function CommaChips({
           {label}
         </label>
       </div>
-      <div className="relative">
+      <div ref={wrap}>
         <Input
           id={id}
           data-step-first={firstFocus ? "true" : undefined}
@@ -165,7 +191,12 @@ export function CommaChips({
             }
           }}
           onFocus={() => suggestions && !disabled && setOpen(true)}
-          onBlur={() => setOpen(false)}
+          onBlur={() => {
+            // A click elsewhere closes the list after that click has landed (see
+            // the pointer listener below), so the list never collapses out from
+            // under a button that is being pressed.
+            if (!pointerLeft.current) setOpen(false);
+          }}
           onKeyDown={onKeyDown}
           className={disabled ? "opacity-50" : undefined}
         />
@@ -174,7 +205,7 @@ export function CommaChips({
             id={listId}
             role="listbox"
             aria-label={suggestions.listLabel}
-            className="absolute z-20 mt-1 max-h-56 w-full list-none overflow-y-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-xl"
+            className="mt-1 max-h-56 w-full list-none overflow-y-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-xl"
           >
             {matches.length === 0 && (
               <li className="px-2 py-1.5 text-xs text-[var(--color-text-muted)]">{suggestions.emptyText}</li>

@@ -267,6 +267,64 @@ describe("Design wizard", () => {
     expect(text()).toContain("What are we building, algo trader?");
   });
 
+  it("keeps the pair list under the field, so Next is one click away", async () => {
+    render({ botKind: "strategy", startingPoint: "scratch", strategyType: "Market Making", spreads: "0.1" });
+    await flush();
+    await click(next()); // 1 → 2
+    await click(next()); // 2 → 3
+    await type(field("design-exchange")!, "Binance");
+    await click(radio("Spot"));
+    await type(field("design-pairs")!, "BTC-USDT");
+
+    const list = container.querySelector('[role="listbox"]')!;
+    expect(list).toBeTruthy();
+    // In the flow below its own field: an overlay would sit on top of Next.
+    expect(list.className).not.toContain("absolute");
+    expect(list.parentElement?.querySelector("input")).toBe(field("design-pairs"));
+  });
+
+  it("does not close the list between mousedown and mouseup on Next", async () => {
+    render({ botKind: "strategy", startingPoint: "scratch", strategyType: "Market Making", spreads: "0.1" });
+    await flush();
+    await click(next()); // 1 → 2
+    await click(next()); // 2 → 3
+    await type(field("design-exchange")!, "Binance");
+    await click(radio("Spot"));
+    await type(field("design-pairs")!, "BTC-USDT");
+    expect(container.querySelector('[role="listbox"]')).toBeTruthy();
+
+    // The pointer goes down outside the field: the list must survive until the
+    // click that follows, or the button would move before it is released.
+    await act(async () => {
+      field("design-pairs")!.focus();
+      document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      field("design-pairs")!.blur();
+    });
+    expect(container.querySelector('[role="listbox"]')).toBeTruthy();
+
+    // The click on Next lands on a button that has not moved, and advances.
+    await click(next());
+    expect(stepLabel()).toBe("Step 4 of 5: Limits");
+    // And the list goes with the step it belonged to.
+    expect(container.querySelector('[role="listbox"]')).toBeNull();
+  });
+
+  it("still closes the list when focus leaves by keyboard", async () => {
+    render({ botKind: "strategy", startingPoint: "scratch", strategyType: "Market Making", spreads: "0.1" });
+    await flush();
+    await click(next());
+    await click(next());
+    await type(field("design-exchange")!, "Binance");
+    await click(radio("Spot"));
+    await type(field("design-pairs")!, "BTC-USDT");
+
+    await act(async () => {
+      field("design-pairs")!.focus();
+      field("design-pairs")!.blur(); // Tab away, no pointer at all
+    });
+    expect(container.querySelector('[role="listbox"]')).toBeNull();
+  });
+
   it("puts focus on the first Limits field: Spreads for Market Making", async () => {
     await toLimits();
     expect(stepLabel()).toBe("Step 4 of 5: Limits");
