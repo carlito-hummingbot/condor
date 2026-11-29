@@ -269,6 +269,96 @@ describe("Build shell", () => {
     expect(readDraft()?.designDone).toBe(false);
   });
 
+  it("adopts the listed bot when a Live Bots card opens Improve", async () => {
+    // The card's link: /build?stage=improve&from=dashboard&item=stable-churn
+    renderAt("/build?stage=improve&from=dashboard&item=stable-churn");
+    await flush();
+
+    // One row for that bot, marked, in its own place — not a fifth row.
+    await click(tabNamed("Bots"));
+    await flush();
+    expect(tableRows()).toHaveLength(4);
+    expect(tableRows().filter((row) => row.textContent?.includes("Stable Churn v1"))).toHaveLength(1);
+    expect(tableRows().filter((row) => row.textContent?.includes("Working on"))).toHaveLength(1);
+    expect(
+      tableRows().find((row) => row.textContent?.includes("Working on"))?.textContent,
+    ).toContain("Stable Churn v1");
+    // The draft carries that bot's identity, so the table can redraw its row.
+    expect(readDraft()?.projectId).toBe("sample-churn");
+    // The Improve stage still names it.
+    await click(tabNamed("Improve"));
+    await flush();
+    expect(workingOnName()).toBe("Stable Churn v1");
+    // And the entry link has been taken out of the address.
+    expect(where()).toBe("/build?stage=improve");
+  });
+
+  it("gives a dashboard bot with no listed twin one row of its own", async () => {
+    // GateForum is a Live Bots card but not one of the seeded Bots rows.
+    renderAt("/build?stage=improve&from=dashboard&item=gateforum");
+    await flush();
+    await click(tabNamed("Bots"));
+    await flush();
+
+    expect(tableRows()).toHaveLength(5);
+    expect(tableRows().filter((row) => row.textContent?.includes("GateForum v1"))).toHaveLength(1);
+    expect(tableRows().filter((row) => row.textContent?.includes("Working on"))).toHaveLength(1);
+    expect(readDraft()?.projectId ?? null).toBeNull();
+  });
+
+  it("clears a bot that arrived by link with New bot, leaving the four samples", async () => {
+    renderAt("/build?stage=improve&from=dashboard&item=stable-churn");
+    await flush();
+    await click(tabNamed("Bots"));
+    await flush();
+    expect(tableRows()).toHaveLength(4);
+
+    await click(button(/New bot/));
+    await flush();
+    await click(tabNamed("Bots"));
+    await flush();
+
+    expect(tableRows()).toHaveLength(4);
+    expect(tableRows().filter((row) => row.textContent?.includes("Working on"))).toHaveLength(0);
+    expect(readDraft()?.projectId ?? null).toBeNull();
+    expect(readDraft()?.title).toBe("");
+  });
+
+  it("does not re-seed a bot from the address after a reload", async () => {
+    renderAt("/build?stage=improve&from=dashboard&item=stable-churn");
+    await flush();
+    // The link's parameters are gone from the address by now, so coming back to
+    // this page — a reload, a bookmark, New bot's trip to Design — cannot seed
+    // the draft again.
+    const after = where();
+    expect(after).toBe("/build?stage=improve");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderAt(after);
+    await flush();
+    await click(tabNamed("Bots"));
+    await flush();
+
+    expect(tableRows()).toHaveLength(4);
+    expect(tableRows().filter((row) => row.textContent?.includes("Stable Churn v1"))).toHaveLength(1);
+  });
+
+  it("leaves a Learn row as a bot of its own", async () => {
+    renderAt("/build?from=explore&item=hb-agents%5Cchurn.html");
+    await flush();
+    await click(tabNamed("Bots"));
+    await flush();
+
+    // The catalogue's copy is not one of the listed bots: its own single row.
+    expect(tableRows()).toHaveLength(5);
+    const copy = tableRows().filter((row) => row.textContent?.includes("Churn (copy)"));
+    expect(copy).toHaveLength(1);
+    expect(readDraft()?.projectId ?? null).toBeNull();
+    // One-shot like the dashboard link.
+    expect(where()).toBe("/build?stage=projects");
+  });
+
   it("opens Improve from the Dashboard with the earlier stages done", async () => {
     renderAt("/build?stage=improve&from=dashboard&item=stable-churn");
     await flush();

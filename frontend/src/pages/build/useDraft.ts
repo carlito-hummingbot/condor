@@ -153,14 +153,18 @@ export function useDraft(linkSeed: Seed | null = null): BuildState {
   }, []);
 
   const startNew = useCallback(() => {
+    // A new bot is a clean one: no answers, no identity, no entry link waiting
+    // to replace it, and no origin banner from the page it arrived from.
     setDraftState(emptyDraft());
     setOrigin(null);
+    setPending(null);
     setGeneration((count) => count + 1);
   }, []);
 
   const discard = useCallback(() => {
     setDraftState(emptyDraft());
     setOrigin(null);
+    setPending(null);
     setGeneration((count) => count + 1);
   }, []);
 

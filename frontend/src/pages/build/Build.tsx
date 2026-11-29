@@ -15,7 +15,7 @@
 
 import { X } from "lucide-react";
 
-import { useCallback, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { BuildNav } from "./BuildNav";
@@ -26,6 +26,7 @@ import {
   designComplete,
   isWorking,
   projectList,
+  sampleForName,
   WORKING_ID,
 } from "./projectModel";
 import { StageGate } from "./StageGate";
@@ -93,6 +94,33 @@ function seedFromLink(from: string | null, item: string | null, intent: string |
   if (from === "dashboard") {
     const live = findDashboardAgent(item);
     if (!live) return null;
+    const origin = {
+      from: "dashboard" as const,
+      itemId: live.id,
+      label: `Improving your live bot ${live.fields.title} (Dashboard, sample)`,
+    };
+    // The card's bot is one of the seeded Bots rows: arrive as *that* bot, with
+    // its own identity and its whole Design, so the table shows the bot once in
+    // its own place and the stage agrees with its Phase.
+    const listed = sampleForName(live.fields.title);
+    if (listed) {
+      return {
+        draft: {
+          // That bot's own Design answers, and the lifecycle a *live* card has
+          // been through: the Bots row is redrawn from this draft, so the card
+          // it came from and the row agree.
+          ...listed.draft,
+          projectId: listed.id,
+          designDone: true,
+          backtestDone: true,
+          dryRunDone: true,
+          deployed: true,
+        },
+        origin,
+        stage: "improve",
+      };
+    }
+    // No listed twin: a bot of its own, seeded from the card, with one row.
     return {
       draft: {
         ...emptyDraft(),
@@ -103,11 +131,7 @@ function seedFromLink(from: string | null, item: string | null, intent: string |
         dryRunDone: true,
         deployed: true,
       },
-      origin: {
-        from: "dashboard",
-        itemId: live.id,
-        label: `Improving your live bot ${live.fields.title} (Dashboard, sample)`,
-      },
+      origin,
       stage: "improve",
     };
   }
@@ -132,9 +156,34 @@ export function Build() {
   );
   const state = useDraft(linkSeed);
   const { draft, setDraft } = state;
-  // A link from Explore or Dashboard lands on the stage it named; anything else
-  // opens the overview.
-  const tab: BuildTab = linkSeed ? linkSeed.stage : readTab(params.get("stage"));
+  // The entry link is read once and then taken out of the address, so it cannot
+  // seed the draft a second time: a reload — or Start new, which returns to
+  // Design — would otherwise bring the same bot back and add a row beside it.
+  const entryUsed = useRef(false);
+  useEffect(() => {
+    if (entryUsed.current) return;
+    entryUsed.current = true;
+    if (!params.get("from") && !params.get("item") && !params.get("intent")) return;
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        copy.delete("from");
+        copy.delete("item");
+        copy.delete("intent");
+        return copy;
+      },
+      { replace: true },
+    );
+  }, [params, setParams]);
+  // A link from Explore or Dashboard lands on the stage its address names (both
+  // carry `?stage=`); with no stage in the address the seed's own stage, and
+  // otherwise the overview. The address wins so the tab bar keeps working after
+  // an arrival: pinning it to the seed's stage would make every other tab dead.
+  const tab: BuildTab = params.has("stage")
+    ? readTab(params.get("stage"))
+    : linkSeed
+      ? linkSeed.stage
+      : "projects";
   const stage: StageId = tab === "projects" ? "design" : tab;
   const [hidden, setHidden] = useState<string[]>(() => readHiddenSamples());
 

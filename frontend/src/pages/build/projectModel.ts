@@ -21,7 +21,7 @@
 
 import { emptyDraft, reachedStage, STAGE_LABEL } from "./draftStore";
 import { DESIGN_STEPS, stepProblems } from "./sample/designData";
-import { SAMPLE_PROJECTS } from "./sample/projectData";
+import { SAMPLE_PROJECTS, type SampleProject } from "./sample/projectData";
 import type { Draft, StageId } from "./types";
 import type { SavedDraft } from "./draftStore";
 
@@ -149,6 +149,23 @@ export function projectList(
 /** Which row is the one the stages are on: the row holding the working draft. */
 export function isWorking(row: Project, working: Draft): boolean {
   return row.draft === working;
+}
+
+/**
+ * The Bots row a name refers to, when a seeded sample carries that name.
+ *
+ * Build's entry links (a Live Bots card's "Open Improve", a catalogue row) reach
+ * it with an item id and build a draft from that item; the dashboard's fields
+ * name the bot "<Card> v1", which is exactly the sample bot's name, so the draft
+ * can adopt that row's identity instead of arriving as a stranger beside it.
+ */
+export function sampleIdForName(name: string): string | null {
+  return sampleForName(name)?.id ?? null;
+}
+
+/** The seeded bot of that name, with its whole Design — or null. */
+export function sampleForName(name: string): SampleProject | null {
+  return SAMPLE_PROJECTS.find((sample) => sample.name === name.trim()) ?? null;
 }
 
 /**
