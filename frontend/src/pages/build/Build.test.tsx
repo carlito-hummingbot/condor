@@ -548,10 +548,70 @@ describe("Build shell", () => {
     expect(copied.designDone).toBe(false);
     expect(copied.backtestDone).toBe(false);
     expect(copied.deployed).toBe(false);
-    // And it is its own row on the Bots page, beside the four samples.
+    // And it is its own row on the Bots page, beside the four samples, in the
+    // Design phase until its wizard is finished.
     await click(tabNamed("Bots"));
     expect(tableRows()).toHaveLength(5);
     expect(tableRows().filter((row) => row.textContent?.includes("Stable Churn v1 copy"))).toHaveLength(1);
+    const phase = (name: string) =>
+      tableRows()
+        .find((row) => row.textContent?.includes(name))
+        ?.querySelectorAll("td")[4]
+        .textContent?.replace(/\s+/g, " ")
+        .trim();
+    expect(phase("Stable Churn v1 copy")).toBe("›Design");
+    expect(phase("Stable Churn v1")).toBe("›Backtest");
+
+    // Its name opens Design (its phase), not the stage its answers allow.
+    await click(button(/^Stable Churn v1 copy$/));
+    expect(where()).toBe("/build?stage=design");
+  });
+
+  it("lets a clone into the stages while its Design is still open", async () => {
+    renderAt("/build");
+    await flush();
+
+    const clone = [...container.querySelectorAll("button")].find(
+      (b) => b.getAttribute("aria-label") === "Clone Stable Churn v1",
+    );
+    await click(clone);
+
+    // The gate asks for complete Design answers, which the copy has, so the
+    // stages are live and its settings card shows — even though Phase says
+    // Design.
+    await click(tabNamed("Backtest"));
+    await flush();
+    expect(container.querySelector("[data-gated]")).toBeNull();
+    expect(text()).toContain("Designed settings");
+    expect(workingOnName()).toBe("Stable Churn v1 copy");
+  });
+
+  it("moves a clone on once its Design is finished", async () => {
+    renderAt("/build");
+    await flush();
+    const clone = [...container.querySelectorAll("button")].find(
+      (b) => b.getAttribute("aria-label") === "Clone Stable Churn v1",
+    );
+    await click(clone);
+
+    // The wizard's own Resume takes the copied answers to Review, and
+    // "I'm done designing" is what marks the design done.
+    const resume = [...container.querySelectorAll('[role="radio"]')].find((r) =>
+      r.textContent?.includes("Resume"),
+    );
+    await click(resume);
+    await click([...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Start designing"));
+    await flush();
+    await click(
+      [...container.querySelectorAll("button")].find((b) =>
+        /I.m done designing/.test(b.textContent ?? ""),
+      ),
+    );
+    await flush();
+    expect(where()).toBe("/build?stage=backtest");
+    await click(tabNamed("Bots"));
+    const row = tableRows().find((r) => r.textContent?.includes("Stable Churn v1 copy"));
+    expect(row?.querySelectorAll("td")[4].textContent?.replace(/\s+/g, " ").trim()).toBe("›Backtest");
   });
 
   it("numbers a second clone of the same bot", async () => {

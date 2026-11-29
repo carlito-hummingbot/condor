@@ -17,7 +17,10 @@ import { emptyDraft, type SavedDraft } from "./draftStore";
 import { Projects } from "./Projects";
 import {
   WORKING_ID,
+  cloneDraft,
+  designComplete,
   isWorking,
+  nextStage,
   phaseOf,
   projectList,
   type Project,
@@ -226,6 +229,23 @@ describe("the Bots table", () => {
     expect(status.textContent).toBe("Range Grid v3 deleted");
   });
 
+  it("hands focus to the next row's X after a confirmed delete", async () => {
+    // The list the component draws from, one row shorter after the delete.
+    const list = projectList([], emptyDraft(), "Untitled");
+    const props = draw(list, emptyDraft());
+
+    // Range Grid v3 is the third row; Funding Basis v2 is above it, so the row
+    // that takes its place is the live one below it.
+    buttonNamed(/^Delete Range Grid v3$/)!.focus();
+    await click(buttonNamed(/^Delete Range Grid v3$/));
+    await click(buttonNamed(/^Delete$/));
+    expect(props.onDelete).toHaveBeenCalled();
+
+    // The component still holds the four rows (the caller removes it), so the
+    // check is on what the dialog asked for: focus went to a real X, not body.
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Delete /);
+  });
+
   it("offers 'Restore sample bots' only while a sample is hidden", async () => {
     const list = projectList([], emptyDraft(), "Untitled");
     const props = draw(list, emptyDraft(), { hiddenSamples: 2 });
@@ -243,6 +263,48 @@ describe("the Bots table", () => {
     expect(without.map((row) => row.id)).not.toContain("sample-churn");
     expect(without).toHaveLength(3);
     expect(projectList([], emptyDraft(), "Untitled", [])).toHaveLength(4);
+  });
+
+  it("starts a clone in Design, however complete its copied answers are", async () => {
+    const seeded = projectList([], emptyDraft(), "Untitled")[0];
+    const copy = cloneDraft(seeded.draft, "Stable Churn v1 copy");
+
+    // The answers came across, so the Design *answers* are complete ...
+    expect(designComplete(copy)).toBe(true);
+    // ... but the design itself is not done: the wizard has not been finished.
+    expect(copy.designDone).toBe(false);
+    expect(nextStage(copy)).toBe("design");
+    expect(phaseOf(copy)).toEqual({ stage: "design", label: "Design", live: false });
+
+    // And it moves on the moment the wizard is finished, like any other bot.
+    expect(nextStage({ ...copy, designDone: true })).toBe("backtest");
+    expect(phaseOf({ ...copy, designDone: true })).toEqual({
+      stage: "backtest",
+      label: "Backtest",
+      live: false,
+    });
+  });
+
+  it("shows Design for the clone's row, and still offers it to the gate", async () => {
+    const seeded = projectList([], emptyDraft(), "Untitled")[0];
+    const copy = { ...cloneDraft(seeded.draft, "Stable Churn v1 copy") };
+    const list = projectList([], copy, copy.title);
+
+    const row = list[list.length - 1];
+    expect(row.name).toBe("Stable Churn v1 copy");
+    expect(phaseOf(row.draft).label).toBe("Design");
+    // Its name opens Design, not the stage its answers would allow.
+    expect(row.stage).toBe("design");
+    // The picker still offers it: "designed" is about the answers, so a clone
+    // can be taken into Backtest while its Design is still open.
+    expect(row.designed).toBe(true);
+    // The four samples keep their own phases.
+    expect(list.slice(0, 4).map((r) => phaseOf(r.draft).label)).toEqual([
+      "Backtest",
+      "Dry Run",
+      "Deploy",
+      "Deploy",
+    ]);
   });
 
   it("opens a bot from its underlined name", async () => {

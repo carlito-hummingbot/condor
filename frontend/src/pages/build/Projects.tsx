@@ -23,7 +23,7 @@
  */
 
 import { Copy, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -67,12 +67,35 @@ export function Projects({
 }) {
   const [confirming, setConfirming] = useState<Project | null>(null);
   const [status, setStatus] = useState("");
+  // Where focus goes once the dialog has closed, by stable id: the opener, the
+  // next row's X, or the table itself when the last row went. A ref, not state,
+  // so the hand-back is a DOM write in an effect rather than another render.
+  const focusAfter = useRef<string | null>(null);
+
+  useEffect(() => {
+    // Still open: nothing to hand back yet.
+    if (confirming) return;
+    const id = focusAfter.current;
+    if (!id) return;
+    focusAfter.current = null;
+    // Runs after the close (and any removal) has committed, so this is the node
+    // that exists now — not the one that had focus when the dialog opened.
+    const target =
+      document.getElementById(id) ??
+      document.getElementById("bots-table") ??
+      document.getElementById("bots-heading");
+    target?.focus();
+  }, [confirming, rows]);
 
   return (
     <section aria-labelledby="bots-heading" className="min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="bots-heading" className="text-[16px] font-semibold text-[var(--color-text)]">
+          <h2
+            id="bots-heading"
+            tabIndex={-1}
+            className="text-[16px] font-semibold text-[var(--color-text)] focus-visible:outline-none"
+          >
             Bots
           </h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
@@ -93,7 +116,11 @@ export function Projects({
           </p>
         </Card>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div
+          id="bots-table"
+          tabIndex={-1}
+          className="mt-3 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
+        >
           <table className="w-full min-w-[820px] border-collapse">
             <caption className="sr-only">
               Your bots, the phase each one is in, and the actions for each row.
@@ -189,6 +216,7 @@ export function Projects({
                     <td className={`${TD} px-1 text-center`}>
                       <button
                         type="button"
+                        id={`delete-${row.id}`}
                         onClick={() => setConfirming(row)}
                         aria-label={`Delete ${row.name}`}
                         title="Delete"
@@ -223,12 +251,21 @@ export function Projects({
       {confirming && (
         <DeleteBotDialog
           name={confirming.name}
-          onCancel={() => setConfirming(null)}
+          onCancel={() => {
+            const opener = confirming.id;
+            setConfirming(null);
+            focusAfter.current = `delete-${opener}`;
+          }}
           onConfirm={() => {
+            const index = rows.findIndex((row) => row.id === confirming.id);
+            // The row that will sit where this one was, so focus does not fall
+            // to the document when it goes.
+            const next = rows[index + 1] ?? rows[index - 1] ?? null;
             const name = confirming.name;
             setConfirming(null);
             onDelete(confirming);
             setStatus(`${name} deleted`);
+            focusAfter.current = next ? `delete-${next.id}` : "bots-table";
           }}
         />
       )}

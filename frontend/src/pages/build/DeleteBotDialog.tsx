@@ -31,11 +31,12 @@ export function DeleteBotDialog({
   const dialog = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
 
-  // Focus in on open, and back to whatever had it (the row's X) on close.
+  // Focus in on open. Handing it back is the table's job (`Projects`), because
+  // the opener may be gone: a confirmed delete removes the very row whose X had
+  // it, and the answer then is the next row's X, not a node that no longer
+  // exists. Restoring it here ran too early and landed on <body>.
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
     cancel.current?.focus();
-    return () => before?.focus?.();
   }, []);
 
   // Escape closes; Tab cycles inside, so focus cannot wander behind the dialog.

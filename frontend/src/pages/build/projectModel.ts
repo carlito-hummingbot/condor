@@ -49,10 +49,17 @@ export function designComplete(draft: Draft): boolean {
   return DESIGN_STEPS.every((step) => stepProblems(draft, step.id).length === 0);
 }
 
-/** Where a bot stands: the first stage it has not finished. */
+/**
+ * Where a bot stands: the first stage it has not finished.
+ *
+ * Design is not over until the wizard is finished (`designDone`), not merely
+ * until its answers are complete: a clone arrives with every answer copied and
+ * the design still to be confirmed, so it starts at Design like any new bot and
+ * moves on the moment "I'm done designing" is pressed.
+ */
 export function nextStage(draft: Draft): StageId {
-  if (!designComplete(draft)) return "design";
-  return reachedStage({ ...draft, designDone: true });
+  if (!draft.designDone) return "design";
+  return reachedStage(draft);
 }
 
 /** Where a bot is now, and what the table's Phase cell says about it. */
