@@ -384,7 +384,8 @@ export function Build() {
             rows={rows}
             working={draft}
             onOpen={(row) => {
-              state.openProject(row.draft);
+              // The draft remembers its row, so the table shows this bot once.
+              state.openProject({ ...row.draft, projectId: row.id });
               goTo(row.stage);
             }}
             onNew={() => {

@@ -79,24 +79,39 @@ function project(
 
 /**
  * The rows, in the order the table shows them: seeded samples first (they are
- * what makes the showcase look alive), then the user's own drafts, then the
- * one the stages are on. The working row is only added when it holds something
- * worth listing, so a fresh page is not a table of one empty bot.
+ * what makes the showcase look alive), then the user's own drafts, then — only
+ * when it belongs to none of them — the draft the stages are on.
+ *
+ * A bot appears exactly once. The working draft remembers which row it was
+ * opened from (`projectId`), and that row is redrawn from the working draft, in
+ * its own place, so edits show and the selection does not make it jump. Only a
+ * bot of one's own — New bot, or a draft from before this field existed — gets
+ * the extra row, and only once it holds something worth listing.
  */
 export function projectList(saved: SavedDraft[], working: Draft, workingName: string): Project[] {
-  const rows = SAMPLE_PROJECTS.map((row) => project(row.id, row.name, row.draft, true));
-  for (const entry of saved) {
-    rows.push(project(entry.id, entry.title, entry.draft, false));
+  const listed: Project[] = [
+    ...SAMPLE_PROJECTS.map((row) => project(row.id, row.name, row.draft, true)),
+    ...saved.map((entry) => project(entry.id, entry.title, entry.draft, false)),
+  ];
+
+  // The row this draft came from, if it is still listed.
+  const from = working.projectId ?? null;
+  const covered = from !== null && listed.some((row) => row.id === from);
+  if (covered) {
+    return listed.map((row) =>
+      row.id === from ? project(row.id, workingName, working, row.sample) : row,
+    );
   }
+
   if (workingName !== "Untitled" || designComplete(working)) {
-    rows.push(project(WORKING_ID, workingName, working, false));
+    listed.push(project(WORKING_ID, workingName, working, false));
   }
-  return rows;
+  return listed;
 }
 
-/** Which row is the one the stages are on: the working draft, by value. */
+/** Which row is the one the stages are on: the row holding the working draft. */
 export function isWorking(row: Project, working: Draft): boolean {
-  return row.id === WORKING_ID && row.draft === working;
+  return row.draft === working;
 }
 
 /** The bots the picker may offer: those whose Design is finished. */

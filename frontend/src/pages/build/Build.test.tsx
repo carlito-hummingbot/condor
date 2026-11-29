@@ -79,6 +79,8 @@ const tabs = () => [...container.querySelectorAll('[role="tab"]')] as HTMLButton
 const tabNamed = (name: string) =>
   tabs().find((t) => t.textContent?.replace(/^\d+\s*/, "").trim() === name) as HTMLButtonElement;
 const where = () => container.querySelector('[data-testid="where"]')?.textContent ?? "";
+/** The rows of the Bots table. */
+const tableRows = () => [...container.querySelectorAll("tbody tr")];
 /** The bot name in the block above the stage bar, or null when it is not drawn. */
 const workingOnName = () =>
   container.querySelector("[data-working-on] > :first-child")?.textContent?.trim() ?? null;
@@ -556,6 +558,40 @@ describe("Build shell", () => {
     expect(where()).toBe("/build?stage=dry-run");
     expect(readDraft()?.title).toBe("Funding Basis v2");
     expect(workingOnName()).toBe("Funding Basis v2");
+  });
+
+  it("shows the bot that is being worked on once, not twice", async () => {
+    renderAt("/build");
+    await flush();
+
+    // Open a seeded bot, then come back to the table.
+    await click(button(/^Stable Churn v1$/));
+    expect(where()).toBe("/build?stage=backtest");
+    await click(tabNamed("Bots"));
+    await flush();
+
+    expect(tableRows()).toHaveLength(4);
+    expect(tableRows().filter((row) => row.textContent?.includes("Stable Churn v1"))).toHaveLength(1);
+    // Exactly one row carries the marker.
+    expect(tableRows().filter((row) => row.textContent?.includes("Working on"))).toHaveLength(1);
+    // And the marked row is the bot that was opened.
+    expect(
+      tableRows().find((row) => row.textContent?.includes("Working on"))?.textContent,
+    ).toContain("Stable Churn v1");
+  });
+
+  it("keeps one row for a bot of one's own, alongside the four samples", async () => {
+    // New bot, then a title typed in Design: from no listed bot.
+    sessionStorage.setItem(
+      "condor.build.draft.v1",
+      JSON.stringify({ ...emptyDraft(), startingPoint: "scratch", title: "My Wavy Bot" }),
+    );
+    renderAt("/build");
+    await flush();
+
+    expect(tableRows()).toHaveLength(5);
+    expect(tableRows().filter((row) => row.textContent?.includes("My Wavy Bot"))).toHaveLength(1);
+    expect(tableRows().filter((row) => row.textContent?.includes("Working on"))).toHaveLength(1);
   });
 
   it("starts a fresh Design from New bot on the overview", async () => {

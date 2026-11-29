@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { emptyDraft, type SavedDraft } from "./draftStore";
 import { Projects } from "./Projects";
-import { WORKING_ID, projectList, type Project } from "./projectModel";
+import { WORKING_ID, isWorking, projectList, type Project } from "./projectModel";
 import type { Draft } from "./types";
 
 declare global {
@@ -164,6 +164,75 @@ describe("the Bots table", () => {
     // A saved draft is the user's, so it carries no Sample data label.
     const savedRow = rows().find((row) => row.textContent?.includes("GateForum v1"));
     expect(savedRow?.textContent).not.toContain("Sample data");
+  });
+
+  it("shows a bot the user opened exactly once, in its own place", async () => {
+    // Opened from the first seeded bot: the table must not add a second row.
+    const seeded = projectList([], emptyDraft(), "Untitled")[0];
+    const working = { ...seeded.draft, projectId: seeded.id };
+    const list = projectList([], working, seeded.name);
+
+    expect(list).toHaveLength(4);
+    expect(list.filter((row) => row.name === "Stable Churn v1")).toHaveLength(1);
+    // In place: the opened bot is still first, not moved to the end.
+    expect(list[0].id).toBe(seeded.id);
+    // The row is the working one, redrawn from the live draft.
+    expect(list.filter((row) => isWorking(row, working))).toHaveLength(1);
+    // Only one row is marked, and no fifth row appeared.
+    expect(list.map((row) => row.id)).not.toContain(WORKING_ID);
+  });
+
+  it("keeps showing it once after the opened bot is edited", async () => {
+    const seeded = projectList([], emptyDraft(), "Untitled")[2];
+    // An edit makes a new draft object, as `setDraft` does.
+    const working = { ...seeded.draft, projectId: seeded.id, title: "Range Grid v4" };
+    const list = projectList([], working, "Range Grid v4");
+
+    expect(list).toHaveLength(4);
+    const row = list.find((candidate) => candidate.id === seeded.id)!;
+    expect(row.name).toBe("Range Grid v4");
+    expect(isWorking(row, working)).toBe(true);
+    expect(list.filter((candidate) => isWorking(candidate, working))).toHaveLength(1);
+  });
+
+  it("shows a saved draft the user opened exactly once", async () => {
+    const savedDraft = saved("GateForum v1", { designDone: true });
+    const working = { ...savedDraft.draft, projectId: savedDraft.id };
+    const list = projectList([savedDraft], working, "GateForum v1");
+
+    expect(list.filter((row) => row.id === savedDraft.id)).toHaveLength(1);
+    expect(list.map((row) => row.id)).not.toContain(WORKING_ID);
+    expect(list.filter((row) => isWorking(row, working))).toHaveLength(1);
+  });
+
+  it("gives a bot of one's own a single row of its own", async () => {
+    // New bot, then a title typed in Design: it came from no listed bot.
+    const working = { ...emptyDraft(), title: "My Wavy Bot" };
+    const list = projectList([], working, "My Wavy Bot");
+
+    expect(list).toHaveLength(5);
+    expect(list.filter((row) => row.name === "My Wavy Bot")).toHaveLength(1);
+    expect(list.filter((row) => isWorking(row, working))).toHaveLength(1);
+    expect(list[list.length - 1].id).toBe(WORKING_ID);
+  });
+
+  it("keeps the order when the selection moves and clears", async () => {
+    const before = projectList([], emptyDraft(), "Untitled").map((row) => row.id);
+    const first = projectList(
+      [],
+      { ...projectList([], emptyDraft(), "Untitled")[0].draft, projectId: "sample-churn" },
+      "Stable Churn v1",
+    );
+    const second = projectList(
+      [],
+      { ...projectList([], emptyDraft(), "Untitled")[2].draft, projectId: "sample-grid" },
+      "Range Grid v3",
+    );
+    const cleared = projectList([], emptyDraft(), "Untitled").map((row) => row.id);
+
+    expect(first.map((row) => row.id)).toEqual(before);
+    expect(second.map((row) => row.id)).toEqual(before);
+    expect(cleared).toEqual(before);
   });
 
   it("drops the working row when the draft is empty and unnamed", async () => {

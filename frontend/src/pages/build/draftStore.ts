@@ -55,6 +55,7 @@ export function emptyDraft(): Draft {
     targetProfit: null,
     stopLoss: null,
     startingPoint: null,
+    projectId: null,
     howItWorks: "",
     title: "",
     designDone: false,

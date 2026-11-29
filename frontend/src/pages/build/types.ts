@@ -49,6 +49,17 @@ export interface Draft {
   targetProfit: number | null;
   stopLoss: number | null;
   startingPoint: StartingPoint | null;
+  /**
+   * The row on the Bots page this draft was opened from — a seeded sample's id
+   * or a saved draft's id — so the table can show that bot once instead of
+   * adding the working draft beside it. Null for a bot of one's own, and for a
+   * draft saved before this field existed.
+   *
+   * Optional so a Draft literal written before it existed (the stage tests'
+   * fixtures) still type-checks; it is always present once `emptyDraft` has
+   * been through it.
+   */
+  projectId?: string | null;
   howItWorks: string;
   title: string;
   designDone: boolean;
