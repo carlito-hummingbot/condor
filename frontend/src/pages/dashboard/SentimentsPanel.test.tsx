@@ -40,24 +40,45 @@ afterEach(async () => {
 const text = () => (container.textContent ?? "").replace(/\s+/g, " ");
 
 describe("SentimentsPanel", () => {
-  it("draws the six readings as cards, each with its drawing", () => {
+  it("lays the cards out as rows: market, mood, trader, flows", () => {
     const cards = [...container.querySelectorAll("article")];
-    expect(cards.map((c) => (c.querySelector("h3")?.textContent ?? "").replace(/\s+/g, ""))).toEqual([
+    const titles = cards.map((c) => (c.querySelector("h3")?.textContent ?? "").replace(/\s+/g, ""));
+    expect(titles).toEqual([
+      "Coinheatmap24hchange·marketcap",
       "Fear&GreedAlternative.me",
       "AltcoinSeasontop50vsBTC·90days",
       "Dominanceshareofmarketcap",
-      "Derivativesperpetuals·24h",
+      "Fundingperpetuals·8h",
+      "Long/shortaccounts·majors",
+      "24hliquidationsperps·allvenues",
       "BitcoinETFflowsnet$1,017M·14d",
       "Stablecoinsupplyallchains",
     ]);
-    // Every drawing says what it shows, so a reader who cannot see it still gets it.
-    const images = [...container.querySelectorAll('[role="img"]')].map((n) => n.getAttribute("aria-label"));
-    expect(images).toEqual([
-      "Fear and greed meter: 11",
-      "Altcoin season index 28 out of 100; altseason starts at 75",
-      "Liquidations in 24 hours: 182 million dollars long, 96 million short",
-      "Bitcoin ETF daily net flows, last 14 days, millions of dollars",
-    ]);
+    // The heatmap runs the full width, and three trader cards share a row.
+    expect(cards[0].className).toContain("xl:col-span-6");
+    const spans = cards.slice(4, 7).map((c) => c.className);
+    expect(spans.every((c) => c.includes("xl:col-span-2"))).toBe(true);
+  });
+
+  it("draws the heatmap, the funding scale, the split and the liquidations", () => {
+    const labels = [...container.querySelectorAll('[role="img"]')].map((n) => n.getAttribute("aria-label"));
+    expect(labels[0]).toMatch(/^Coin heatmap of 16 coins by market cap/);
+    expect(labels).toContain("Fear and greed meter: 11");
+    expect(labels).toContain("Altcoin season index 28 out of 100; altseason starts at 75");
+    expect(labels).toContain("Funding rate 0.0081 percent per 8 hours, longs pay shorts");
+    expect(labels).toContain("Long 58.7 percent, short 41.3 percent, a ratio of 1.42");
+    expect(labels).toContain(
+      "Liquidated in 24 hours: 182 million dollars long, 96 million short, 278 million in total",
+    );
+    expect(labels).toContain("Bitcoin ETF daily net flows, last 14 days, millions of dollars");
+    // Sixteen tiles, each with its symbol and signed change as text.
+    const heat = container.querySelector('[role="img"][aria-label^="Coin heatmap"]')!;
+    expect(heat.children.length).toBe(16);
+    const heatText = heat.textContent ?? "";
+    expect(heatText).toContain("BTC");
+    expect(heatText).toContain("-2.8%");
+    expect(heatText).toContain("SOL");
+    expect(heatText).toContain("+7.4%");
   });
 
   it("reuses the Dashboard's fear and greed meter, and marks the altseason cut", () => {
@@ -77,10 +98,12 @@ describe("SentimentsPanel", () => {
     expect(t).toContain("Total market cap $2.02T ·");
     expect(t).toContain("-3.2% in 24h");
     expect(t).toContain("+0.0081%");
-    expect(t).toContain("longs pay · 8h");
+    expect(t).toContain("longs pay shorts");
+    expect(t).toContain("open interest $61.3B");
     expect(t).toContain("1.42");
-    expect(t).toContain("$61.3B");
+    expect(t).toContain("longs for every short");
     // A long liquidation is red and a short one green, and both are also written out.
+    expect(t).toContain("$278M");
     expect(t).toContain("$182M");
     expect(t).toContain("$96M");
   });

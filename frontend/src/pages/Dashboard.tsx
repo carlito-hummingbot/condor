@@ -378,9 +378,9 @@ export function Dashboard() {
             <SampleBadge />
           </div>
           <p className="mb-3 text-[13px] text-[var(--color-text-muted)]">
-            The readings a crypto desk checks for mood: fear and greed, altseason, dominance, derivatives
-            and flows. Sample numbers, nothing refreshes; the Fear &amp; Greed reading matches the meter on
-            the Dashboard.
+            The market at a glance, then the readings a crypto desk checks for mood: fear and greed,
+            altseason, dominance, trader positioning and flows. Sample numbers, nothing refreshes; the
+            Fear &amp; Greed reading matches the meter on the Dashboard.
           </p>
           <SentimentsPanel />
         </section>

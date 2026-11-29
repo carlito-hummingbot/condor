@@ -34,15 +34,56 @@ export const DOMINANCE = {
   btcTrend: [56.9, 57.2, 57.0, 57.6, 57.4, 57.9, 58.1, 57.8, 58.0, 58.3, 58.1, 58.4, 58.2, 58.5],
 } as const;
 
-export const DERIVATIVES = {
-  /** Perp funding, percent per 8 hours: positive means longs pay shorts. */
-  fundingPct: 0.0081,
-  /** Long to short account ratio on the majors. */
-  longShortRatio: 1.42,
-  /** Liquidations in the last 24 hours, millions of dollars. */
-  liqLongUsdM: 182,
-  liqShortUsdM: 96,
+/**
+ * The coin heatmap: the top coins by market cap, each with its 24h move. The
+ * total is the same $2.02T the Dominance card names.
+ */
+export const HEATMAP = [
+  { sym: "BTC", mcapB: 1182, change24h: -2.8 },
+  { sym: "ETH", mcapB: 200, change24h: -3.6 },
+  { sym: "BNB", mcapB: 88, change24h: -1.9 },
+  { sym: "SOL", mcapB: 74, change24h: 7.4 },
+  { sym: "XRP", mcapB: 71, change24h: -4.2 },
+  { sym: "TRX", mcapB: 19, change24h: 0.6 },
+  { sym: "DOGE", mcapB: 26, change24h: -5.3 },
+  { sym: "ADA", mcapB: 21, change24h: -1.2 },
+  { sym: "AVAX", mcapB: 14, change24h: 3.8 },
+  { sym: "TON", mcapB: 11, change24h: 2.1 },
+  { sym: "LINK", mcapB: 12, change24h: -2.4 },
+  { sym: "SUI", mcapB: 9, change24h: 5.2 },
+  { sym: "DOT", mcapB: 9, change24h: 1.1 },
+  { sym: "MATIC", mcapB: 6, change24h: -6.1 },
+  { sym: "APT", mcapB: 4, change24h: 0.9 },
+  { sym: "ARB", mcapB: 3.5, change24h: -6.4 },
+] as const;
+
+/** Perp funding: percent per 8 hours, positive meaning longs pay shorts. */
+export const FUNDING = {
+  pct: 0.0081,
+  /** The neutral-ish band the scale is drawn around, percent per 8h. */
+  range: 0.05,
   openInterestUsdB: 61.3,
+  /** The last 7 settlements, oldest first. */
+  history: [0.0121, 0.0208, -0.0038, 0.0094, 0.0152, 0.0301, 0.0081],
+  days: ["24", "25", "26", "27", "28", "29", "30"],
+} as const;
+
+/** Long against short accounts on the majors, and how the ratio got there. */
+export const LONG_SHORT = {
+  ratio: 1.42,
+  longPct: 58.7,
+  shortPct: 41.3,
+  /** The ratio over the last 7 days, oldest first. */
+  trend: [1.18, 1.24, 1.31, 1.28, 1.35, 1.39, 1.42],
+} as const;
+
+/** Liquidations in the last 24 hours, millions of dollars. */
+export const LIQUIDATIONS = {
+  longUsdM: 182,
+  shortUsdM: 96,
+  /** The seven days before it, oldest first, to show $278M is a busy day. */
+  history: [64, 88, 41, 120, 76, 152, 278],
+  days: ["24", "25", "26", "27", "28", "29", "30"],
 } as const;
 
 export const ETF_FLOWS = {
