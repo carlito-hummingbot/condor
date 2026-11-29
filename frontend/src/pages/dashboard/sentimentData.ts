@@ -107,6 +107,22 @@ export const ETF_FLOWS = {
   totalUsdM: 1017,
 } as const;
 
+/**
+ * The whole market, not one coin: total crypto market cap over 30 days. The
+ * total and the 24h move are the numbers the Dominance card already names.
+ */
+export const CRYPTO_MCAP = {
+  totalUsdT: 2.02,
+  change24hPct: -3.2,
+  change30dPct: 6.4,
+  /** Daily totals, trillions of dollars, oldest first, ending at the total. */
+  trend: [
+    1.86, 1.88, 1.85, 1.83, 1.87, 1.9, 1.93, 1.91, 1.88, 1.9, 1.94, 1.97, 1.95, 1.92, 1.94, 1.98,
+    2.01, 2.04, 2.02, 1.99, 2.03, 2.07, 2.05, 2.02, 2.04, 2.08, 2.11, 2.07, 2.04, 2.02,
+  ],
+  days: ["31 Oct", "8 Nov", "15 Nov", "22 Nov", "30 Nov"],
+} as const;
+
 export const STABLECOINS = {
   /** Total stablecoin supply, billions of dollars. */
   supplyUsdB: 182.4,

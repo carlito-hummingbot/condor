@@ -11,6 +11,7 @@ import { Gauge, Sparkline } from "./charts";
 import { heatmapTiles } from "./heatmap";
 import {
   ALTCOIN_SEASON,
+  CRYPTO_MCAP,
   DOMINANCE,
   ETF_FLOWS,
   FEAR_GREED,
@@ -291,6 +292,64 @@ function FundingScale() {
   );
 }
 
+/**
+ * Total market cap over a month: a filled line with three value gridlines, so a
+ * glance says whether the whole market is climbing. Gold, like the Portfolio
+ * hero, because it is the one card here about the market rather than a coin.
+ */
+function MarketCapChart({ values, days }: { values: readonly number[]; days: readonly string[] }) {
+  const W = 300;
+  const H = 108;
+  const left = 30;
+  const right = 4;
+  const top = 8;
+  const bottom = 16;
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const x = (i: number) => left + (i / (values.length - 1)) * (W - left - right);
+  const y = (v: number) => top + ((max - v) / (max - min || 1)) * (H - top - bottom);
+  const line = values.map((v, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const area = `${line} L${x(values.length - 1)},${H - bottom} L${left},${H - bottom} Z`;
+  const ticks = [max, (max + min) / 2, min];
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="mt-2 h-auto w-full"
+      role="img"
+      aria-label={`Total crypto market cap over ${values.length} days: ${min} to ${max} trillion dollars, now ${values[values.length - 1]}`}
+    >
+      <defs>
+        <linearGradient id="sentiments-mcap-fill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={GOLD} stopOpacity="0.28" />
+          <stop offset="1" stopColor={GOLD} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} stroke={GRID} strokeWidth="1" />
+          <text x={left - 4} y={y(t) + 3.5} textAnchor="end" fontSize="9.5" fill={MUTED}>
+            ${t.toFixed(1)}T
+          </text>
+        </g>
+      ))}
+      <path d={area} fill="url(#sentiments-mcap-fill)" />
+      <path d={line} fill="none" stroke={GOLD} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      {days.map((label, i) => (
+        <text
+          key={label}
+          x={left + (i / (days.length - 1)) * (W - left - right)}
+          y={H - 4}
+          textAnchor={i === 0 ? "start" : i === days.length - 1 ? "end" : "middle"}
+          fontSize="9.5"
+          fill={MUTED}
+        >
+          {label}
+        </text>
+      ))}
+    </svg>
+  );
+}
+
 /** The last seven funding settlements: green days the longs paid, red the shorts. */
 function FundingDays() {
   const values = FUNDING.history;
@@ -542,7 +601,7 @@ export function SentimentsPanel() {
       <Card
         title="Bitcoin ETF flows"
         aside={<span className="normal-case">net ${ETF_FLOWS.totalUsdM.toLocaleString("en-US")}M · 14d</span>}
-        className="xl:col-span-3"
+        className="xl:col-span-2"
       >
         <FlowBars days={ETF_FLOWS.days} />
         <p className="mt-1 text-[12px] text-[var(--color-text-muted)]">
@@ -551,9 +610,35 @@ export function SentimentsPanel() {
       </Card>
 
       <Card
+        title="Crypto market cap"
+        aside={<span className="normal-case">30 days · all coins</span>}
+        className="md:col-span-2 xl:col-span-2"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <Reading value={`$${CRYPTO_MCAP.totalUsdT.toFixed(2)}T`} label="Total, all coins" />
+          <span className="flex flex-wrap items-baseline gap-x-2 text-[12px]">
+            <b className="tabular-nums text-[var(--color-red)]">
+              {pct(CRYPTO_MCAP.change24hPct)} 24h
+            </b>
+            <span className="text-[var(--color-text-muted)]">
+              <b className="tabular-nums text-[var(--color-green-strong)]">
+                +{CRYPTO_MCAP.change30dPct.toFixed(1)}%
+              </b>{" "}
+              30d
+            </span>
+          </span>
+        </div>
+        <MarketCapChart values={CRYPTO_MCAP.trend} days={CRYPTO_MCAP.days} />
+        <p className="mt-1 text-[11.5px] text-[var(--color-text-muted)]">
+          The whole market, not one coin: up {CRYPTO_MCAP.change30dPct.toFixed(1)}% over the month, down{" "}
+          {Math.abs(CRYPTO_MCAP.change24hPct).toFixed(1)}% today.
+        </p>
+      </Card>
+
+      <Card
         title="Stablecoin supply"
         aside={<span className="normal-case">all chains</span>}
-        className="xl:col-span-3"
+        className="md:col-span-2 xl:col-span-2"
       >
         <div className="flex items-start justify-between gap-3">
           <div>

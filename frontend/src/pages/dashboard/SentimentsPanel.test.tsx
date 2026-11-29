@@ -52,12 +52,15 @@ describe("SentimentsPanel", () => {
       "Long/shortaccounts·majors",
       "24hliquidationsperps·allvenues",
       "BitcoinETFflowsnet$1,017M·14d",
+      "Cryptomarketcap30days·allcoins",
       "Stablecoinsupplyallchains",
     ]);
     // The heatmap runs the full width, and three trader cards share a row.
     expect(cards[0].className).toContain("xl:col-span-6");
     const spans = cards.slice(4, 7).map((c) => c.className);
     expect(spans.every((c) => c.includes("xl:col-span-2"))).toBe(true);
+    // The flows row is three equal cards, the market cap between flows and stables.
+    expect(cards.slice(7).map((c) => c.className).every((c) => c.includes("xl:col-span-2"))).toBe(true);
   });
 
   it("draws the heatmap, the funding scale, the split and the liquidations", () => {
@@ -106,6 +109,26 @@ describe("SentimentsPanel", () => {
     expect(t).toContain("$278M");
     expect(t).toContain("$182M");
     expect(t).toContain("$96M");
+  });
+
+  it("draws the total market cap beside its 24h and 30d moves", () => {
+    const card = [...container.querySelectorAll("article")].find((c) =>
+      (c.querySelector("h3")?.textContent ?? "").startsWith("Crypto market cap"),
+    )!;
+    const t = (card.textContent ?? "").replace(/\s+/g, " ");
+    expect(t).toContain("$2.02T");
+    expect(t).toContain("-3.2% 24h");
+    expect(t).toContain("+6.4% 30d");
+    // The number Dominance also names: the two cards must not disagree.
+    expect(t).toContain("Total, all coins");
+    const chart = card.querySelector('svg[role="img"]')!;
+    expect(chart.getAttribute("aria-label")).toBe(
+      "Total crypto market cap over 30 days: 1.83 to 2.11 trillion dollars, now 2.02",
+    );
+    // A month of gridline values and the end-of-month labels, as text.
+    expect(t).toContain("$2.1T");
+    expect(t).toContain("31 Oct");
+    expect(t).toContain("30 Nov");
   });
 
   it("shows one bar per ETF day and the stablecoin headline", () => {
