@@ -6,6 +6,7 @@ import { PageNav } from "@/components/nav/PageNav";
 import { useDashboardTitle, useDisplayName } from "@/hooks/useDisplayName";
 import { formatDateTime } from "@/lib/formatters";
 import { DEFAULT_DASHBOARD_TITLE } from "@/lib/onboarding";
+import { AgentActivity } from "./dashboard/AgentActivity";
 import { BarChart, Gauge, MiniPriceChart, PriceChart, Sparkline } from "./dashboard/charts";
 import { PRICE_DAYS, SAMPLE, type AgentCard } from "./dashboard/sampleData";
 
@@ -78,10 +79,10 @@ function hourLabels(now: Date, count: number): string[] {
 /** The Dashboard's cards have no ids of their own; this is the one Build names. */
 const liveId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
-function AgentCardView({ agent }: { agent: AgentCard }) {
+function AgentCardView({ agent, feed = false }: { agent: AgentCard; feed?: boolean }) {
   const navigate = useNavigate();
   return (
-    <article className="relative min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 pb-2 pt-4">
+    <article className="relative h-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 pb-2 pt-4">
       <span
         role="img"
         aria-label="Live"
@@ -101,6 +102,14 @@ function AgentCardView({ agent }: { agent: AgentCard }) {
           Improve
         </button>
       </div>
+      {/* The Live Bots page shows what happened, not the numbers the Dashboard
+          already carries: same header, an activity feed instead of the body. */}
+      {feed ? (
+        <div className="pb-2">
+          <AgentActivity bot={agent.title} />
+        </div>
+      ) : (
+        <>
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pb-3 tabular-nums">
         <div>
           <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">P&amp;L</span>
@@ -138,6 +147,8 @@ function AgentCardView({ agent }: { agent: AgentCard }) {
           </div>
         ))}
       </dl>
+        </>
+      )}
     </article>
   );
 }
@@ -317,7 +328,7 @@ export function Dashboard() {
           </p>
           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
             {SAMPLE.agents.map((a) => (
-              <AgentCardView key={a.title} agent={a} />
+              <AgentCardView key={a.title} agent={a} feed />
             ))}
           </div>
         </section>

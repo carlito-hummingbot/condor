@@ -135,6 +135,68 @@ describe("Dashboard", () => {
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Sample");
   });
 
+  it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
+    renderAt("/?tab=live-bots", <Dashboard />);
+    await flush();
+
+    const cards = [...container.querySelectorAll('section[aria-label="Live bots"] article')];
+    expect(cards.map((c) => c.querySelector("h3")?.textContent)).toEqual([
+      "Stable Churn",
+      "GateForum",
+      "JEV",
+    ]);
+
+    for (const card of cards) {
+      const name = card.querySelector("h3")!.textContent!;
+      // A labelled region, the assistant's opening line, real bullets.
+      const region = card.querySelector(`section[aria-label="Recent activity for ${name}"]`);
+      expect(region).toBeTruthy();
+      expect(region!.textContent).toContain(`what happened with ${name} lately.`);
+      const bullets = [...region!.querySelectorAll("li")];
+      expect(bullets.length).toBeGreaterThanOrEqual(4);
+      expect(bullets.length).toBeLessThanOrEqual(6);
+      for (const bullet of bullets) {
+        // Every bullet starts with one of the plain-word tags.
+        expect(bullet.textContent).toMatch(/^(Fill|Error|Issue|Insight|Tip) /);
+        // ... and carries a time.
+        expect(bullet.textContent).toMatch(/· (Today|Yesterday|[A-Z][a-z]{2} \d{1,2}) \d\d:\d\d/);
+      }
+      expect(region!.textContent).toContain("Updated just now · Sample data");
+
+      // None of the Dashboard card's body is repeated here.
+      const body = card.textContent ?? "";
+      for (const gone of [
+        "P&L",
+        "Realized / Unrealized",
+        "Filled Orders Qty",
+        "Volume",
+        "Agent Started",
+        "Total Runtime",
+      ]) {
+        expect(body).not.toContain(gone);
+      }
+      // No chart and no detail rows in the body: the feed replaced them.
+      expect(card.querySelector("dl")).toBeNull();
+      expect(card.querySelector('svg[role="img"][aria-label*="daily P&L"]')).toBeNull();
+      // The header and its action stayed.
+      expect(body).toContain("Improve");
+    }
+  });
+
+  it("keeps the numbers on the Dashboard tab", async () => {
+    renderAt("/", <Dashboard />);
+    await flush();
+
+    const cards = [...container.querySelectorAll('section[aria-label="Live agents"] article')];
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      expect(card.textContent).toContain("Realized / Unrealized");
+      expect(card.querySelector("dl")).toBeTruthy();
+      // No feed on the Dashboard's own cards.
+      expect(card.querySelector("section[aria-label^=\"Recent activity\"]")).toBeNull();
+    }
+  });
+
   it("shows the three live agents, each with the chart and the Exchange row", async () => {
     renderAt("/", <Dashboard />);
     await flush();
