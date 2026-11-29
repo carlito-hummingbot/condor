@@ -7,6 +7,7 @@ import { useDashboardTitle, useDisplayName } from "@/hooks/useDisplayName";
 import { formatDateTime } from "@/lib/formatters";
 import { DEFAULT_DASHBOARD_TITLE } from "@/lib/onboarding";
 import { AgentActivity } from "./dashboard/AgentActivity";
+import { ChartsPage } from "./dashboard/ChartsPage";
 import { BarChart, Gauge, MiniPriceChart, PriceChart, Sparkline } from "./dashboard/charts";
 import { PRICE_DAYS, SAMPLE, type AgentCard } from "./dashboard/sampleData";
 
@@ -153,11 +154,13 @@ function AgentCardView({ agent, feed = false }: { agent: AgentCard; feed?: boole
   );
 }
 
-type DashboardTab = "dashboard" | "live-bots" | "sentiments" | "news";
+type DashboardTab = "dashboard" | "live-bots" | "charts" | "sentiments" | "news";
 
 const DASHBOARD_TABS: readonly { id: DashboardTab; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
   { id: "live-bots", label: "Live Bots" },
+  // One chart to look at a price on: its own page, next to the bots.
+  { id: "charts", label: "Charts" },
   { id: "sentiments", label: "Sentiments" },
   { id: "news", label: "News" },
 ];
@@ -333,6 +336,8 @@ export function Dashboard() {
           </div>
         </section>
       )}
+
+      {tab === "charts" && <ChartsPage />}
 
       {tab === "sentiments" && (
         <section aria-label="Sentiments" className="mt-3">

@@ -99,7 +99,7 @@ describe("Dashboard", () => {
     expect(container.textContent).toContain("Welcome back, Ada.");
   });
 
-  it("has the four page items, with Dashboard selected, and switches panels", async () => {
+  it("has the five page items, with Dashboard selected, and switches panels", async () => {
     renderAt("/", <Dashboard />);
     await flush();
 
@@ -109,6 +109,7 @@ describe("Dashboard", () => {
     expect(tabs().map((t) => t.textContent?.trim())).toEqual([
       "Dashboard",
       "Live Bots",
+      "Charts",
       "Sentiments",
       "News",
     ]);
@@ -123,6 +124,10 @@ describe("Dashboard", () => {
     await click(named("Live Bots"));
     expect(named("Live Bots").getAttribute("aria-selected")).toBe("true");
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Stable Churn");
+
+    await click(named("Charts"));
+    expect(named("Charts").getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("BTC-USDT");
 
     await click(named("Sentiments"));
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Funding rates");
