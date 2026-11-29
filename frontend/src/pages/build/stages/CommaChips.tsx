@@ -42,6 +42,7 @@ export function CommaChips({
   onChange,
   format = (entry) => entry,
   suggestions,
+  firstFocus = false,
 }: {
   id: string;
   label: string;
@@ -60,6 +61,8 @@ export function CommaChips({
   format?: (entry: string) => string;
   /** Sample entries to offer for the token being typed; absent means none. */
   suggestions?: CommaSuggestions;
+  /** Take focus when its step opens, the way a plain field can with `data-step-first`. */
+  firstFocus?: boolean;
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -140,6 +143,7 @@ export function CommaChips({
       <div className="relative">
         <Input
           id={id}
+          data-step-first={firstFocus ? "true" : undefined}
           role={suggestions ? "combobox" : undefined}
           aria-expanded={suggestions ? listVisible : undefined}
           aria-controls={suggestions ? listId : undefined}

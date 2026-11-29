@@ -183,11 +183,16 @@ function Message({ message }: { message: ChatMessage }) {
   );
 }
 
-/** The heading's name: the profile name onboarding stored, else "algo trader". */
+/**
+ * The heading's name. Empty while the profile is still loading: the fallback is
+ * for "loaded, no name" and "the load failed", not for "we do not know yet" —
+ * that is what used to flash "algo trader" on a cold load.
+ */
 function useDesignerName(): string {
-  const { data } = useUserPreferences();
-  const saved = data?.profile?.display_name?.trim();
-  return saved || "algo trader";
+  const { data, isLoading } = useUserPreferences();
+  const stored = data?.profile?.display_name?.trim();
+  if (stored) return stored;
+  return isLoading ? "" : "algo trader";
 }
 
 export default function Design({ draft, setDraft, goTo }: StageProps) {
@@ -534,7 +539,7 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
           tabIndex={-1}
           className="mt-1 rounded text-lg font-semibold tracking-tight text-[var(--color-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60"
         >
-          What are we building, {name}?
+          What are we building{name ? `, ${name}` : ""}?
         </h2>
       </div>
 
@@ -917,6 +922,7 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
               {spreadsShown(draft) && (
                 <CommaChips
                   id="design-spreads"
+                  firstFocus
                   label="Spreads (%)"
                   placeholder="ex: 0.1, 0.3, 0.5"
                   value={draft.spreads}
@@ -938,6 +944,7 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
                   <div className="relative">
                     <Input
                       id="design-target-profit"
+                      data-step-first={spreadsShown(draft) ? undefined : "true"}
                       type="number"
                       inputMode="decimal"
                       min="0"

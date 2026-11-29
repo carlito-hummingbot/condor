@@ -156,6 +156,8 @@ async function toLimits(patch: Partial<Draft> = {}, onGo: (stage: StageId) => vo
 
 beforeEach(() => {
   prefs.current = { profile: { display_name: "Ada" } };
+  prefs.pending = false;
+  prefs.fail = false;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -237,6 +239,44 @@ describe("Design wizard", () => {
     await flush();
     await flush();
     expect(text()).toContain("What are we building, algo trader?");
+  });
+
+  it("asks the question with no name at all while the profile is still loading", async () => {
+    prefs.pending = true;
+    render();
+    await flush();
+    // No fallback while we do not know yet: that is the flash SysAdmin saw.
+    expect(text()).toContain("What are we building?");
+    expect(text()).not.toContain("algo trader");
+    expect(text()).not.toContain("What are we building,");
+  });
+
+  it("uses 'algo trader' once the load has finished with no name", async () => {
+    prefs.current = { profile: { display_name: "   " } };
+    render();
+    await flush();
+    await flush();
+    expect(text()).toContain("What are we building, algo trader?");
+  });
+
+  it("uses 'algo trader' when the preferences request fails", async () => {
+    prefs.fail = true;
+    render();
+    await flush(20);
+    await flush(20);
+    expect(text()).toContain("What are we building, algo trader?");
+  });
+
+  it("puts focus on the first Limits field: Spreads for Market Making", async () => {
+    await toLimits();
+    expect(stepLabel()).toBe("Step 4 of 5: Limits");
+    expect(document.activeElement).toBe(field("design-spreads"));
+  });
+
+  it("puts focus on Target Profit on Limits when there are no spreads", async () => {
+    await toLimits({ strategyType: "Arbitrage", spreads: "" });
+    expect(stepLabel()).toBe("Step 4 of 5: Limits");
+    expect(document.activeElement).toBe(field("design-target-profit"));
   });
 
   it("opens on Starting point, with five dots and a step counter", async () => {
