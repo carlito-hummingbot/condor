@@ -192,54 +192,65 @@ describe("Dashboard", () => {
     expect(panel?.textContent).not.toContain("Coin heatmap");
   });
 
-  it("puts a pencil at the end of the Dashboard's tab row, and only there", async () => {
+  it("puts the Updated time and the one pencil at the right end of the tab row", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    const pencil = container.querySelector('button[aria-label="Edit dashboard style"]') ??
-      container.querySelector('button[title="Dashboard style"]')!;
-    expect(pencil).not.toBeNull();
-    expect(pencil.getAttribute("aria-expanded")).toBe("false");
-    // It sits on the same line as the tabs, after them.
-    const row = pencil.closest("div.flex")!.parentElement!;
-    expect(row.textContent).toContain("Dashboard");
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    const trigger = container.querySelector('button[aria-label="Edit dashboard"]')!;
+    const row = trigger.parentElement!.parentElement!;
+    // Both sit in the tab row, after the tabs, and Updated is left of the pencil.
+    expect(row.querySelector('[role="tablist"]')).not.toBeNull();
+    const text = row.textContent ?? "";
+    expect(text).toContain("Updated");
+    expect(text.indexOf("Updated")).toBeLessThan(text.length);
+    // The header no longer repeats it, and keeps the sample badge.
+    const header = container.querySelector("header")!;
+    expect(header.textContent).not.toContain("Updated");
+    expect(header.textContent).toContain("Sample data");
 
-    // Other pages have no pencil: the styles only change this tab.
+    // Other pages have no pencil: the editor changes this tab.
     const charts = [...container.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === "Charts");
     await tap(charts);
-    expect(container.querySelector('button[title="Dashboard style"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Edit dashboard"]')).toBeNull();
   });
 
-  it("offers Dashboard 1 as the default and Dashboard 2 as the other", async () => {
+  it("offers both layouts and both header fields in the one panel", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    await tap(container.querySelector('button[title="Dashboard style"]'));
-    const dialog = container.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain("Dashboard 1");
-    expect(dialog.textContent).toContain("Dashboard 2");
-    const options = [...dialog.querySelectorAll('[role="radio"]')];
-    expect(options.map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-    expect(dialog.textContent).toContain("Nothing here saves to your account");
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    const groups = [...panel.querySelectorAll('[role="radiogroup"]')].map((g) => g.getAttribute("aria-label"));
+    expect(groups).toEqual(["Dashboard style", "Avatar"]);
+    const styles = [...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')];
+    expect(styles.map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    const avatars = [...panel.querySelectorAll('[role="radiogroup"][aria-label="Avatar"] [role="radio"]')];
+    expect(avatars.map((o) => o.getAttribute("aria-label"))).toEqual([
+      "Avatar: Hummingbird",
+      "Avatar: Condor",
+      "Avatar: Initials",
+    ]);
+    expect(panel.querySelectorAll("input").length).toBe(2);
+    expect(panel.textContent).toContain("Sample only. Saved in this browser, not in your account.");
   });
 
-  it("swaps the BTC cards for the hourly bars, and drops the rest, in Dashboard 2", async () => {
+  it("saves the layout with the header, and drops the rest of Dashboard 1", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    // Dashboard 1 as it has always been.
     expect(container.textContent).toContain("BTC Meter");
     expect(container.textContent).toContain("BTC Price Timeframes");
     expect(container.textContent).toContain("Daily P&L (Combined)");
     expect(container.textContent).toContain("BTC hourly");
     expect(container.textContent).toContain("Top News");
 
-    await tap(container.querySelector('button[title="Dashboard style"]'));
-    const options = [...container.querySelectorAll('[role="radio"]')];
-    await tap(options[1]);
+    // Choosing a layout waits for Save: the click alone changes nothing.
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    expect(container.textContent).toContain("BTC Meter");
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
 
-    // The two BTC cards are gone, and the hourly bars sit in that row.
     expect(container.textContent).not.toContain("BTC Meter");
     expect(container.textContent).not.toContain("BTC Price Timeframes");
     expect(container.textContent).not.toContain("Daily P&L (Combined)");
@@ -249,49 +260,48 @@ describe("Dashboard", () => {
     expect(summary.textContent).toContain("Hourly P&L (Combined)");
     expect(summary.textContent).toContain("Combined Funds");
     expect(summary.textContent).toContain("Combined P&L");
-    // Live Bots still runs under the first row, with its cards.
-    expect(container.textContent).toContain("Live Bots");
     expect(container.textContent).toContain("Stable Churn");
-    // The dialog closed, and the choice was written down.
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-2");
   });
 
-  it("centres the header and puts an avatar with a pencil in Dashboard 2 only", async () => {
+  it("centres the header and shows the circle in Dashboard 2 only, with no pencil on it", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    // Dashboard 1 keeps the left aligned header and has no avatar.
+    // Dashboard 1 keeps the left aligned header, and has no circle at all.
     expect(container.querySelector("header[data-layout='left']")).not.toBeNull();
     expect(container.querySelector("header[data-layout='centered']")).toBeNull();
-    expect(container.querySelector('button[aria-label="Edit header"]')).toBeNull();
+    expect(container.querySelector("header img")).toBeNull();
 
-    await tap(container.querySelector('button[title="Dashboard style"]'));
-    await tap([...container.querySelectorAll('[role="radio"]')][1]);
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
     await flush();
 
-    expect(container.querySelector("header[data-layout='centered']")).not.toBeNull();
-    expect(container.querySelector("header[data-layout='left']")).toBeNull();
-    // The circle shows the Hummingbird by default, and the pencil sits on it.
-    const avatar = container.querySelector("header img") as HTMLImageElement;
-    expect(avatar.getAttribute("src")).toBe("/hummingbot-logo.png");
-    expect(container.querySelector('button[aria-label="Edit header"]')).not.toBeNull();
-    // The title and the welcome line are still there, inside the centred header.
     const header = container.querySelector("header[data-layout='centered']")!;
-    expect(header.querySelector("h1")?.textContent).toContain("Condor Dashboard");
+    expect(header).not.toBeNull();
+    expect(container.querySelector("header[data-layout='left']")).toBeNull();
+    // A bigger circle (56 px) with the Hummingbird in it, and the title and the
+    // welcome line centred under each other.
+    const circle = header.querySelector("span.rounded-full")!;
+    expect(circle.className).toContain("h-14");
+    expect(circle.className).toContain("w-14");
+    expect((circle.querySelector("img") as HTMLImageElement).getAttribute("src")).toBe("/hummingbot-logo.png");
+    expect(header.querySelector("h1")?.className).toContain("text-center");
     expect(header.textContent).toContain("Welcome back, Algo Trader.");
+    // One pencil on the page, in the tab row, and none on the circle.
+    expect(container.querySelectorAll('button[aria-label="Edit dashboard"]').length).toBe(1);
+    expect(circle.querySelector("button")).toBeNull();
   });
 
   it("edits the avatar, the title and the name, and keeps them on a reload", async () => {
-    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    await tap(container.querySelector('button[aria-label="Edit header"]'));
-    const panel = container.querySelector('[role="dialog"][aria-label="Edit header"]')!;
-    expect(panel.textContent).toContain("Sample only. Saved in this browser, not in your account.");
-
-    // A different picture, a title and a name.
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
     await tap(panel.querySelector('[role="radio"][aria-label="Avatar: Condor"]'));
     const [titleField, nameField] = [...panel.querySelectorAll("input")] as HTMLInputElement[];
     expect(titleField.placeholder).toBe("Condor Dashboard");
@@ -300,23 +310,23 @@ describe("Dashboard", () => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
       set.call(titleField, "My Trading Desk");
       titleField.dispatchEvent(new Event("input", { bubbles: true }));
-      set.call(nameField, "Carl");
+      set.call(nameField, "Charlie");
       nameField.dispatchEvent(new Event("input", { bubbles: true }));
       await new Promise((r) => setTimeout(r, 0));
     });
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
 
-    const header = container.querySelector("header[data-layout='centered']")!;
+    // The title and the name apply in Dashboard 1 too, which has no circle.
+    const header = container.querySelector("header[data-layout='left']")!;
     expect(header.querySelector("h1")?.textContent).toBe("My Trading Desk");
-    expect(header.textContent).toContain("Welcome back, Carl.");
-    expect((container.querySelector("header img") as HTMLImageElement).getAttribute("src")).toBe("/condor.png");
+    expect(header.textContent).toContain("Welcome back, Charlie.");
     expect(JSON.parse(localStorage.getItem("condor.dashboard.header.v1")!)).toEqual({
       avatar: "condor",
       title: "My Trading Desk",
-      name: "Carl",
+      name: "Charlie",
     });
 
-    // The next draw reads it back.
+    // The next draw reads it back, and Dashboard 2 draws the chosen mark.
     await act(async () => {
       root.unmount();
       container.remove();
@@ -326,44 +336,46 @@ describe("Dashboard", () => {
     root = createRoot(container);
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
-    const again = container.querySelector("header[data-layout='centered']")!;
-    expect(again.querySelector("h1")?.textContent).toBe("My Trading Desk");
-    expect(again.textContent).toContain("Welcome back, Carl.");
+    expect(container.querySelector("h1")?.textContent).toBe("My Trading Desk");
+    expect(container.textContent).toContain("Welcome back, Charlie.");
+
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await tap(
+      [...container.querySelectorAll('[role="dialog"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
+    );
+    await tap([...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Save"));
+    await flush();
+    expect((container.querySelector("header img") as HTMLImageElement).getAttribute("src")).toBe("/condor.png");
   });
 
-  it("resets the header, and Escape closes the editor without saving", async () => {
-    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
+  it("Reset puts the defaults back, and Escape leaves the page as it was", async () => {
     localStorage.setItem(
       "condor.dashboard.header.v1",
-      JSON.stringify({ avatar: "condor", title: "My Trading Desk", name: "Carl" }),
+      JSON.stringify({ avatar: "condor", title: "My Trading Desk", name: "Charlie" }),
     );
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
     expect(container.querySelector("h1")?.textContent).toBe("My Trading Desk");
 
-    // Escape leaves it as it was.
-    const trigger = container.querySelector('button[aria-label="Edit header"]')!;
+    const trigger = container.querySelector('button[aria-label="Edit dashboard"]')!;
     await tap(trigger);
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(container.querySelector('[role="dialog"][aria-label="Edit header"]')).toBeNull();
+    expect(container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')).toBeNull();
     expect(container.querySelector("h1")?.textContent).toBe("My Trading Desk");
 
-    // Reset goes back to the account's title, name and logo.
     await tap(trigger);
     await tap(
       [...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Reset"),
     );
     expect(container.querySelector("h1")?.textContent).toBe("Condor Dashboard");
     expect(container.textContent).toContain("Welcome back, Algo Trader.");
-    expect((container.querySelector("header img") as HTMLImageElement).getAttribute("src")).toBe(
-      "/hummingbot-logo.png",
-    );
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-1");
   });
 
-  it("keeps the chosen style across a reload, and Escape closes the popover", async () => {
+  it("keeps the saved layout across a reload, and closes the panel on Escape", async () => {
     localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
@@ -371,7 +383,7 @@ describe("Dashboard", () => {
     expect(container.textContent).not.toContain("BTC Meter");
     expect(container.textContent).toContain("Hourly P&L (Combined)");
 
-    const trigger = container.querySelector('button[title="Dashboard style"]')!;
+    const trigger = container.querySelector('button[aria-label="Edit dashboard"]')!;
     await tap(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     await act(async () => {

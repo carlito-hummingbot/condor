@@ -14,8 +14,7 @@ import { NewsPanel } from "./dashboard/NewsPanel";
 import { HEADLINES, sourceOf } from "./dashboard/newsData";
 import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
-import { DashboardStylePicker } from "./dashboard/DashboardStylePicker";
-import { DashboardHeaderEditor } from "./dashboard/DashboardHeaderEditor";
+import { DashboardEditor } from "./dashboard/DashboardEditor";
 import {
   avatarSrc,
   readHeaderEdits,
@@ -167,17 +166,17 @@ export function Dashboard() {
   // Which sample layout this Dashboard draws, from the pencil at the end of the
   // tab row. Dashboard 1 is the default; the choice survives a reload.
   const [style, setStyle] = useState<DashboardStyle>(() => readDashboardStyle());
-  const pickStyle = (next: DashboardStyle) => {
-    setStyle(next);
-    writeDashboardStyle(next);
-  };
-  // Dashboard 2's header: the circle's picture and any title or name typed there.
+  // The one Dashboard editor writes both: the layout, and the header's picture,
+  // title and welcome name. Both keys are the ones already in use.
   const [header, setHeader] = useState<HeaderEdits>(() => readHeaderEdits());
-  const saveHeader = (edits: HeaderEdits) => {
-    setHeader(edits);
-    writeHeaderEdits(edits);
+  const saveDashboard = (next: { style: DashboardStyle; edits: HeaderEdits }) => {
+    setStyle(next.style);
+    writeDashboardStyle(next.style);
+    setHeader(next.edits);
+    writeHeaderEdits(next.edits);
   };
-  const resetHeader = () => saveHeader({ avatar: "logo", title: "", name: "" });
+  const resetDashboard = () =>
+    saveDashboard({ style: "dashboard-1", edits: { avatar: "logo", title: "", name: "" } });
   const shownTitle = header.title.trim() || heading;
   const shownName = header.name.trim() || name;
   const { funds, pnl, meter, btc } = SAMPLE;
@@ -224,59 +223,43 @@ export function Dashboard() {
     <div className="mx-auto w-full max-w-[1400px] text-[var(--color-text)]">
       {style === "dashboard-2" ? (
         /* Dashboard 2 centres the header: a circle with a picture and, to its
-           right, the title and the welcome line, the whole group centred. The
-           pencil on the circle edits the picture, the title and the name. */
-        <header data-layout="centered" className="mt-1 flex flex-col items-center gap-2 text-center">
-          <div className="flex items-center gap-3">
-            <div className="relative shrink-0">
-              <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-primary)]/10">
-                {avatarSrc(header.avatar) ? (
-                  <img
-                    src={avatarSrc(header.avatar)}
-                    alt=""
-                    className="h-7 w-7 object-contain"
-                  />
-                ) : (
-                  <span className="text-[15px] font-bold text-[var(--color-primary)]">
-                    {initialsFrom(shownName)}
-                  </span>
-                )}
-              </span>
-              <DashboardHeaderEditor
-                edits={header}
-                defaultTitle={heading}
-                defaultName={name}
-                onSave={saveHeader}
-                onReset={resetHeader}
-              />
-            </div>
-            <div className="text-left">
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
-              <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>
+           right, the title and the welcome line centred under it. The pencil
+           lives at the right end of the tab row, with the Updated time, and
+           edits the picture, the title, the name and the layout in one panel. */
+        <header data-layout="centered" className="mt-1 flex flex-col items-center gap-2">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-primary)]/10">
+              {avatarSrc(header.avatar) ? (
+                <img src={avatarSrc(header.avatar)} alt="" className="h-9 w-9 object-contain" />
+              ) : (
+                <span className="text-[18px] font-bold text-[var(--color-primary)]">
+                  {initialsFrom(shownName)}
+                </span>
+              )}
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-center text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
+              <p className="mt-1 text-center text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5 whitespace-nowrap text-[13px] text-[var(--color-text-muted)]">
-            <SampleBadge />
-            <span>Updated {formatDateTime(now.getTime())}</span>
-          </div>
+          <SampleBadge />
         </header>
       ) : (
         <header data-layout="left" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
           <div>
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight">{heading}</h1>
-            <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {name}.</p>
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
+            <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>
           </div>
-          <div className="flex items-center gap-2.5 whitespace-nowrap text-[13px] text-[var(--color-text-muted)]">
-            <SampleBadge />
-            <span>Updated {formatDateTime(now.getTime())}</span>
-          </div>
+          <SampleBadge />
         </header>
       )}
 
-      {/* The tab row and, at its right end, the pencil that picks a layout.
-          Only on the Dashboard tab: the styles change what that tab draws. */}
-      <div className={`mt-4 flex items-center gap-2 ${style === "dashboard-2" ? "justify-center" : ""}`}>
-        <div className={style === "dashboard-2" ? "min-w-0" : "min-w-0 flex-1"}>
+      {/* The tab row, with the time this page was drawn and the pencil at its
+          right end in both layouts. The pencil opens the one editor. */}
+      <div className="mt-4 flex items-center gap-2.5">
+        {/* Dashboard 2 centres the tabs in the space they have; the time and the
+            pencil stay at the row's right end in both layouts. */}
+        <div className={`min-w-0 flex-1 ${style === "dashboard-2" ? "flex justify-center" : ""}`}>
           <PageNav
             label="Dashboard sections"
             idPrefix="dashboard"
@@ -285,7 +268,19 @@ export function Dashboard() {
             items={DASHBOARD_TABS.map((t) => ({ id: t.id, label: t.label }))}
           />
         </div>
-        {tab === "dashboard" && <DashboardStylePicker style={style} onPick={pickStyle} />}
+        <span className="shrink-0 whitespace-nowrap text-[12px] text-[var(--color-text-muted)] sm:text-[12.5px]">
+          Updated {formatDateTime(now.getTime())}
+        </span>
+        {tab === "dashboard" && (
+          <DashboardEditor
+            style={style}
+            edits={header}
+            defaultTitle={heading}
+            defaultName={name}
+            onSave={saveDashboard}
+            onReset={resetDashboard}
+          />
+        )}
       </div>
 
       <div role="tabpanel" id={`dashboard-panel-${tab}`} aria-labelledby={`dashboard-tab-${tab}`}>
