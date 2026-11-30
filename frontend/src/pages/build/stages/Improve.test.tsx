@@ -89,9 +89,9 @@ describe("performance review", () => {
     render();
     const table = container.querySelector("table") as HTMLTableElement;
     expect(table.querySelector("caption")?.textContent).toContain("Live results against the backtest");
-    expect(text()).toContain("$412.80"); // live P&L
-    expect(text()).toContain("$468.20"); // backtest P&L
-    expect(text()).toContain("$396.40"); // dry run P&L
+    expect(text()).toContain("$38.40"); // live P&L
+    expect(text()).toContain("$43.60"); // backtest P&L
+    expect(text()).toContain("$36.90"); // dry run P&L
 
     const chart = container.querySelector('[role="img"]') as HTMLElement;
     expect(chart.getAttribute("aria-label")).toBe(perfSummary());
@@ -107,7 +107,7 @@ describe("performance review", () => {
     expect(drawdown.innerHTML).toContain("text-[var(--color-red)]");
 
     const pnl = rows.find((r) => r.textContent?.includes("Net P&L")) as HTMLElement;
-    expect(pnl.textContent).toContain("\u2212$55.40");
+    expect(pnl.textContent).toContain("\u2212$5.20");
   });
 });
 

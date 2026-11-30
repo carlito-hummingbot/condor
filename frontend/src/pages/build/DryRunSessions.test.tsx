@@ -76,15 +76,15 @@ describe("the sessions table", () => {
     // A running session says so in words, not colour alone.
     expect(rowOf("Session 3").textContent).toContain("Running");
     expect(rowOf("Session 2").textContent).toContain("Done");
-    expect(rowOf("Session 2").textContent).toContain(formatUsd(11.9));
+    expect(rowOf("Session 2").textContent).toContain(formatUsd(3.25));
     expect(rowOf("Session 2").textContent).toContain("1.1%");
   });
 
   it("measures each session against the one before it, and marks the best", () => {
     draw();
     const second = rowOf(sessionsFor("Stable Churn v1")[1].note) ?? rowOf("Session 2");
-    // 11.90 against 6.40 is +5.50, and it is the bot's best so far.
-    expect(second.textContent).toContain(formatUsd(5.5));
+    // 3.25 against 1.75 is +1.50, and it is the bot's best so far.
+    expect(second.textContent).toContain(formatUsd(1.5));
     expect(second.textContent).toContain("best");
     // The first run has nothing to compare with.
     expect(rowOf("Session 1").textContent).toContain("first run");
@@ -137,7 +137,7 @@ describe("one row per bot", () => {
     // The summary says how many runs, the latest status and the best P&L.
     expect(churn.textContent).toContain("3 sessions");
     expect(churn.textContent).toContain("latest Running");
-    expect(churn.textContent).toContain("best +$11.90");
+    expect(churn.textContent).toContain("best +$3.25");
     // The only control on a bot row is the name that opens its sessions.
     const buttons = [...churn.querySelectorAll("button")];
     expect(buttons).toHaveLength(1);
@@ -275,7 +275,7 @@ describe("the analysis panel", () => {
 describe("the sample helpers", () => {
   it("measures a delta and formats signs", () => {
     const [, second] = sessionsFor("Stable Churn v1");
-    expect(pnlDelta(second)).toBeCloseTo(5.5, 5);
+    expect(pnlDelta(second)).toBeCloseTo(1.5, 5);
     expect(formatUsd(5.5)).toBe("+$5.50");
     expect(formatUsd(-4.8)).toBe("\u2212$4.80");
     expect(formatUsd(0)).toBe("$0.00");

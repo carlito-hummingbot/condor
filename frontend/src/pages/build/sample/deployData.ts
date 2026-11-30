@@ -9,16 +9,16 @@
 /** Shown when the draft has no title yet, so the stage is never blank. */
 export const SAMPLE_DRAFT_LINE = "Sample draft: Stable Churn on Binance, USDC-USDT";
 
-/** Sample account balance the capital check is held against. */
-export const SAMPLE_BALANCE = 2_500;
+/** Sample account balance the capital check is held against: one $2,730 account. */
+export const SAMPLE_BALANCE = 2_730;
 
 /** Sample title used by the v2 reset and the typed confirm example. */
 export const SAMPLE_TITLE = "Stable Churn";
 
-export const CAPITAL = { min: 100, max: 10_000, step: 100, initial: 800 } as const;
+export const CAPITAL = { min: 50, max: 2_500, step: 50, initial: 400 } as const;
 
 export const LIMITS = {
-  maxLossPerDay: 40,
+  maxLossPerDay: 25,
 } as const;
 
 export type CheckStatus = "pass" | "action" | "fail";

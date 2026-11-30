@@ -883,16 +883,16 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
     "type": "strategy",
     "name": "Pure market making",
     "venue": "Kraken (spot)",
-    "pnl": "+$228.60 (+1.4%)",
-    "realized": "+$204.30",
-    "unrealized": "+$24.30",
+    "pnl": "+$22.86 (+1.4%)",
+    "realized": "+$20.43",
+    "unrealized": "+$2.43",
     "pair": "ETH-USDT",
-    "filledOrders": "860",
-    "volume": "$96,240",
+    "filledOrders": "86",
+    "volume": "$9,624",
     "agentStarted": "27-Nov-26 at 8:05 am",
     "totalRuntime": "1D 7H 20Mins",
     "version": "v0.1.4",
-    "pnlSeries": [228, 340, 290, 160, -70, 410, 260]
+    "pnlSeries": [23, 34, 29, 16, -7, 41, 26]
   },
   {
     "id": "live-strategy-grid",
@@ -900,16 +900,16 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
     "type": "strategy",
     "name": "Grid trading",
     "venue": "Bybit (perps)",
-    "pnl": "+$641.15 (+3.2%)",
-    "realized": "+$530.45",
-    "unrealized": "+$110.70",
+    "pnl": "+$64.12 (+3.2%)",
+    "realized": "+$53.05",
+    "unrealized": "+$11.07",
     "pair": "SOL-USDT perp",
-    "filledOrders": "2,046",
-    "volume": "$412,780",
+    "filledOrders": "205",
+    "volume": "$41,278",
     "agentStarted": "26-Nov-26 at 4:30 pm",
     "totalRuntime": "1D 22H 55Mins",
     "version": "v0.1.1",
-    "pnlSeries": [641, 480, 520, -240, 700, 380, -90]
+    "pnlSeries": [64, 48, 52, -24, 70, 38, -9]
   },
   {
     "id": "live-strategy-xemm",
@@ -917,16 +917,16 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
     "type": "strategy",
     "name": "Cross-exchange market making",
     "venue": "Binance + OKX",
-    "pnl": "+$154.90 (+0.9%)",
-    "realized": "+$171.20",
-    "unrealized": "-$16.30",
+    "pnl": "+$15.49 (+0.9%)",
+    "realized": "+$17.12",
+    "unrealized": "-$1.63",
     "pair": "XRP-USDT",
-    "filledOrders": "505",
-    "volume": "$58,610",
+    "filledOrders": "51",
+    "volume": "$5,861",
     "agentStarted": "28-Nov-26 at 6:10 am",
     "totalRuntime": "9H 15Mins",
     "version": "v0.0.1",
-    "pnlSeries": [-45, 155, 210, 120, 300, 240, 180]
+    "pnlSeries": [-5, 16, 21, 12, 30, 24, 18]
   }
 ];
 

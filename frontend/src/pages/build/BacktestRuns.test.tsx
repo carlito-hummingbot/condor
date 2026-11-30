@@ -138,11 +138,11 @@ describe("the backtest accordion", () => {
     expect(one.textContent).toContain("Wider spread");
     expect(one.textContent).toContain("90d");
     expect(one.textContent).toContain("Binance · USDC-USDT");
-    expect(one.textContent).toContain(formatSignedUsd(1910.2));
+    expect(one.textContent).toContain(formatSignedUsd(521.43));
     expect(one.textContent).toContain(formatSignedPct(19.1));
     expect(one.textContent).toContain("1.5%");
     expect(one.textContent).toContain("2.4");
-    expect(one.textContent).toContain("9,140");
+    expect(one.textContent).toContain("2,495");
 
     const running = runRow("bt-basis-2")!;
     expect(running.textContent).toContain("Running");

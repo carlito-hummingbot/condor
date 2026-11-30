@@ -209,11 +209,11 @@ describe("Backtest", () => {
     click(byText(/P&L/));
     expect(pnlHeader?.getAttribute("aria-sort")).toBe("descending");
     const first = () => container.querySelector("tbody tr td:nth-child(6)")?.textContent ?? "";
-    expect(first()).toContain("+3.12");
+    expect(first()).toContain("+0.85");
 
     click(byText(/P&L/));
     expect(pnlHeader?.getAttribute("aria-sort")).toBe("ascending");
-    expect(first()).toContain("−0.68");
+    expect(first()).toContain("−0.19");
   });
 
   it("adds each run to the history and compares two of them", async () => {

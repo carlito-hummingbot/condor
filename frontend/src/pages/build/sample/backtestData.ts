@@ -7,7 +7,7 @@
  * when the run actually simulates.
  */
 
-export const SAMPLE_BALANCE = 10_000;
+export const SAMPLE_BALANCE = 2_730;
 
 /** The sample run the results screen describes when nobody changed anything. */
 export const SAMPLE_RUN = {
@@ -121,26 +121,26 @@ export const WEEKLY_RETURNS: readonly WeekReturn[] = (() => {
 
 /** Six numbers: the row the operator reads first. */
 export const KPIS: readonly Kpi[] = [
-  { id: "net", label: "Net return", value: "+18.4%", note: "+$1,840 on $10,000", tone: "up" },
+  { id: "net", label: "Net return", value: "+18.4%", note: "+$502 on $2,730", tone: "up" },
   { id: "dd", label: "Max drawdown", value: "−7.2%", note: "worst dip, day 41", tone: "down" },
   { id: "win", label: "Win rate", value: "61%", note: "103 of 168 trades", tone: "up" },
   { id: "sharpe", label: "Sharpe", value: "1.42", note: "90 days, 5m candles", tone: "up" },
   { id: "trades", label: "Trades", value: "168", note: "1.9 a day", tone: "flat" },
-  { id: "fees", label: "Fees paid", value: "$214", note: "1.8% of gross", tone: "down" },
+  { id: "fees", label: "Fees paid", value: "$5", note: "1.8% of gross", tone: "down" },
 ];
 
 /** Ten rows is what the table shows; the run did 168 trades. */
 export const TRADES: readonly TradeRow[] = [
-  { id: "t1", time: "Nov 27, 14:05", side: "Buy", pair: "USDC-USDT", qty: 1200, price: 0.9998, fee: 0.24, pnl: 1.86 },
-  { id: "t2", time: "Nov 27, 16:40", side: "Sell", pair: "USDC-USDT", qty: 1200, price: 1.0004, fee: 0.3, pnl: 0.42 },
-  { id: "t3", time: "Nov 26, 09:12", side: "Buy", pair: "USDC-USDT", qty: 2400, price: 0.9991, fee: 0.48, pnl: 3.12 },
-  { id: "t4", time: "Nov 25, 22:31", side: "Sell", pair: "USDC-USDT", qty: 900, price: 1.0007, fee: 0.23, pnl: 1.44 },
-  { id: "t5", time: "Nov 25, 11:58", side: "Buy", pair: "USDC-USDT", qty: 1500, price: 0.9995, fee: 0.3, pnl: -0.68 },
-  { id: "t6", time: "Nov 24, 18:03", side: "Sell", pair: "USDC-USDT", qty: 1500, price: 0.9995, fee: 0.3, pnl: -0.68 },
-  { id: "t7", time: "Nov 23, 07:47", side: "Buy", pair: "USDC-USDT", qty: 3000, price: 0.9989, fee: 0.6, pnl: 2.95 },
-  { id: "t8", time: "Nov 22, 15:19", side: "Sell", pair: "USDC-USDT", qty: 1100, price: 1.0002, fee: 0.28, pnl: 0.77 },
-  { id: "t9", time: "Nov 21, 20:44", side: "Buy", pair: "USDC-USDT", qty: 800, price: 0.9993, fee: 0.16, pnl: 0.51 },
-  { id: "t10", time: "Nov 20, 12:26", side: "Sell", pair: "USDC-USDT", qty: 800, price: 1.0, fee: 0.16, pnl: 0.4 },
+  { id: "t1", time: "Nov 27, 14:05", side: "Buy", pair: "USDC-USDT", qty: 328, price: 0.9998, fee: 0.07, pnl: 0.51 },
+  { id: "t2", time: "Nov 27, 16:40", side: "Sell", pair: "USDC-USDT", qty: 328, price: 1.0004, fee: 0.08, pnl: 0.11 },
+  { id: "t3", time: "Nov 26, 09:12", side: "Buy", pair: "USDC-USDT", qty: 655, price: 0.9991, fee: 0.13, pnl: 0.85 },
+  { id: "t4", time: "Nov 25, 22:31", side: "Sell", pair: "USDC-USDT", qty: 246, price: 1.0007, fee: 0.06, pnl: 0.39 },
+  { id: "t5", time: "Nov 25, 11:58", side: "Buy", pair: "USDC-USDT", qty: 410, price: 0.9995, fee: 0.08, pnl: -0.19 },
+  { id: "t6", time: "Nov 24, 18:03", side: "Sell", pair: "USDC-USDT", qty: 410, price: 0.9995, fee: 0.08, pnl: -0.19 },
+  { id: "t7", time: "Nov 23, 07:47", side: "Buy", pair: "USDC-USDT", qty: 819, price: 0.9989, fee: 0.16, pnl: 0.81 },
+  { id: "t8", time: "Nov 22, 15:19", side: "Sell", pair: "USDC-USDT", qty: 300, price: 1.0002, fee: 0.08, pnl: 0.21 },
+  { id: "t9", time: "Nov 21, 20:44", side: "Buy", pair: "USDC-USDT", qty: 218, price: 0.9993, fee: 0.04, pnl: 0.14 },
+  { id: "t10", time: "Nov 20, 12:26", side: "Sell", pair: "USDC-USDT", qty: 218, price: 1.0, fee: 0.04, pnl: 0.11 },
 ];
 
 export const ASSUMPTIONS = [

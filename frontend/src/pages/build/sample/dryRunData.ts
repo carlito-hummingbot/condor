@@ -17,7 +17,7 @@ export type DurationId = (typeof DURATIONS)[number]["id"];
 
 export const DRY_RUN_DEFAULTS = {
   duration: "12h" as DurationId,
-  paperBalance: 10_000,
+  paperBalance: 2_730,
   maxDrawdownPct: 5,
   stopLossPct: 8,
 } as const;
@@ -61,8 +61,8 @@ export const FILL_POOL: readonly Fill[] = [
 
 /** The base of the live equity line before the ticking starts. */
 export const EQUITY_SEED: readonly number[] = [
-  10_000, 10_004, 10_001, 10_009, 10_012, 10_008, 10_015, 10_019, 10_016, 10_023, 10_027, 10_024,
-  10_031, 10_036, 10_033, 10_039, 10_044, 10_041, 10_047, 10_052,
+  2_730, 2_731, 2_730, 2_732, 2_733, 2_732, 2_734, 2_735, 2_734, 2_736, 2_737, 2_736, 2_738, 2_740,
+  2_739, 2_741, 2_742, 2_741, 2_743, 2_744,
 ];
 
 export interface Snapshot {

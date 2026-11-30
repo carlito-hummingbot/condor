@@ -20,11 +20,11 @@ export interface PerfRow {
 }
 
 export const PERF_ROWS: readonly PerfRow[] = [
-  { id: "pnl", label: "Net P&L", live: 412.8, backtest: 468.2, dryRun: 396.4, unit: "usd", higherIsBetter: true },
+  { id: "pnl", label: "Net P&L", live: 38.4, backtest: 43.6, dryRun: 36.9, unit: "usd", higherIsBetter: true },
   { id: "return", label: "Return", live: 2.1, backtest: 2.4, dryRun: 2.0, unit: "pct", higherIsBetter: true },
   { id: "drawdown", label: "Max drawdown", live: 3.4, backtest: 2.8, dryRun: 3.9, unit: "pct", higherIsBetter: false },
   { id: "fill-rate", label: "Fill rate", live: 61, backtest: 72, dryRun: 58, unit: "pct", higherIsBetter: true },
-  { id: "trades", label: "Fills", live: 1_284, backtest: 1_390, dryRun: 1_246, unit: "count", higherIsBetter: true },
+  { id: "trades", label: "Fills", live: 128, backtest: 139, dryRun: 125, unit: "count", higherIsBetter: true },
   { id: "spread", label: "Captured spread", live: 1.9, backtest: 2.2, dryRun: 1.8, unit: "ratio", higherIsBetter: true },
 ];
 
@@ -43,7 +43,7 @@ export const HEALTH_ROWS: readonly HealthRow[] = [
   { id: "latency", label: "Latency p95", value: "240 ms", status: "ok", detail: "Under the 400 ms target." },
   { id: "errors", label: "Errors, 24h", value: "3", status: "warn", detail: "Three order rejections, all re-quoted." },
   { id: "uptime", label: "Uptime", value: "99.2%", status: "ok", detail: "Seven minutes of planned downtime." },
-  { id: "inventory", label: "Inventory skew", value: "+$18", status: "warn", detail: "Slightly long USDC over the last hour." },
+  { id: "inventory", label: "Inventory skew", value: "+$1.80", status: "warn", detail: "Slightly long USDC over the last hour." },
 ];
 
 export interface VersionRow {
