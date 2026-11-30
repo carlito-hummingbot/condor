@@ -19,6 +19,7 @@ import {
   avatarSrc,
   readHeaderEdits,
   writeHeaderEdits,
+  type AvatarId,
   type HeaderEdits,
 } from "./dashboard/dashboardHeader";
 import {
@@ -115,6 +116,21 @@ function Card({
       </h2>
       {children}
     </article>
+  );
+}
+
+/** The header's circle: the chosen picture, or the person's initials. 56 px in
+ *  both layouts, so the two headers are only different in how they align. */
+function Avatar({ avatar, name }: { avatar: AvatarId; name: string }) {
+  const src = avatarSrc(avatar);
+  return (
+    <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-primary)]/10">
+      {src ? (
+        <img src={src} alt="" className="h-9 w-9 object-contain" />
+      ) : (
+        <span className="text-[18px] font-bold text-[var(--color-primary)]">{initialsFrom(name)}</span>
+      )}
+    </span>
   );
 }
 
@@ -222,21 +238,11 @@ export function Dashboard() {
   return (
     <div className="mx-auto w-full max-w-[1400px] text-[var(--color-text)]">
       {style === "dashboard-2" ? (
-        /* Dashboard 2 centres the header: a circle with a picture and, to its
-           right, the title and the welcome line centred under it. The pencil
-           lives at the right end of the tab row, with the Updated time, and
-           edits the picture, the title, the name and the layout in one panel. */
+        /* Dashboard 2 centres the header: the circle with a picture and, to its
+           right, the title and the welcome line centred under it. */
         <header data-layout="centered" className="mt-1 flex flex-col items-center gap-2">
           <div className="flex items-center gap-3.5">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-primary)]/10">
-              {avatarSrc(header.avatar) ? (
-                <img src={avatarSrc(header.avatar)} alt="" className="h-9 w-9 object-contain" />
-              ) : (
-                <span className="text-[18px] font-bold text-[var(--color-primary)]">
-                  {initialsFrom(shownName)}
-                </span>
-              )}
-            </span>
+            <Avatar avatar={header.avatar} name={shownName} />
             <div className="min-w-0">
               <h1 className="text-center text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
               <p className="mt-1 text-center text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>
@@ -245,10 +251,15 @@ export function Dashboard() {
           <SampleBadge />
         </header>
       ) : (
-        <header data-layout="left" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-          <div>
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
-            <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>
+        /* Dashboard 1 stays left aligned: the same circle at the left of the
+           title and the welcome line, the words left aligned, the badge right. */
+        <header data-layout="left" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex items-center gap-3.5">
+            <Avatar avatar={header.avatar} name={shownName} />
+            <div>
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
+              <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>
+            </div>
           </div>
           <SampleBadge />
         </header>

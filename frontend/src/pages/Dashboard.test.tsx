@@ -232,6 +232,7 @@ describe("Dashboard", () => {
     ]);
     expect(panel.querySelectorAll("input").length).toBe(2);
     expect(panel.textContent).toContain("Sample only. Saved in this browser, not in your account.");
+    expect(panel.textContent).not.toContain("The circle shows on Dashboard 2");
   });
 
   it("saves the layout with the header, and drops the rest of Dashboard 1", async () => {
@@ -265,35 +266,45 @@ describe("Dashboard", () => {
     expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-2");
   });
 
-  it("centres the header and shows the circle in Dashboard 2 only, with no pencil on it", async () => {
+  it("shows the same circle in both styles, left aligned in one and centred in the other", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    // Dashboard 1 keeps the left aligned header, and has no circle at all.
-    expect(container.querySelector("header[data-layout='left']")).not.toBeNull();
+    // Dashboard 1: the circle at the left of the title and welcome, words left aligned.
+    const left = container.querySelector("header[data-layout='left']")!;
+    expect(left).not.toBeNull();
     expect(container.querySelector("header[data-layout='centered']")).toBeNull();
-    expect(container.querySelector("header img")).toBeNull();
+    const leftCircle = left.querySelector("span.rounded-full")!;
+    expect(leftCircle.className).toContain("h-14");
+    expect(leftCircle.className).toContain("w-14");
+    expect((leftCircle.querySelector("img") as HTMLImageElement).getAttribute("src")).toBe(
+      "/hummingbot-logo.png",
+    );
+    expect(leftCircle.nextElementSibling?.querySelector("h1")?.className).not.toContain("text-center");
+    expect(left.querySelector("h1")?.textContent).toBe("Condor Dashboard");
 
+    // Dashboard 2: the same circle, same 56 px, with the title and welcome centred.
     await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
     const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
     await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
     await flush();
 
-    const header = container.querySelector("header[data-layout='centered']")!;
-    expect(header).not.toBeNull();
+    const centred = container.querySelector("header[data-layout='centered']")!;
+    expect(centred).not.toBeNull();
     expect(container.querySelector("header[data-layout='left']")).toBeNull();
-    // A bigger circle (56 px) with the Hummingbird in it, and the title and the
-    // welcome line centred under each other.
-    const circle = header.querySelector("span.rounded-full")!;
-    expect(circle.className).toContain("h-14");
-    expect(circle.className).toContain("w-14");
-    expect((circle.querySelector("img") as HTMLImageElement).getAttribute("src")).toBe("/hummingbot-logo.png");
-    expect(header.querySelector("h1")?.className).toContain("text-center");
-    expect(header.textContent).toContain("Welcome back, Algo Trader.");
-    // One pencil on the page, in the tab row, and none on the circle.
+    const centredCircle = centred.querySelector("span.rounded-full")!;
+    expect(centredCircle.className).toContain("h-14");
+    expect(centredCircle.className).toContain("w-14");
+    expect((centredCircle.querySelector("img") as HTMLImageElement).getAttribute("src")).toBe(
+      "/hummingbot-logo.png",
+    );
+    expect(centred.querySelector("h1")?.className).toContain("text-center");
+    expect(centred.textContent).toContain("Welcome back, Algo Trader.");
+    // One pencil on the page either way, in the tab row, and none on the circle.
     expect(container.querySelectorAll('button[aria-label="Edit dashboard"]').length).toBe(1);
-    expect(circle.querySelector("button")).toBeNull();
+    expect(leftCircle.querySelector("button")).toBeNull();
+    expect(centredCircle.querySelector("button")).toBeNull();
   });
 
   it("edits the avatar, the title and the name, and keeps them on a reload", async () => {
@@ -316,17 +327,18 @@ describe("Dashboard", () => {
     });
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
 
-    // The title and the name apply in Dashboard 1 too, which has no circle.
+    // Both apply in Dashboard 1 too, circle included: the mark changed there as well.
     const header = container.querySelector("header[data-layout='left']")!;
     expect(header.querySelector("h1")?.textContent).toBe("My Trading Desk");
     expect(header.textContent).toContain("Welcome back, Charlie.");
+    expect((header.querySelector("img") as HTMLImageElement).getAttribute("src")).toBe("/condor.png");
     expect(JSON.parse(localStorage.getItem("condor.dashboard.header.v1")!)).toEqual({
       avatar: "condor",
       title: "My Trading Desk",
       name: "Charlie",
     });
 
-    // The next draw reads it back, and Dashboard 2 draws the chosen mark.
+    // The next draw reads it back in Dashboard 1, then Dashboard 2 draws the same mark.
     await act(async () => {
       root.unmount();
       container.remove();
@@ -338,6 +350,9 @@ describe("Dashboard", () => {
     await flush();
     expect(container.querySelector("h1")?.textContent).toBe("My Trading Desk");
     expect(container.textContent).toContain("Welcome back, Charlie.");
+    expect(
+      (container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src"),
+    ).toBe("/condor.png");
 
     await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
     await tap(
@@ -345,7 +360,9 @@ describe("Dashboard", () => {
     );
     await tap([...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Save"));
     await flush();
-    expect((container.querySelector("header img") as HTMLImageElement).getAttribute("src")).toBe("/condor.png");
+    expect(
+      (container.querySelector("header[data-layout='centered'] img") as HTMLImageElement).getAttribute("src"),
+    ).toBe("/condor.png");
   });
 
   it("Reset puts the defaults back, and Escape leaves the page as it was", async () => {

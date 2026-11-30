@@ -186,9 +186,6 @@ export function DashboardEditor({
                 </button>
               );
             })}
-            <span className="text-[11px] leading-snug text-[var(--color-text-muted)]">
-              The circle shows on Dashboard 2.
-            </span>
           </div>
 
           <label className="mt-2.5 block text-[11.5px] font-medium text-[var(--color-text-muted)]">
