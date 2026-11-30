@@ -31,6 +31,8 @@ export interface Channel {
 
 export interface Strategy {
   id: string;
+  /** The Build page's Trading Style, from its own union: one taxonomy. */
+  strategyType: StrategyType;
   name: string;
   aka: string;
   oneLine: string;
@@ -51,6 +53,8 @@ export interface RaceResult {
 
 export interface Agent {
   id: string;
+  /** The Build page's Trading Style, from its own union: one taxonomy. */
+  strategyType: StrategyType;
   name: string;
   builder: string;
   team: string;
@@ -76,11 +80,15 @@ export interface NewsItem {
   real: boolean;
 }
 
+import type { StrategyType } from "@/pages/build/types";
+
 import { SAMPLE } from "../dashboard/sampleData";
 
 export interface LiveNowCard {
   id: string;
   type: "agent" | "strategy";
+  /** The Build page's Trading Style, shown as the chip beside the kind chip. */
+  strategyType: StrategyType;
   name: string;
   venue: string;
   pnl: string;
@@ -108,6 +116,8 @@ export const BOTCAMP_URL = "https://www.botcamp.xyz";
 /** One agent a signed-in user can run: the four in the Bots tab's Agents column. */
 export interface AvailableAgent {
   id: string;
+  /** The Build page's Trading Style, from its own union: one taxonomy. */
+  strategyType: StrategyType;
   name: string;
   /** What it does, in one line. Sample text: these four are not in the pack. */
   oneLine: string;
@@ -126,6 +136,7 @@ export interface AvailableAgent {
 export const AVAILABLE_AGENTS: readonly AvailableAgent[] = [
   {
     id: "agent-directional-trader",
+    "strategyType": "Directional",
     name: "Directional Trader",
     oneLine: "Takes one side while the trend is clear, and stands aside when it is not.",
     kind: "Condor Agent",
@@ -134,6 +145,7 @@ export const AVAILABLE_AGENTS: readonly AvailableAgent[] = [
   },
   {
     id: "agent-fundamental-analyst",
+    "strategyType": "Directional",
     name: "Fundamental Analyst",
     oneLine: "Reads news and on-chain data, then argues the case before anything is sent.",
     kind: "Condor Agent",
@@ -142,6 +154,7 @@ export const AVAILABLE_AGENTS: readonly AvailableAgent[] = [
   },
   {
     id: "agent-market-making-expert",
+    "strategyType": "Market Making",
     name: "Market Making Expert",
     oneLine: "Quotes both sides, sizes to the book, and widens when volatility rises.",
     kind: "Condor Agent",
@@ -150,6 +163,7 @@ export const AVAILABLE_AGENTS: readonly AvailableAgent[] = [
   },
   {
     id: "agent-solana-dex-lp-expert",
+    "strategyType": "LP",
     name: "Solana DEX LP Expert",
     oneLine: "Picks a Solana pool, sets a range, and rebalances when the price leaves it.",
     kind: "Condor Agent",
@@ -224,6 +238,7 @@ export const CHANNELS: readonly Channel[] = [
 export const STRATEGIES: readonly Strategy[] = [
   {
     "id": "pure-market-making",
+    "strategyType": "Market Making",
     "name": "Pure market making",
     "aka": "pure_market_making (V1); pmm_simple and pmm_dynamic (V2 controllers)",
     "oneLine": "Quotes both sides of one pair around the mid and earns the spread.",
@@ -236,6 +251,7 @@ export const STRATEGIES: readonly Strategy[] = [
   },
   {
     "id": "cross-exchange-market-making",
+    "strategyType": "Cross Exchange MM",
     "name": "Cross-exchange market making",
     "aka": "cross_exchange_market_making (V1); xemm_multiple_levels (V2 controller)",
     "oneLine": "Market makes on one venue and hedges the fill on another, so inventory risk is small.",
@@ -248,6 +264,7 @@ export const STRATEGIES: readonly Strategy[] = [
   },
   {
     "id": "avellaneda-market-making",
+    "strategyType": "Market Making",
     "name": "Avellaneda market making",
     "aka": "avellaneda_market_making (V1)",
     "oneLine": "Market making with a reservation price and a spread derived from inventory risk.",
@@ -260,6 +277,7 @@ export const STRATEGIES: readonly Strategy[] = [
   },
   {
     "id": "perpetual-market-making",
+    "strategyType": "Market Making",
     "name": "Perpetual market making",
     "aka": "perpetual_market_making (V1)",
     "oneLine": "Market making on perpetual futures, where funding also moves the P&L.",
@@ -272,6 +290,7 @@ export const STRATEGIES: readonly Strategy[] = [
   },
   {
     "id": "spot-perpetual-arbitrage",
+    "strategyType": "Arbitrage",
     "name": "Spot-perpetual arbitrage",
     "aka": "spot_perpetual_arbitrage (V1)",
     "oneLine": "Trades the gap between a spot price and a perpetual price on the same asset.",
@@ -284,6 +303,7 @@ export const STRATEGIES: readonly Strategy[] = [
   },
   {
     "id": "amm-arbitrage",
+    "strategyType": "Arbitrage",
     "name": "AMM arbitrage",
     "aka": "amm_arb (V1); arbitrage_controller (V2 controller)",
     "oneLine": "Takes the price gap between an AMM pool on a DEX and a centralised exchange.",
@@ -296,6 +316,7 @@ export const STRATEGIES: readonly Strategy[] = [
   },
   {
     "id": "grid",
+    "strategyType": "Market Making",
     "name": "Grid trading",
     "aka": "grid_strike and multi_grid_strike (V2 controllers); Grid Executor",
     "oneLine": "Lays orders on a ladder of prices and profits when price walks up and down through it.",
@@ -308,6 +329,7 @@ export const STRATEGIES: readonly Strategy[] = [
   },
   {
     "id": "directional",
+    "strategyType": "Directional",
     "name": "Directional trading controllers",
     "aka": "bollinger_v1, bollinger_v2, macd_bb_v1, supertrend_v1, bollingrid (V2 controllers)",
     "oneLine": "Enters a position when an indicator signal says the market is about to trend.",
@@ -320,6 +342,7 @@ export const STRATEGIES: readonly Strategy[] = [
   },
   {
     "id": "dex-liquidity",
+    "strategyType": "LP",
     "name": "DEX liquidity provision",
     "aka": "lp_rebalancer (V2 controller, new in v2.13.0); LP Executor",
     "oneLine": "Provides concentrated liquidity in a DEX pool and rebalances the range as price moves.",
@@ -332,6 +355,7 @@ export const STRATEGIES: readonly Strategy[] = [
   },
   {
     "id": "stat-arb",
+    "strategyType": "Arbitrage",
     "name": "Statistical arbitrage",
     "aka": "stat_arb (V2 controller)",
     "oneLine": "Trades the spread between related markets instead of the direction of one.",
@@ -347,6 +371,7 @@ export const STRATEGIES: readonly Strategy[] = [
 export const AGENTS: readonly Agent[] = [
   {
     "id": "hb-agents\\churn.html",
+    "strategyType": "Market Making",
     "name": "Churn",
     "builder": "wei hong",
     "team": "Botcamp",
@@ -368,6 +393,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\jev-decision-maker-at-me.html",
+    "strategyType": "LP",
     "name": "JEV - Decision Maker at Meteora",
     "builder": "Cedar",
     "team": "Meteora",
@@ -389,6 +415,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\delta-raptor-volume-hunt.html",
+    "strategyType": "Market Making",
     "name": "Delta Raptor — Volume-Hunting Market Maker",
     "builder": "HBMiner fan",
     "team": "XRPL",
@@ -410,6 +437,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\gateforum-multi-agent-re.html",
+    "strategyType": "Directional",
     "name": "GateForum - Multi-Agent Research & Decision Trader",
     "builder": "ctrader xt",
     "team": "Gate",
@@ -431,6 +459,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\midas-market-maker-w-adv.html",
+    "strategyType": "Market Making",
     "name": "MIDAS - Market Maker w/ Adverse Selection Detection, Dynamic Hedging,Position Sizing, Self-Correcting Logic",
     "builder": "Elle",
     "team": "Bitget",
@@ -452,6 +481,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\aegis-defensive-market-m.html",
+    "strategyType": "Market Making",
     "name": "AEGIS - Defensive Market Making",
     "builder": "Aven",
     "team": "XRPL",
@@ -473,6 +503,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\adaptive-orca-lp-agent.html",
+    "strategyType": "LP",
     "name": "Adaptive Orca LP agent",
     "builder": "Victor Adeleke",
     "team": "Orca",
@@ -494,6 +525,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\theta-covered-call-hedge.html",
+    "strategyType": "Funding Rate",
     "name": "THETA - Covered-Call Hedge Desk",
     "builder": "Golden",
     "team": "Derive",
@@ -515,6 +547,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\trend-aware-lp-rebalance.html",
+    "strategyType": "LP",
     "name": "Trend-Aware LP Rebalancer Agent",
     "builder": "Hoang La",
     "team": "Orca",
@@ -536,6 +569,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\regime-switch-lp.html",
+    "strategyType": "LP",
     "name": "Regime Switch LP",
     "builder": "Neil Mascarenhas",
     "team": "Meteora",
@@ -557,6 +591,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\cohort-13-market-making-.html",
+    "strategyType": "Market Making",
     "name": "Market Making At-The-Touch",
     "builder": "Raj Kundi",
     "team": "Botcamp",
@@ -578,6 +613,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\quad-threat.html",
+    "strategyType": "Directional",
     "name": "Quad Threat 🔥",
     "builder": "Crypto T",
     "team": "Bitget",
@@ -599,6 +635,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\flyby-long-volatility-co.html",
+    "strategyType": "Directional",
     "name": "Flyby — Long-Volatility Collector Desk",
     "builder": "David Pere",
     "team": "Derive",
@@ -620,6 +657,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "hb-agents\\self-improving-market-ma.html",
+    "strategyType": "Market Making",
     "name": "Self-Improving Market Making Fleet",
     "builder": "Blas Palmisciano",
     "team": "Gate",
@@ -641,6 +679,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "sample-hummingbot-1",
+    "strategyType": "Market Making",
     "name": "Sample agent — V2 controller template",
     "builder": "sample",
     "team": "Hummingbot",
@@ -657,6 +696,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "sample-community-1",
+    "strategyType": "Market Making",
     "name": "Sample agent — community grid",
     "builder": "sample",
     "team": "Community",
@@ -673,6 +713,7 @@ export const AGENTS: readonly Agent[] = [
   },
   {
     "id": "sample-community-2",
+    "strategyType": "LP",
     "name": "Sample agent — community LP rebalancer",
     "builder": "sample",
     "team": "Community",
@@ -818,6 +859,7 @@ const SHARED_BOTS: readonly LiveNowCard[] = SAMPLE.agents.map((bot) => {
   return {
     id: meta.id,
     type: bot.botKind,
+    strategyType: bot.strategyType,
     name: bot.title,
     venue: bot.subtitle,
     pnl: `${signedMoney(bot.pnl)} ${signedParenthetical(bot.pnlPct)}`,
@@ -837,6 +879,7 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
   ...SHARED_BOTS,
   {
     "id": "live-strategy-pmm",
+    "strategyType": "Market Making",
     "type": "strategy",
     "name": "Pure market making",
     "venue": "Kraken (spot)",
@@ -853,6 +896,7 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
   },
   {
     "id": "live-strategy-grid",
+    "strategyType": "Market Making",
     "type": "strategy",
     "name": "Grid trading",
     "venue": "Bybit (perps)",
@@ -869,6 +913,7 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
   },
   {
     "id": "live-strategy-xemm",
+    "strategyType": "Cross Exchange MM",
     "type": "strategy",
     "name": "Cross-exchange market making",
     "venue": "Binance + OKX",

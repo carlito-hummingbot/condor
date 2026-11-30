@@ -12,8 +12,10 @@
  * activity feed. A stopped card is drawn muted, with no live indicator.
  */
 
-import { Ban, Bot, Rocket, SlidersHorizontal, Wand2 } from "lucide-react";
+import { Ban, Rocket, Wand2 } from "lucide-react";
 import { Link } from "react-router-dom";
+
+import { BotChips } from "@/components/ui/BotChips";
 
 import type { AgentCard } from "./sampleData";
 import { AgentActivity } from "./AgentActivity";
@@ -22,9 +24,6 @@ import { MiniPriceChart } from "./charts";
 import { Money } from "./Money";
 import { PRICE_DAYS } from "./sampleData";
 import { cardId, stoppedLabel } from "./stoppedBots";
-
-/** What a card's type chip says: the Design stage's two kinds, in words. */
-const KIND_LABEL: Record<AgentCard["botKind"], string> = { agent: "Agent", strategy: "Strategy" };
 
 /** The underlined text link both stopped-card controls use. */
 const LINK =
@@ -126,29 +125,7 @@ export function BotCard({
       {/* What the bot is, in one line: a tinted type chip and a plain style chip.
           Static labels, not controls; the pair's name is on the group, so a
           reader hears "Agent, Market Making" rather than two loose words. */}
-      <div
-        role="group"
-        aria-label={`${KIND_LABEL[agent.botKind]}, ${agent.strategyType}`}
-        className="mb-2 flex flex-wrap items-center justify-center gap-1.5"
-      >
-        <span
-          aria-hidden="true"
-          className="inline-flex items-center gap-1 rounded-full border border-[var(--color-primary)]/35 bg-[var(--color-primary)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]"
-        >
-          {agent.botKind === "agent" ? (
-            <Bot className="h-3 w-3" />
-          ) : (
-            <SlidersHorizontal className="h-3 w-3" />
-          )}
-          {KIND_LABEL[agent.botKind]}
-        </span>
-        <span
-          aria-hidden="true"
-          className="inline-flex items-center rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]"
-        >
-          {agent.strategyType}
-        </span>
-      </div>
+      <BotChips kind={agent.botKind} style={agent.strategyType} className="mb-2" />
 
       {/* The Live Bots page shows what happened, not the numbers the Dashboard
           already carries: same header, an activity feed instead of the body. */}

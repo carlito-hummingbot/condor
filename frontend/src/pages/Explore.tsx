@@ -2,14 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { MiniPriceChart } from "@/pages/dashboard/charts";
 
 import {
-  Bot,
   ExternalLink,
   Lock,
   MessageSquare,
   MessagesSquare,
   Play,
   Radio,
-  SlidersHorizontal,
   Users,
   Video,
   X,
@@ -17,6 +15,9 @@ import {
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import { PageNav } from "@/components/nav/PageNav";
+import { BotChips, BotStyleChip } from "@/components/ui/BotChips";
+
+import type { StrategyType } from "@/pages/build/types";
 import { readBotcampSignedIn, writeBotcampSignedIn } from "@/lib/botcampSignIn";
 
 import {
@@ -251,7 +252,8 @@ function StrategyRow({ strategy }: { strategy: Strategy }) {
         <h3 className="text-[16px] font-bold leading-snug tracking-tight">{strategy.name}</h3>
         <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">{strategy.aka}</p>
         <p className="mt-1 text-[13.5px] leading-snug text-[var(--color-text-muted)]">{strategy.oneLine}</p>
-        <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11.5px]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px]">
+          <BotStyleChip style={strategy.strategyType} />
           <span className={`rounded-[5px] bg-[var(--color-text-muted)]/10 px-1.5 py-0.5 font-semibold ${RISK_STYLE[strategy.risk]}`}>
             Risk: {strategy.risk}
           </span>
@@ -395,15 +397,8 @@ function LiveAgentCard({ item }: { item: LiveNowCard }) {
           />
           Live
         </span>
-        {/* The Dashboard card's type chip: same shape, tint and icons. */}
-        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-primary)]/35 bg-[var(--color-primary)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
-          {item.type === "agent" ? (
-            <Bot className="h-3 w-3" aria-hidden="true" />
-          ) : (
-            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-          )}
-          {item.type === "agent" ? "Agent" : "Strategy"}
-        </span>
+        {/* The Dashboard's chips, from the one shared component: kind, then style. */}
+        <BotChips kind={item.type} style={item.strategyType} align="start" />
       </div>
       <h3 className="mt-1 text-center text-[19px] font-bold tracking-tight">{item.name}</h3>
       <p className="mt-0.5 text-center text-[11.5px] font-medium tabular-nums text-[var(--color-text-muted)]">
@@ -475,6 +470,7 @@ function BotsPanel() {
                 row={{
                   id: agent.id,
                   name: agent.name,
+                  strategyType: agent.strategyType,
                   by: "Ready to use · sample text",
                   oneLine: agent.oneLine,
                   tags: [agent.kind, agent.category],
@@ -510,6 +506,7 @@ function BotsPanel() {
                 row={{
                   id: agent.id,
                   name: agent.name,
+                  strategyType: agent.strategyType,
                   by: `by ${agent.builder} · ${agent.team}`,
                   oneLine: agent.oneLine,
                   tags: [agent.kind, agent.category],
@@ -561,6 +558,8 @@ function ColumnHead({ title, count, hint }: { title: string; count: number; hint
 interface BotRowData {
   id: string;
   name: string;
+  /** The Build page's Trading Style, shown as the chip in the tag row. */
+  strategyType: StrategyType;
   by: string;
   oneLine: string;
   tags: readonly string[];
@@ -598,14 +597,18 @@ function BotRow({ row, locked = false }: { row: BotRowData; locked?: boolean }) 
           {row.oneLine}
         </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px]">
-          {row.tags.map((tag) => (
-            <span
-              key={tag}
-              className="rounded-[5px] bg-[var(--color-text-muted)]/10 px-1.5 py-0.5 capitalize text-[var(--color-text-muted)]"
-            >
-              {tag}
-            </span>
-          ))}
+          <BotStyleChip style={row.strategyType} />
+          {/* A tag that only repeats the style would read as a duplicate chip. */}
+          {row.tags
+            .filter((tag) => tag.toLowerCase() !== row.strategyType.toLowerCase())
+            .map((tag) => (
+              <span
+                key={tag}
+                className="rounded-[5px] bg-[var(--color-text-muted)]/10 px-1.5 py-0.5 capitalize text-[var(--color-text-muted)]"
+              >
+                {tag}
+              </span>
+            ))}
           {row.sample && <SampleBadge />}
         </div>
         {!locked && (

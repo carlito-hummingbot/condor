@@ -10,6 +10,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { STRATEGY_TYPES } from "@/pages/build/sample/designData";
+
 import {
   BLOGS,
   BOTCAMP_URL,
@@ -487,30 +489,73 @@ describe("Explore", () => {
     expect(cards.querySelectorAll('section[aria-label]').length).toBeGreaterThan(0);
   });
 
-  it("draws the Live marker on the left and the kind as a Dashboard-style chip", async () => {
+  it("draws the Live marker on the left and the Dashboard chips on the right", async () => {
     renderAt("/explore?tab=live-bots");
     await flush();
     const card = panel().querySelector('section[aria-label="Live bots"] article') as HTMLElement;
     const header = card.querySelector("div") as HTMLElement;
     const live = [...header.querySelectorAll("span")].find((s) => s.textContent?.trim() === "Live") as HTMLElement;
-    const chip = [...header.querySelectorAll("span")].find((s) =>
-      /^(Agent|Strategy)$/.test(s.textContent?.trim() ?? ""),
-    ) as HTMLElement;
+    const chips = header.querySelector('[role="group"]') as HTMLElement;
     expect(live).toBeTruthy();
-    expect(chip).toBeTruthy();
-    // Live is the left-hand item of the header; the chip sits on the right.
+    expect(chips).toBeTruthy();
+    // Live is the left-hand item of the header; the chips sit on the right.
     expect(header.firstElementChild).toBe(live);
-    expect(header.lastElementChild).toBe(chip);
-    // The chip is the Dashboard card's: rounded, gold tint, a 3px icon.
-    expect(chip.className).toContain("rounded-full");
-    expect(chip.className).toContain("border-[var(--color-primary)]/35");
-    expect(chip.querySelector("svg")?.getAttribute("class")).toContain("h-3");
-    expect(chip.textContent?.trim()).toBe(LIVE_NOW[0].type === "agent" ? "Agent" : "Strategy");
-    // One of each kind is on the page, and no plain type label is left above the name.
-    const labels = [...panel().querySelectorAll('section[aria-label="Live bots"] article')].map((c) =>
-      c.querySelector("h3")?.previousElementSibling?.lastElementChild?.textContent?.trim(),
+    expect(header.lastElementChild).toBe(chips);
+
+    // Both chips come from the shared component, kind first, then style.
+    const kindChip = chips.querySelector('[data-bot-chip="kind"]') as HTMLElement;
+    const styleChip = chips.querySelector('[data-bot-chip="style"]') as HTMLElement;
+    expect(kindChip).toBeTruthy();
+    expect(styleChip).toBeTruthy();
+    expect(chips.firstElementChild).toBe(kindChip);
+    expect(chips.lastElementChild).toBe(styleChip);
+    expect(kindChip.className).toContain("border-[var(--color-primary)]/35");
+    expect(kindChip.querySelector("svg")?.getAttribute("class")).toContain("h-3");
+    expect(kindChip.textContent?.trim()).toBe(LIVE_NOW[0].type === "agent" ? "Agent" : "Strategy");
+    expect(styleChip.textContent?.trim()).toBe(LIVE_NOW[0].strategyType);
+    expect(chips.getAttribute("aria-label")).toBe(
+      `${LIVE_NOW[0].type === "agent" ? "Agent" : "Strategy"}, ${LIVE_NOW[0].strategyType}`,
     );
-    expect(new Set(labels)).toEqual(new Set(["Agent", "Strategy"]));
+  });
+
+  it("gives each Live Bots card its trading style beside the kind chip", async () => {
+    renderAt("/explore?tab=live-bots");
+    await flush();
+    const cards = [...panel().querySelectorAll('section[aria-label="Live bots"] article')] as HTMLElement[];
+    expect(cards).toHaveLength(6);
+    const styles = cards.map((card) => {
+      const groups = [...card.querySelectorAll('[role="group"]')] as HTMLElement[];
+      const chips = groups.find((g) => g.querySelector('[data-bot-chip="style"]')) as HTMLElement;
+      expect(chips).toBeTruthy();
+      return chips.querySelector('[data-bot-chip="style"]')?.textContent?.trim();
+    });
+    // The three shared bots keep the Dashboard's own styles.
+    expect(styles.slice(0, 3)).toEqual(["Market Making", "Directional", "LP"]);
+    // The three strategy cards take styles from Build's list.
+    expect(styles.slice(3)).toEqual(["Market Making", "Market Making", "Cross Exchange MM"]);
+    const taxonomy: readonly string[] = STRATEGY_TYPES.map((type) => type.value);
+    for (const style of styles) expect(taxonomy).toContain(style);
+  });
+
+  it("puts one Build taxonomy style chip on every Bots Hub card", async () => {
+    renderAt("/explore?tab=bots");
+    await flush();
+    const allRows = [
+      ...panel().querySelectorAll('section[aria-label="Agents"] li'),
+      ...panel().querySelectorAll('section[aria-label="Strategies"] li'),
+    ];
+    expect(allRows).toHaveLength(28);
+    const taxonomy: readonly string[] = STRATEGY_TYPES.map((type) => type.value);
+    const found = new Set<string>();
+    for (const row of allRows) {
+      const chips = [...row.querySelectorAll('[data-bot-chip="style"]')];
+      expect(chips).toHaveLength(1);
+      const text = chips[0].textContent?.trim() ?? "";
+      expect(taxonomy).toContain(text);
+      found.add(text);
+    }
+    // Every label on the page comes from the one taxonomy.
+    expect([...found].every((label) => taxonomy.includes(label))).toBe(true);
   });
 
   it("filters What's new in order, with the new feeds after Get Started", async () => {
