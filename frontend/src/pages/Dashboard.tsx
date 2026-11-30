@@ -59,9 +59,14 @@ const tone = (n: number) => (n < 0 ? DOWN : UP);
 /** The meter's bands: fear below 40, neutral to 60, greed above, as the gauge draws them. */
 const meterTone = (v: number) => (v < 40 ? DOWN : v < 60 ? "text-[var(--color-yellow)]" : UP);
 
+/** The page's one sample label. Every Dashboard tab is sample data, so it sits
+ *  in the header once, and the tooltip keeps the sentence that used to repeat. */
 function SampleBadge() {
   return (
-    <span className="rounded-full border border-[var(--color-primary)]/55 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-primary)]">
+    <span
+      title="Sample numbers, nothing refreshes"
+      className="rounded-full border border-[var(--color-primary)]/55 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-primary)]"
+    >
       Sample data
     </span>
   );
@@ -419,7 +424,13 @@ export function Dashboard() {
           />
         </Card>
         <Card title="Hourly P&L (Combined)">
-          <BarChart values={SAMPLE.hourly} labels={hourLabels(now, SAMPLE.hourly.length)} labelEvery={6} ticks={[40, 80]} />
+          <BarChart
+            values={SAMPLE.hourly}
+            labels={hourLabels(now, SAMPLE.hourly.length)}
+            labelEvery={6}
+            ticks={[40, 80]}
+            hideMoney={hideBalances}
+          />
         </Card>
       </section>
 
@@ -428,7 +439,7 @@ export function Dashboard() {
           <PriceChart values={btc.hourly} labels={hourLabels(now, btc.hourly.length)} />
           <SnapshotNote source={BTC_SNAPSHOT.source} />
         </Card>
-        <Card title="Top News" aside={<SampleBadge />}>
+        <Card title="Top News">
           <ul className="m-0 list-none p-0">
             {HEADLINES.map((n, i) => (
               <li
@@ -487,10 +498,9 @@ export function Dashboard() {
               Live Bots
             </h2>
             <LiveDot label={`${liveAgents.length} running`} />
-            <SampleBadge />
           </div>
           <p className="mb-3 text-[13px] text-[var(--color-text-muted)]">
-            The same three sample bots as the Dashboard, on their own page. Sample data: nothing here refreshes.
+            The same three bots as the Dashboard, on their own page.
           </p>
           <LiveBotsGrid agents={liveAgents} feed onStop={setStopTarget} />
         </section>
@@ -508,11 +518,9 @@ export function Dashboard() {
         <section aria-label="Portfolio" className="mt-3">
           <div className="mb-2.5 flex flex-wrap items-center gap-3">
             <h2 className="text-base font-semibold">Portfolio</h2>
-            <SampleBadge />
           </div>
           <p className="mb-3 text-[13px] text-[var(--color-text-muted)]">
             What the account is worth, how the money is split between coins, and the holdings behind both.
-            Sample numbers, nothing refreshes.
           </p>
           <PortfolioPanel />
         </section>
@@ -550,12 +558,11 @@ export function Dashboard() {
         <section aria-label="Sentiments" className="mt-3">
           <div className="mb-2.5 flex flex-wrap items-center gap-3">
             <h2 className="text-base font-semibold">Sentiments</h2>
-            <SampleBadge />
           </div>
           <p className="mb-3 text-[13px] text-[var(--color-text-muted)]">
             The market at a glance, then the readings a crypto desk checks for mood: fear and greed,
-            altseason, dominance, trader positioning and flows. Sample numbers, nothing refreshes; the
-            Fear &amp; Greed reading matches the meter on the Dashboard.
+            altseason, dominance, trader positioning and flows. The Fear &amp; Greed reading matches the
+            meter on the Dashboard.
           </p>
           <SentimentsPanel />
         </section>
@@ -565,7 +572,6 @@ export function Dashboard() {
         <section aria-label="News" className="mt-3">
           <div className="mb-2.5 flex flex-wrap items-center gap-3">
             <h2 className="text-base font-semibold">News</h2>
-            <SampleBadge />
           </div>
           <p className="mb-3 text-[13px] text-[var(--color-text-muted)]">
             The headlines from the desks a crypto desk reads, the fast feeds beside them, the Fed's calendar and

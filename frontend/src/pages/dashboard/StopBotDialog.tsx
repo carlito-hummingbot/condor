@@ -81,7 +81,7 @@ export function StopBotDialog({
           Stopped Bots.
         </p>
         <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-          Sample data: nothing is stopped for real.
+          Nothing is stopped for real.
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
           <Button ref={cancel} onClick={onCancel}>

@@ -117,7 +117,8 @@ describe("the activity feed", () => {
 
   it("ends with the quiet sample footer", () => {
     draw();
-    expect(text()).toContain("Updated just now · Sample data");
+    expect(text()).toContain("Updated just now");
+    expect(text()).not.toContain("Sample data");
   });
 
   it("keeps the Tip as plain text: no link into Build from the feed", () => {

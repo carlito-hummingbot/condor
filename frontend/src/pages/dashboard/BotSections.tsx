@@ -114,7 +114,7 @@ export function StoppedBotsSection({
         <button
           type="button"
           onClick={onRestart}
-          title="Sample data: restarts the bots you stopped in this session"
+          title="Restarts the bots you stopped in this session"
           className="mt-2 inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-[11.5px] text-[var(--color-text-muted)] underline underline-offset-2 hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
         >
           <RotateCcw aria-hidden="true" className="h-3 w-3" />
@@ -123,7 +123,7 @@ export function StoppedBotsSection({
       )}
 
       <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-        Sample data: nothing is stopped for real.
+        Nothing is stopped for real.
       </p>
       {/* The time labels are read against a clock taken when the page drew. */}
       <span className="hidden">{now.toISOString()}</span>

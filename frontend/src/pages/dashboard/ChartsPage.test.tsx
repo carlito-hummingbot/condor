@@ -103,11 +103,11 @@ afterEach(() => {
 });
 
 describe("the Charts page", () => {
-  it("opens on BTC-USDT with 1d candles, and says it is sample data", () => {
+  it("opens on BTC-USDT with 1d candles, and notes that live prices come later", () => {
     renderAt("/");
     expect(text()).toContain("BTC-USDT");
-    expect(text()).toContain("Sample data");
-    expect(text()).toContain("Prices are sample data. Live prices come later.");
+    expect(text()).not.toContain("Sample data");
+    expect(text()).toContain("Live prices come later.");
     expect(chart()?.getAttribute("aria-label")).toBe(
       "Price chart for BTC-USDT, 1 day candles, sample data",
     );

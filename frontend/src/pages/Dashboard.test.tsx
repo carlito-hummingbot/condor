@@ -177,18 +177,20 @@ describe("Dashboard", () => {
       "Spot bitcoin ETFs take in $412M",
     );
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Token unlocks");
-    // Every panel but the Dashboard is labelled sample data.
+    // The page's one badge covers every panel.
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Sample");
   });
 
-  it("shows the Portfolio panel on its own tab, marked sample data", async () => {
+  it("shows the Portfolio panel on its own tab", async () => {
     renderAt("/?tab=portfolio", <Dashboard />);
     await flush();
     const panel = container.querySelector('[role="tabpanel"]');
     expect(panel?.textContent).toContain("Portfolio");
     expect(panel?.textContent).toContain("Allocation");
     expect(panel?.textContent).toContain("Your assets");
-    expect(panel?.textContent).toContain("Sample data");
+    // One badge for the page, not one per tab.
+    expect(container.querySelectorAll("span").length).toBeGreaterThan(0);
+    expect([...container.querySelectorAll("span")].filter((n) => n.textContent === "Sample data").length).toBe(1);
     expect(panel?.querySelector("table")).not.toBeNull();
     // The other panels are not mounted with it.
     expect(panel?.textContent).not.toContain("Coin heatmap");
@@ -609,7 +611,8 @@ describe("Dashboard", () => {
         );
         expect(bullet.textContent).toMatch(/(Fill|Error|Issue|Insight|Tip) /);
       }
-      expect(region!.textContent).toContain("Updated just now · Sample data");
+      expect(region!.textContent).toContain("Updated just now");
+      expect(region!.textContent).not.toContain("Sample data");
 
       // None of the Dashboard card's body is repeated here.
       const body = card.textContent ?? "";
@@ -730,7 +733,7 @@ describe("Dashboard", () => {
     expect(dialog.textContent).toContain(
       "It will stop trading and cancel its open orders. You can improve it any time from Stopped Bots.",
     );
-    expect(dialog.textContent).toContain("Sample data: nothing is stopped for real.");
+    expect(dialog.textContent).toContain("Nothing is stopped for real.");
     expect(document.activeElement?.textContent?.trim()).toBe("Cancel");
 
     await tap(within(dialog, /^Cancel$/));
@@ -909,7 +912,7 @@ describe("Dashboard", () => {
     expect(stoppedNames()).toEqual(["Range Grid v3", "JEV"]);
 
     const restart = restartButton()!;
-    expect(restart.getAttribute("title")).toContain("Sample data");
+    expect(restart.getAttribute("title")).toContain("Restarts the bots you stopped");
     await tap(restart);
 
     // JEV is back among the live bots; the seeded stopped bot stays stopped.
@@ -960,7 +963,7 @@ describe("Dashboard", () => {
     expect(container.textContent).toContain("Stopped Bots");
     expect(stoppedNames()).toEqual(["Range Grid v3"]);
     // Its own quiet note and, once a user stop exists, the restart button.
-    expect(container.textContent).toContain("Sample data: nothing is stopped for real.");
+    expect(container.textContent).toContain("Nothing is stopped for real.");
     await tap(container.querySelector('[aria-label="Stop JEV"]'));
     await tap(within(container.querySelector('[role="alertdialog"]')!, /^Stop bot$/));
     expect(stoppedNames()).toEqual(["Range Grid v3", "JEV"]);
@@ -1038,7 +1041,7 @@ describe("Dashboard", () => {
       // The 7-day bars sit after the P&L block and before the rows.
       const chart = card.querySelector('svg[role="img"]') as SVGElement;
       expect(chart.getAttribute("aria-label")).toContain("daily P&L");
-      expect(chart.getAttribute("aria-label")).toContain("sample data");
+      expect(chart.getAttribute("aria-label")).toContain("daily P&L");
       expect(chart.querySelectorAll('rect[fill="var(--color-green)"]').length).toBeGreaterThan(0);
       expect(chart.querySelectorAll('rect[fill="var(--color-red)"]').length).toBeGreaterThan(0);
       expect(chart.querySelectorAll('[data-zero="true"]')).toHaveLength(1);
@@ -1079,13 +1082,17 @@ describe("Dashboard", () => {
     }
   });
 
-  it("labels the page and the news card as sample data", async () => {
-    renderAt("/", <Dashboard />);
+  it("labels the page once as sample data, with the sentence in the tooltip", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
+
     const badges = [...container.querySelectorAll("span")].filter((s) => s.textContent === "Sample data");
-    expect(badges.length).toBeGreaterThanOrEqual(2);
-    const news = [...container.querySelectorAll("article")].find((a) => a.textContent?.includes("Top News"));
-    expect(news?.textContent).toContain("Sample data");
+    expect(badges.length).toBe(1);
+    // It sits in the header, and its tooltip carries what the page used to repeat.
+    expect(badges[0].closest("header")).not.toBeNull();
+    expect(badges[0].getAttribute("title")).toBe("Sample numbers, nothing refreshes");
+    // No tab, card or bot repeats it.
+    expect(container.textContent).not.toContain("Sample numbers, nothing refreshes");
   });
 
   it("shows the real BTC snapshot on the meter, the timeframes and the hourly chart", async () => {

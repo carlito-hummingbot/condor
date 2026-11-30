@@ -71,7 +71,6 @@ export function PortfolioPanel() {
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
       <Card
         title="Portfolio value"
-        aside={<span className="normal-case">Sample holdings</span>}
         className="md:col-span-2 xl:col-span-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">

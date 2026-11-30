@@ -239,7 +239,7 @@ export function MiniPriceChart({
       className="h-[88px] w-full"
       role="img"
       aria-label={
-        hideMoney ? `${pair} daily P&L, last 7 days, amounts hidden` : `${pair} daily P&L, last 7 days`
+        hideMoney ? `${pair} daily P&L, last 7 days, amounts hidden` : `${pair} daily P&L, last 7 days, sample data`
       }
     >
       {guides.map((g) => (

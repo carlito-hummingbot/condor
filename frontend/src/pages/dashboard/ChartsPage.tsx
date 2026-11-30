@@ -19,7 +19,6 @@ import { Search, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { Badge } from "@/components/ui/Badge";
 
 import { PriceChart } from "./PriceChart";
 import {
@@ -87,7 +86,6 @@ export function ChartsPage() {
     <section aria-label="Charts" className="mt-3">
       <div className="mb-2.5 flex flex-wrap items-center gap-3">
         <h2 className="text-base font-semibold">Charts</h2>
-        <Badge tone="primary">Sample data</Badge>
       </div>
 
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
@@ -118,7 +116,7 @@ export function ChartsPage() {
         </div>
 
         <p className="mt-2 text-[11.5px] text-[var(--color-text-muted)]">
-          Prices are sample data. Live prices come later.
+          Live prices come later.
         </p>
 
         {/* The chart fills the body: about 70% of the viewport on a desktop, and

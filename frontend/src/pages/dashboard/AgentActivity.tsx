@@ -130,7 +130,7 @@ export function AgentActivity({ bot, stoppedAt }: { bot: string; stoppedAt?: num
         </div>
       </div>
       <p className="mt-2 pl-8 text-[11px] text-[var(--color-text-muted)]">
-        Updated just now · Sample data
+        Updated just now
       </p>
     </section>
   );
