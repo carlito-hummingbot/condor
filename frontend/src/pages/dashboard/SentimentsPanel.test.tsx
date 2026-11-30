@@ -79,7 +79,8 @@ describe("SentimentsPanel", () => {
     expect(heat.children.length).toBe(16);
     const heatText = heat.textContent ?? "";
     expect(heatText).toContain("BTC");
-    expect(heatText).toContain("-2.8%");
+    // The heatmap carries the Portfolio's 24h change for a coin it also holds.
+    expect(heatText).toContain("-1.4%");
     expect(heatText).toContain("SOL");
     expect(heatText).toContain("+7.4%");
   });

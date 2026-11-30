@@ -76,6 +76,8 @@ export interface NewsItem {
   real: boolean;
 }
 
+import { SAMPLE } from "../dashboard/sampleData";
+
 export interface LiveNowCard {
   id: string;
   type: "agent" | "strategy";
@@ -792,55 +794,47 @@ export const NEWS: readonly NewsItem[] = [
   }
 ];
 
+/**
+ * The three bots the Dashboard shows, read from its own sample data: one bot,
+ * one set of figures, whichever page draws it (Dashboard, Live Bots or here).
+ * The strategy cards after them stay local to this page.
+ */
+const SHARED_META: Record<string, { id: string; version: string }> = {
+  "Stable Churn": { id: "live-agent-stable-churn", version: "v0.4.0" },
+  GateForum: { id: "live-agent-gateforum", version: "v0.3.2" },
+  JEV: { id: "live-agent-jev", version: "v0.2.0" },
+};
+
+const signedMoney = (n: number) =>
+  `${n < 0 ? "-" : "+"}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const signedParenthetical = (n: number) => `(${n < 0 ? "-" : "+"}${Math.abs(n).toFixed(1)}%)`;
+
+const SHARED_BOTS: readonly LiveNowCard[] = SAMPLE.agents.map((bot) => {
+  const meta =
+    SHARED_META[bot.title] ?? {
+      id: `live-${bot.botKind}-${bot.title.toLowerCase().replace(/\s+/g, "-")}`,
+      version: "v0.1.0",
+    };
+  return {
+    id: meta.id,
+    type: bot.botKind,
+    name: bot.title,
+    venue: bot.subtitle,
+    pnl: `${signedMoney(bot.pnl)} ${signedParenthetical(bot.pnlPct)}`,
+    realized: signedMoney(bot.realized),
+    unrealized: signedMoney(bot.unrealized),
+    pair: bot.pair,
+    filledOrders: bot.filledOrders.toLocaleString("en-US"),
+    volume: `$${bot.volume.toLocaleString("en-US")}`,
+    agentStarted: bot.agentStarted,
+    totalRuntime: bot.totalRuntime,
+    version: meta.version,
+    pnlSeries: bot.pnlSeries,
+  };
+});
+
 export const LIVE_NOW: readonly LiveNowCard[] = [
-  {
-    "id": "live-agent-stable-churn",
-    "type": "agent",
-    "name": "Stable Churn",
-    "venue": "Binance (spot)",
-    "pnl": "+$412.80 (+2.1%)",
-    "realized": "+$388.10",
-    "unrealized": "+$24.70",
-    "pair": "USDC-USDT",
-    "filledOrders": "1,284",
-    "volume": "$186,420",
-    "agentStarted": "25-Nov-26 at 12:55 pm",
-    "totalRuntime": "3D 2H 30Mins",
-    "version": "v0.4.0",
-    "pnlSeries": [412, 320, 240, -45, 510, 380, 295]
-  },
-  {
-    "id": "live-agent-gateforum",
-    "type": "agent",
-    "name": "GateForum",
-    "venue": "Gate (perps)",
-    "pnl": "+$1,236.40 (+4.8%)",
-    "realized": "+$1,102.60",
-    "unrealized": "+$133.80",
-    "pair": "BTC-USDT perp",
-    "filledOrders": "312",
-    "volume": "$842,950",
-    "agentStarted": "26-Nov-26 at 9:40 am",
-    "totalRuntime": "2D 5H 45Mins",
-    "version": "v0.3.2",
-    "pnlSeries": [820, 640, -310, 950, 420, 610, -180]
-  },
-  {
-    "id": "live-agent-jev",
-    "type": "agent",
-    "name": "JEV",
-    "venue": "Meteora",
-    "pnl": "+$96.30 (+1.3%)",
-    "realized": "+$118.90",
-    "unrealized": "-$22.60",
-    "pair": "SOL-USDC",
-    "filledOrders": "74",
-    "volume": "$24,310",
-    "agentStarted": "28-Nov-26 at 12:55 pm",
-    "totalRuntime": "2H 30Mins",
-    "version": "v0.2.0",
-    "pnlSeries": [-60, 180, 240, -35, 310, 150, 280]
-  },
+  ...SHARED_BOTS,
   {
     "id": "live-strategy-pmm",
     "type": "strategy",

@@ -39,11 +39,13 @@ export const DOMINANCE = {
  * total is the same $2.02T the Dominance card names.
  */
 export const HEATMAP = [
-  { sym: "BTC", mcapB: 1182, change24h: -2.8 },
-  { sym: "ETH", mcapB: 200, change24h: -3.6 },
+  // The coins the Portfolio also holds carry its 24h change, so a coin is one
+  // number wherever it appears.
+  { sym: "BTC", mcapB: 1182, change24h: -1.4 },
+  { sym: "ETH", mcapB: 200, change24h: -2.1 },
   { sym: "BNB", mcapB: 88, change24h: -1.9 },
   { sym: "SOL", mcapB: 74, change24h: 7.4 },
-  { sym: "XRP", mcapB: 71, change24h: -4.2 },
+  { sym: "XRP", mcapB: 71, change24h: 1.1 },
   { sym: "TRX", mcapB: 19, change24h: 0.6 },
   { sym: "DOGE", mcapB: 26, change24h: -5.3 },
   { sym: "ADA", mcapB: 21, change24h: -1.2 },

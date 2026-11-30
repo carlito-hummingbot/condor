@@ -34,6 +34,20 @@ export const TIMEFRAME_LABEL: Record<Timeframe, string> = {
 /** Bars per view. About 200 is what a chart reads well at without scrolling. */
 export const CANDLE_COUNT = 200;
 
+/**
+ * The coins that appear on more than one page: the chart's last price and its
+ * 24h change are pinned to the Portfolio's holding, so one coin reads the same
+ * on Portfolio, on the Dashboard's BTC cards and here. A market not listed
+ * keeps the shape its seed gives it.
+ */
+export const PRICE_ANCHORS: Record<string, { price: number; changePct: number }> = {
+  "BTC-USDT": { price: 58_716, changePct: -1.4 },
+  "ETH-USDT": { price: 3_020, changePct: -2.1 },
+  "SOL-USDT": { price: 88.4, changePct: 7.4 },
+  "XRP-USDT": { price: 2, changePct: 1.1 },
+  "XLM-USDT": { price: 0.372, changePct: -3.6 },
+};
+
 /** About thirty liquid pairs, a few quoted in USDC and in BTC as well. */
 export const MARKETS: readonly string[] = [
   "BTC-USDT",
@@ -204,7 +218,30 @@ export function candlesFor(
     });
     price = close;
   }
-  return candles;
+
+  const pinned = PRICE_ANCHORS[market];
+  if (!pinned) return candles;
+
+  // Scale the whole shape onto the pinned last price, then tilt only its last
+  // day so the bar a day back opens where the pinned change says it should. The
+  // last bar keeps the plain scale, so its close is exactly the price.
+  const factor = pinned.price / candles[candles.length - 1].close;
+  const barsInDay = Math.min(Math.max(Math.round(86_400 / step), 1), candles.length - 1);
+  const from = candles.length - 1 - barsInDay;
+  const targetOpen = pinned.price / (1 + pinned.changePct / 100);
+  const tilt = targetOpen / (candles[from].open * factor);
+  const scale = (candle: Candle, k: number): Candle => ({
+    ...candle,
+    open: candle.open * k,
+    high: candle.high * k,
+    low: candle.low * k,
+    close: candle.close * k,
+  });
+  return candles.map((candle, i) => {
+    if (i < from) return scale(candle, factor);
+    const weight = 1 - (i - from) / (candles.length - 1 - from);
+    return scale(candle, factor * (1 + (tilt - 1) * weight));
+  });
 }
 
 export interface MarketSummary {

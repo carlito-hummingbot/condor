@@ -8,6 +8,11 @@
 
 import type { BotKind, StrategyType } from "@/pages/build/types";
 
+import { EXCHANGES, PERPS_VALUE, PORTFOLIO_TOTAL, SPOT_VALUE } from "./portfolioData";
+
+/** One account per venue the Portfolio lists. */
+const EXCHANGE_COUNT = EXCHANGES.length;
+
 export interface AgentCard {
   title: string;
   /**
@@ -82,11 +87,13 @@ export const BTC_SNAPSHOT: BtcSnapshot = {
 
 export const SAMPLE = {
   funds: {
-    total: 128_450,
+    // The Portfolio tab is the source of truth for what the account is worth:
+    // the same total, the same spot and perps split, one account per venue.
+    total: PORTFOLIO_TOTAL,
     today: 1_284,
-    spot: 92_100,
-    perps: 36_350,
-    accounts: 2,
+    spot: SPOT_VALUE,
+    perps: PERPS_VALUE,
+    accounts: EXCHANGE_COUNT,
     botsRunning: 3,
     spark: [2, 5, 3, 10, 15, 11, 18, 21, 20, 26, 30, 36],
   },

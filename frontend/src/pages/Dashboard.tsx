@@ -169,8 +169,10 @@ export function Dashboard() {
       return next;
     });
   const savedTitle = useDashboardTitle();
-  // The title chosen in Account or the wizard replaces the page heading; without one it reads "Condor Dashboard".
-  const heading = savedTitle === DEFAULT_DASHBOARD_TITLE ? "Condor Dashboard" : savedTitle;
+  // The title chosen in Account or the wizard replaces the page heading. Until
+  // it arrives (and whenever none is saved) the heading is the product's name,
+  // so the first paint does not show one name and then swap to another.
+  const heading = savedTitle === DEFAULT_DASHBOARD_TITLE ? "Hummingbot Dashboard" : savedTitle;
   // Taken once on load: nothing on this page refreshes, so "Updated" says when it was drawn.
   const [now] = useState(() => new Date());
   // Which sample layout this Dashboard draws, from the pencil at the end of the

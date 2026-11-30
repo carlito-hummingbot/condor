@@ -116,7 +116,7 @@ describe("Dashboard", () => {
     renderAt("/", <Dashboard />);
     await flush();
     const text = container.textContent ?? "";
-    expect(container.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(container.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
     expect(text).toContain("Welcome back, Algo Trader.");
     expect(text).toMatch(/Updated [A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}/);
     for (const card of ["Combined Funds", "Combined P&L", "BTC Meter", "BTC Price Timeframes"]) {
@@ -237,7 +237,7 @@ describe("Dashboard", () => {
     expect(account.textContent).toContain("Show avatar");
     expect(account.querySelectorAll("img").length).toBe(1);
     const fields = [...account.querySelectorAll("input")].filter((i) => i.type !== "checkbox");
-    expect(fields.map((i) => i.placeholder)).toEqual(["Condor Dashboard", "Algo Trader"]);
+    expect(fields.map((i) => i.placeholder)).toEqual(["Hummingbot Dashboard", "Algo Trader"]);
     // The layout lives in the second group, and nowhere in Account.
     const styleRadios = styleGroup.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]');
     expect([...styleRadios].map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
@@ -297,7 +297,7 @@ describe("Dashboard", () => {
       "/hummingbot-logo.png",
     );
     expect(leftCircle.nextElementSibling?.querySelector("h1")?.className).not.toContain("text-center");
-    expect(left.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(left.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
 
     // Dashboard 2: the same circle, same 56 px, with the title and welcome centred.
     await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
@@ -332,7 +332,7 @@ describe("Dashboard", () => {
     const [titleField, nameField] = [...panel.querySelectorAll("input")].filter(
       (i) => i.type !== "checkbox",
     ) as HTMLInputElement[];
-    expect(titleField.placeholder).toBe("Condor Dashboard");
+    expect(titleField.placeholder).toBe("Hummingbot Dashboard");
     expect(nameField.placeholder).toBe("Algo Trader");
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -401,7 +401,7 @@ describe("Dashboard", () => {
     // No circle in Dashboard 1, and the title starts where it would without one.
     const left = container.querySelector("header[data-layout='left']")!;
     expect(left.querySelector("img")).toBeNull();
-    expect(left.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(left.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
     expect(localStorage.getItem("condor.dashboard.header.v1")).toContain('"showAvatar":false');
 
     // Dashboard 2 hides it too.
@@ -453,7 +453,7 @@ describe("Dashboard", () => {
       [...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Reset"),
     );
     expect(container.querySelector("header img")).not.toBeNull();
-    expect(container.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(container.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
     expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-1");
   });
 
@@ -479,7 +479,7 @@ describe("Dashboard", () => {
     await tap(
       [...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Reset"),
     );
-    expect(container.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(container.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
     expect(container.textContent).toContain("Welcome back, Algo Trader.");
     expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-1");
   });
@@ -1108,13 +1108,13 @@ describe("Home", () => {
   it("shows the Dashboard at a bare /", async () => {
     renderAt("/", <Home />);
     await flush();
-    expect(container.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(container.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
   });
 
   it("keeps the wizard's address on the Dashboard", async () => {
     renderAt("/?onboarding=1", <Home />);
     await flush();
-    expect(container.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(container.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
     expect(container.querySelector('[data-testid="where"]')?.textContent).toBe("/?onboarding=1");
   });
 
