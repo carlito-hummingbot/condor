@@ -16,6 +16,15 @@ import { HEADLINES, sourceOf } from "./dashboard/newsData";
 import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
 import { DashboardEditor, type DashboardDraft } from "./dashboard/DashboardEditor";
+import {
+  DEFAULT_LAYOUT_ID,
+  readLayouts,
+  viewForStore,
+  withActive,
+  writeLayouts,
+  type LayoutStore,
+  type LayoutView,
+} from "./dashboard/dashboardLayout";
 import { readHideBalances, writeHideBalances } from "./dashboard/balances";
 import { BalancesProvider, Money } from "./dashboard/Money";
 import {
@@ -210,6 +219,10 @@ export function Dashboard() {
     setHeader(next.edits);
     setHideBalances(next.hideBalances);
     writeHideBalances(next.hideBalances);
+    // The layout the panel chose becomes the style's own, written at once.
+    const pointed = withActive(layouts, next.style, next.layoutId);
+    if (writeLayouts(pointed)) setLayouts(pointed);
+    setPreviewLayout(null);
     return true;
   };
   // Reset puts the look back (Dashboard 1, the logo, the account's own title and
@@ -220,7 +233,9 @@ export function Dashboard() {
       style: "dashboard-1",
       edits: { showAvatar: true, avatarImage: "", title: "", name: "" },
       hideBalances,
+      layoutId: DEFAULT_LAYOUT_ID,
     });
+  // Reset previews Default too, and leaves the saved layouts in place.
   // Hide balances: one switch for every amount on these tabs, kept in storage.
   const [hideBalances, setHideBalances] = useState(() => readHideBalances());
   // Balances are only money on the Dashboard and Portfolio tabs: the others show
@@ -235,6 +250,20 @@ export function Dashboard() {
   // back. Only the layout previews; the other fields wait for Save.
   const [previewStyle, setPreviewStyle] = useState<DashboardStyle | null>(null);
   const shownStyle = previewStyle ?? style;
+  // Layouts: which cards a style shows and in what order, plus the one being
+  // previewed. The style chooses the look and the card set; the layout only
+  // chooses among that set.
+  const [layouts, setLayouts] = useState<LayoutStore>(() => readLayouts());
+  const [previewLayout, setPreviewLayout] = useState<LayoutView | null>(null);
+  const activeFor = (which: DashboardStyle) =>
+    previewLayout && which === shownStyle ? previewLayout : viewForStore(layouts, which);
+  const shownLayout: LayoutView = activeFor(shownStyle);
+  // Switching the style switches to that style's own layout, and drops a draft
+  // of the other style's, because the cards are different.
+  const previewStyleNow = (next: DashboardStyle) => {
+    setPreviewLayout(null);
+    setPreviewStyle(next);
+  };
   const closePanel = (discardPreview: boolean) => {
     if (discardPreview) setPreviewStyle(null);
     setEditing(false);
@@ -282,19 +311,203 @@ export function Dashboard() {
     setStopStatus("Sample bots restarted");
   };
 
+  // Every card the Dashboard tab can draw, by the id layouts use. The span is
+  // the width it takes in the four column grid.
+  const cardNodes: Record<string, { span: string; node: ReactNode }> = {
+    funds: {
+      span: "xl:col-span-1",
+      node: (
+        <Card title="Combined Funds">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <div className="text-[30px] font-bold leading-tight tracking-tight">
+                <Money>{usd(funds.total)}</Money>
+              </div>
+              <div className={`mt-1 text-sm ${UP}`}>
+                <Money>{signed(funds.today)}</Money> today
+              </div>
+            </div>
+            <Sparkline values={funds.spark} />
+          </div>
+          <div className="mt-1 text-sm text-[var(--color-text-muted)]">
+            Spot <Money>{usd(funds.spot)}</Money> · Perps <Money>{usd(funds.perps)}</Money>
+          </div>
+          <div className="mt-1 text-sm text-[var(--color-text-muted)]">
+            {funds.accounts} accounts, {funds.botsRunning} bots running
+          </div>
+        </Card>
+      ),
+    },
+    pnl: {
+      span: "xl:col-span-1",
+      node: (
+        <Card title="Combined P&L">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <div className={`text-[30px] font-bold leading-tight tracking-tight ${tone(pnl.total)}`}>
+                <Money>{signed(pnl.total)}</Money>
+              </div>
+              <div className={`mt-1 text-sm ${tone(pnl.total)}`}>+{pnl.sincePct}% since start</div>
+            </div>
+            <Sparkline values={pnl.spark} />
+          </div>
+          <div className="mt-1 text-sm text-[var(--color-text-muted)]">
+            Realized <Money>{signed(pnl.realized)}</Money> · Unrealized <Money>{signed(pnl.unrealized)}</Money>
+          </div>
+          <div className="mt-1 text-sm text-[var(--color-text-muted)]">
+            Today <Money>{signed(pnl.today)}</Money> (+{pnl.todayPct.toFixed(1)}%)
+          </div>
+        </Card>
+      ),
+    },
+    meter: {
+      span: "xl:col-span-1",
+      node: (
+        <Card title="BTC Meter">
+          <div className="-mt-1 flex flex-col items-center">
+            <Gauge value={meter.value} />
+            <div className="mt-0.5 text-center leading-tight">
+              <b className="block text-[26px]">{meter.value}</b>
+              <span className={`text-[13px] font-semibold ${meterTone(meter.value)}`}>{meter.label}</span>
+            </div>
+          </div>
+          <SnapshotNote source={BTC_SNAPSHOT.meter.source} />
+        </Card>
+      ),
+    },
+    timeframes: {
+      span: "xl:col-span-1",
+      node: (
+        <Card title="BTC Price Timeframes">
+          <div className="text-[30px] font-bold leading-tight tracking-tight">{usd(btc.price)}</div>
+          <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1.5">
+            {btc.changes.map((c) => (
+              <div
+                key={c.label}
+                className="flex items-baseline justify-between rounded-lg bg-[var(--color-text-muted)]/10 px-2.5 py-1.5 text-sm"
+              >
+                <span className="text-[var(--color-text-muted)]">{c.label}</span>
+                <b className={tone(c.pct)}>
+                  {c.pct >= 0 ? "+" : "-"}
+                  {Math.abs(c.pct).toFixed(1)}%
+                </b>
+              </div>
+            ))}
+          </div>
+          <SnapshotNote source={BTC_SNAPSHOT.source} />
+        </Card>
+      ),
+    },
+    daily: {
+      span: "xl:col-span-2",
+      node: (
+        <Card title="Daily P&L (Combined)">
+          <BarChart
+            values={SAMPLE.daily}
+            labels={dayLabels(now, SAMPLE.daily.length)}
+            labelEvery={3}
+            ticks={[500, 1000]}
+            hideMoney={hideBalances}
+          />
+        </Card>
+      ),
+    },
+    hourly: {
+      span: "xl:col-span-2",
+      node: (
+        <Card title="Hourly P&L (Combined)">
+          <BarChart
+            values={SAMPLE.hourly}
+            labels={hourLabels(now, SAMPLE.hourly.length)}
+            labelEvery={6}
+            ticks={[40, 80]}
+            hideMoney={hideBalances}
+          />
+        </Card>
+      ),
+    },
+    "btc-hourly": {
+      span: "xl:col-span-2",
+      node: (
+        <Card title="BTC hourly">
+          <PriceChart values={btc.hourly} labels={hourLabels(now, btc.hourly.length)} />
+          <SnapshotNote source={BTC_SNAPSHOT.source} />
+        </Card>
+      ),
+    },
+    news: {
+      span: "xl:col-span-2",
+      node: (
+        <Card title="Top News">
+          <ul className="m-0 list-none p-0">
+            {HEADLINES.map((n, i) => (
+              <li
+                key={n.id}
+                className={`grid grid-cols-[auto_1fr_auto] items-center gap-2 py-2.5 text-[14px] ${
+                  i === 0 ? "pt-0.5" : "border-t border-[var(--color-border)]"
+                }`}
+              >
+                <span className="max-w-[104px] truncate rounded-[5px] bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-center text-[9.5px] font-semibold uppercase tracking-wide text-[var(--color-primary)]">
+                  {sourceOf(n.source).name}
+                </span>
+                {/* A sample headline; the link is the outlet's real front page. */}
+                <a
+                  href={sourceOf(n.source).href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-fit max-w-full truncate border-b border-[var(--color-primary)]/55 text-[var(--color-text)] no-underline hover:border-[var(--color-primary)]"
+                >
+                  {n.headline}
+                </a>
+                <span className="text-[13px] text-[var(--color-text-muted)]">{n.ago}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-[11.5px] text-[var(--color-text-muted)]">
+            Sample headlines; each opens its outlet's front page.
+          </p>
+        </Card>
+      ),
+    },
+    "live-bots": {
+      span: "xl:col-span-4",
+      node: (
+        <section aria-label="Live bots">
+          <h2
+            id="live-bots-heading"
+            tabIndex={-1}
+            className="mb-2.5 flex items-center gap-3 text-base font-semibold focus-visible:outline-none"
+          >
+            Live Bots
+            <LiveDot label={`${liveAgents.length} running`} />
+          </h2>
+          {/* No Stopped Bots on the Dashboard page: the bot status page has it,
+              and a bot stopped there leaves this section for that one. Its cards
+              are the same card without the stop control, so nothing sits at their
+              top right. */}
+          <LiveBotsGrid agents={liveAgents} stoppedHref="/?tab=live-bots" />
+        </section>
+      ),
+    },
+  };
+
   return (
     <div className={`${editing ? "flex h-full min-h-0 gap-4" : ""}`}>
     {editing && (
       <DashboardEditor
         id={editPanelId}
-        style={style}
+        style={shownStyle}
         edits={header}
         hideBalances={hideBalances}
         defaultTitle={heading}
         defaultName={name}
         onSave={saveDashboard}
         onReset={resetDashboard}
-        onPreview={setPreviewStyle}
+        onPreview={previewStyleNow}
+        layouts={layouts}
+        layout={activeFor(shownStyle)}
+        onPreviewLayout={setPreviewLayout}
+        onLayouts={setLayouts}
         onSaved={() => closePanel(false)}
         onClose={() => closePanel(true)}
       />
@@ -372,166 +585,20 @@ export function Dashboard() {
       <div role="tabpanel" id={`dashboard-panel-${tab}`} aria-labelledby={`dashboard-tab-${tab}`}>
       {tab === "dashboard" && (
       <>
-      <section aria-label="Summary" className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <Card title="Combined Funds">
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <div className="text-[30px] font-bold leading-tight tracking-tight">
-                <Money>{usd(funds.total)}</Money>
+      {/* One card map and one grid, so a layout can order the cards and leave
+          some out. Each card keeps its own width; the order is the grid's flow. */}
+      <section aria-label="Dashboard cards" className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        {shownLayout.order
+          .filter((id) => !shownLayout.hidden.includes(id))
+          .map((id) => {
+            const card = cardNodes[id];
+            if (!card) return null;
+            return (
+              <div key={id} className={`min-w-0 ${card.span}`}>
+                {card.node}
               </div>
-              <div className={`mt-1 text-sm ${UP}`}>
-                <Money>{signed(funds.today)}</Money> today
-              </div>
-            </div>
-            <Sparkline values={funds.spark} />
-          </div>
-          <div className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Spot <Money>{usd(funds.spot)}</Money> · Perps <Money>{usd(funds.perps)}</Money>
-          </div>
-          <div className="mt-1 text-sm text-[var(--color-text-muted)]">
-            {funds.accounts} accounts, {funds.botsRunning} bots running
-          </div>
-        </Card>
-        <Card title="Combined P&L">
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <div className={`text-[30px] font-bold leading-tight tracking-tight ${tone(pnl.total)}`}>
-                <Money>{signed(pnl.total)}</Money>
-              </div>
-              <div className={`mt-1 text-sm ${tone(pnl.total)}`}>+{pnl.sincePct}% since start</div>
-            </div>
-            <Sparkline values={pnl.spark} />
-          </div>
-          <div className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Realized <Money>{signed(pnl.realized)}</Money> · Unrealized <Money>{signed(pnl.unrealized)}</Money>
-          </div>
-          <div className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Today <Money>{signed(pnl.today)}</Money> (+{pnl.todayPct.toFixed(1)}%)
-          </div>
-        </Card>
-        {shownStyle === "dashboard-1" && (
-        <Card title="BTC Meter">
-          <div className="-mt-1 flex flex-col items-center">
-            <Gauge value={meter.value} />
-            <div className="mt-0.5 text-center leading-tight">
-              <b className="block text-[26px]">{meter.value}</b>
-              <span className={`text-[13px] font-semibold ${meterTone(meter.value)}`}>{meter.label}</span>
-            </div>
-          </div>
-          <SnapshotNote source={BTC_SNAPSHOT.meter.source} />
-        </Card>
-        )}
-        {shownStyle === "dashboard-1" && (
-        <Card title="BTC Price Timeframes">
-          <div className="text-[30px] font-bold leading-tight tracking-tight">{usd(btc.price)}</div>
-          <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1.5">
-            {btc.changes.map((c) => (
-              <div
-                key={c.label}
-                className="flex items-baseline justify-between rounded-lg bg-[var(--color-text-muted)]/10 px-2.5 py-1.5 text-sm"
-              >
-                <span className="text-[var(--color-text-muted)]">{c.label}</span>
-                <b className={tone(c.pct)}>
-                  {c.pct >= 0 ? "+" : "-"}
-                  {Math.abs(c.pct).toFixed(1)}%
-                </b>
-              </div>
-            ))}
-          </div>
-          <SnapshotNote source={BTC_SNAPSHOT.source} />
-        </Card>
-        )}
-
-        {/* Dashboard 2 puts the hourly bars where the BTC cards were, wide
-            enough to read, and keeps the two P&L totals beside them. */}
-        {shownStyle === "dashboard-2" && (
-          <Card title="Hourly P&L (Combined)" className="sm:col-span-2">
-            <BarChart
-              values={SAMPLE.hourly}
-              labels={hourLabels(now, SAMPLE.hourly.length)}
-              labelEvery={6}
-              ticks={[40, 80]}
-              hideMoney={hideBalances}
-            />
-          </Card>
-        )}
-      </section>
-
-      {shownStyle === "dashboard-1" && (
-      <>
-      <section aria-label="P&L charts" className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <Card title="Daily P&L (Combined)">
-          <BarChart
-            values={SAMPLE.daily}
-            labels={dayLabels(now, SAMPLE.daily.length)}
-            labelEvery={3}
-            ticks={[500, 1000]}
-            hideMoney={hideBalances}
-          />
-        </Card>
-        <Card title="Hourly P&L (Combined)">
-          <BarChart
-            values={SAMPLE.hourly}
-            labels={hourLabels(now, SAMPLE.hourly.length)}
-            labelEvery={6}
-            ticks={[40, 80]}
-            hideMoney={hideBalances}
-          />
-        </Card>
-      </section>
-
-      <section aria-label="Market" className="mt-3.5 grid grid-cols-1 gap-3.5 xl:grid-cols-[1.5fr_1fr]">
-        <Card title="BTC hourly">
-          <PriceChart values={btc.hourly} labels={hourLabels(now, btc.hourly.length)} />
-          <SnapshotNote source={BTC_SNAPSHOT.source} />
-        </Card>
-        <Card title="Top News">
-          <ul className="m-0 list-none p-0">
-            {HEADLINES.map((n, i) => (
-              <li
-                key={n.id}
-                className={`grid grid-cols-[auto_1fr_auto] items-center gap-2 py-2.5 text-[14px] ${
-                  i === 0 ? "pt-0.5" : "border-t border-[var(--color-border)]"
-                }`}
-              >
-                <span className="max-w-[104px] truncate rounded-[5px] bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-center text-[9.5px] font-semibold uppercase tracking-wide text-[var(--color-primary)]">
-                  {sourceOf(n.source).name}
-                </span>
-                {/* A sample headline; the link is the outlet's real front page. */}
-                <a
-                  href={sourceOf(n.source).href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-fit max-w-full truncate border-b border-[var(--color-primary)]/55 text-[var(--color-text)] no-underline hover:border-[var(--color-primary)]"
-                >
-                  {n.headline}
-                </a>
-                <span className="text-[13px] text-[var(--color-text-muted)]">{n.ago}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-[11.5px] text-[var(--color-text-muted)]">
-            Sample headlines; each opens its outlet's front page.
-          </p>
-        </Card>
-      </section>
-      </>
-      )}
-
-      <section aria-label="Live bots" className="mt-5">
-        <h2
-          id="live-bots-heading"
-          tabIndex={-1}
-          className="mb-2.5 flex items-center gap-3 text-base font-semibold focus-visible:outline-none"
-        >
-          Live Bots
-          <LiveDot label={`${liveAgents.length} running`} />
-        </h2>
-        {/* No Stopped Bots on the Dashboard page: the bot status page has it,
-            and a bot stopped there leaves this section for that one. Its cards
-            are the same card without the stop control, so nothing sits at their
-            top right. */}
-        <LiveBotsGrid agents={liveAgents} stoppedHref="/?tab=live-bots" />
+            );
+          })}
       </section>
       </>
       )}

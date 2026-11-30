@@ -118,6 +118,7 @@ beforeEach(() => {
   localStorage.removeItem("condor.dashboard.style.v1");
   localStorage.removeItem("condor.dashboard.header.v1");
   localStorage.removeItem("condor.dashboard.hideBalances.v1");
+  localStorage.removeItem("condor.dashboard.layouts.v1");
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -131,6 +132,7 @@ afterEach(() => {
   localStorage.removeItem("condor.dashboard.style.v1");
   localStorage.removeItem("condor.dashboard.header.v1");
   localStorage.removeItem("condor.dashboard.hideBalances.v1");
+  localStorage.removeItem("condor.dashboard.layouts.v1");
 });
 
 describe("Dashboard", () => {
@@ -249,7 +251,7 @@ describe("Dashboard", () => {
     const groups = [...panel.querySelectorAll('[role="group"]')];
     const nameOf = (group: Element) =>
       panel.querySelector(`#${CSS.escape(group.getAttribute("aria-labelledby")!)}`)?.textContent?.trim();
-    expect(groups.map(nameOf)).toEqual(["Account", "Privacy", "Dashboard style"]);
+    expect(groups.map(nameOf)).toEqual(["Account", "Privacy", "Dashboard style", "Dashboard layout"]);
 
     const [account, , styleGroup] = groups;
     // Account holds the avatar switch, the title and the welcome name, and no
@@ -294,7 +296,7 @@ describe("Dashboard", () => {
     await tap(styles()[1]);
     expect(container.textContent).not.toContain("BTC Meter");
     expect(container.querySelector("header[data-layout='centered']")).not.toBeNull();
-    expect(container.querySelector('section[aria-label="Summary"]')?.textContent).toContain(
+    expect(container.querySelector('section[aria-label="Dashboard cards"]')?.textContent).toContain(
       "Hourly P&L (Combined)",
     );
     expect(localStorage.getItem("condor.dashboard.style.v1")).toBeNull();
@@ -874,6 +876,195 @@ describe("Dashboard", () => {
     expect(
       (container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src"),
     ).toBe("/hummingbot-logo.png");
+  });
+
+  it("lists the cards of the style, hides and moves them live, and writes nothing until saved", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const panel = await openPanel();
+    const choose = (name: RegExp) =>
+      tap([...panel.querySelectorAll("button")].find((b) => name.test(b.textContent ?? "")));
+
+    await choose(/^Customize$/);
+    // Every card of Dashboard 1 is listed, in order.
+    const rows = () => [...panel.querySelectorAll("ul li")];
+    expect(rows().map((row) => (row.textContent ?? "").replace(/(\d+)$/, " $1"))).toEqual([
+      "Combined Funds 1",
+      "Combined P&L 2",
+      "BTC Meter 3",
+      "BTC Price Timeframes 4",
+      "Daily P&L (Combined) 5",
+      "Hourly P&L (Combined) 6",
+      "BTC Hourly 7",
+      "Top News 8",
+      "Live Bots 9",
+    ]);
+
+    // Unchecking hides the card behind the panel at once.
+    const news = panel.querySelector('input[aria-label="Show Top News"]') as HTMLInputElement;
+    await act(async () => {
+      news.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.textContent).not.toContain("Sample headlines; each opens its outlet's front page.");
+    expect(localStorage.getItem("condor.dashboard.layouts.v1")).toBeNull();
+
+    // Moving a card announces where it went and redraws in that order.
+    await tap(panel.querySelector('button[aria-label="Move BTC Meter up"]'));
+    expect(panel.querySelector('[role="status"]')?.textContent).toBe("BTC Meter moved to position 2 of 9");
+    const order = [...container.querySelectorAll('section[aria-label="Dashboard cards"] > div')].map(
+      (cell) => cell.querySelector("h2")?.textContent?.trim() ?? cell.querySelector("h3")?.textContent?.trim(),
+    );
+    expect(order.slice(0, 3)).toEqual(["Combined Funds", "BTC Meter", "Combined P&L"]);
+    expect(localStorage.getItem("condor.dashboard.layouts.v1")).toBeNull();
+
+    // The last shown card cannot be unchecked away: the message says so.
+    for (const row of rows()) {
+      const box = row.querySelector("input") as HTMLInputElement;
+      if (!box.checked) continue;
+      await act(async () => {
+        box.click();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      if (panel.textContent?.includes("Show at least one card")) break;
+    }
+    expect(panel.textContent).toContain("Show at least one card");
+    const saveLayout = [...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save layout") as HTMLButtonElement;
+    expect(saveLayout.disabled).toBe(true);
+  });
+
+  it("saves a named layout, selects it, and only the panel Save keeps it", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const panel = await openPanel();
+    const choose = (name: RegExp) =>
+      tap([...panel.querySelectorAll("button")].find((b) => name.test(b.textContent ?? "")));
+
+    const nameIt = async (value: string) => {
+      const field = panel.querySelector('input[maxlength="30"]') as HTMLInputElement;
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      await act(async () => {
+        set.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    };
+    const saveIt = () =>
+      tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save layout"));
+
+    // Names are checked: empty, Default, then a real one.
+    await choose(/^Customize$/);
+    await saveIt();
+    expect(panel.textContent).toContain("Give the layout a name.");
+    await nameIt("Default");
+    await saveIt();
+    expect(panel.textContent).toContain("Default is already taken.");
+    await nameIt("Trading focus");
+    await saveIt();
+
+    // It is stored at once and selected, with the cards it was given.
+    const store = JSON.parse(localStorage.getItem("condor.dashboard.layouts.v1")!);
+    expect(store.layouts).toHaveLength(1);
+    expect(store.layouts[0]).toMatchObject({ name: "Trading focus", style: "dashboard-1" });
+    expect(store.layouts[0].order).toHaveLength(9);
+    expect((panel.querySelector("select") as HTMLSelectElement).value).toBe(store.layouts[0].id);
+    // The panel's own Save is what points the style at it.
+    expect(store.active["dashboard-1"]).toBe("default");
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+    expect(JSON.parse(localStorage.getItem("condor.dashboard.layouts.v1")!).active["dashboard-1"]).toBe(
+      store.layouts[0].id,
+    );
+  });
+
+  it("keeps layouts per style, and a saved one survives the panel's Cancel", async () => {
+    localStorage.setItem(
+      "condor.dashboard.layouts.v1",
+      JSON.stringify({
+        active: { "dashboard-1": "layout-1", "dashboard-2": "default" },
+        layouts: [
+          { id: "layout-1", name: "Focus", style: "dashboard-1", order: ["live-bots", "funds"], hidden: ["news"] },
+        ],
+      }),
+    );
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    // The saved layout is what the page draws, without any layout for news.
+    const cards = [...container.querySelectorAll('section[aria-label="Dashboard cards"] > div')];
+    expect(cards[0].querySelector("h2")?.textContent?.trim()).toContain("Live Bots");
+    expect(container.textContent).not.toContain("Sample headlines; each opens its outlet's front page.");
+
+    const panel = await openPanel();
+    const select = panel.querySelector("select") as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Default", "Focus"]);
+
+    // Dashboard 2 has no layouts of its own, so its list is just Default.
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    expect([...(panel.querySelector("select") as HTMLSelectElement).options].map((o) => o.textContent)).toEqual([
+      "Default",
+    ]);
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel"));
+    expect(localStorage.getItem("condor.dashboard.layouts.v1")).toContain("Focus");
+  });
+
+  it("deletes a saved layout, and Reset goes back to Default without deleting any", async () => {
+    localStorage.setItem(
+      "condor.dashboard.layouts.v1",
+      JSON.stringify({
+        active: { "dashboard-1": "layout-1", "dashboard-2": "default" },
+        layouts: [
+          { id: "layout-1", name: "Focus", style: "dashboard-1", order: ["live-bots"], hidden: ["news"] },
+        ],
+      }),
+    );
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const panel = await openPanel();
+    const choose = (name: RegExp) =>
+      tap([...panel.querySelectorAll("button")].find((b) => name.test(b.textContent ?? "")));
+
+    // Reset previews Default and keeps the saved layout.
+    await choose(/^Reset$/);
+    expect(container.textContent).toContain("Sample headlines; each opens its outlet's front page.");
+    expect(localStorage.getItem("condor.dashboard.layouts.v1")).toContain("Focus");
+
+    // Delete asks once, then removes it.
+    await choose(/^Delete layout$/);
+    expect(panel.textContent).toContain("Delete this layout?");
+    await choose(/^Delete$/);
+    const store = JSON.parse(localStorage.getItem("condor.dashboard.layouts.v1")!);
+    expect(store.layouts).toEqual([]);
+    expect(store.active["dashboard-1"]).toBe("default");
+  });
+
+  it("reads a layout that names cards it does not know, and drops them", async () => {
+    localStorage.setItem(
+      "condor.dashboard.layouts.v1",
+      JSON.stringify({
+        active: { "dashboard-1": "layout-1", "dashboard-2": "default" },
+        layouts: [
+          {
+            id: "layout-1",
+            name: "Old",
+            style: "dashboard-1",
+            order: ["gone", "live-bots", "funds"],
+            hidden: ["also-gone"],
+          },
+        ],
+      }),
+    );
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const headings = [...container.querySelectorAll('section[aria-label="Dashboard cards"] > div')].map(
+      (cell) => cell.querySelector("h2")?.textContent?.trim(),
+    );
+    // The unknown id is gone, the rest keeps its order, and unmentioned cards follow.
+    expect(headings[0]).toContain("Live Bots");
+    expect(headings[1]).toBe("Combined Funds");
+    expect(headings).toContain("Top News");
+    expect(headings).toHaveLength(9);
   });
 
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
