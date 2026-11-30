@@ -16,27 +16,10 @@
  * and nothing is written to the account.
  */
 
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { AVATAR_READ_ERROR, AVATAR_TYPES, shrinkAvatar } from "./avatarImage";
-import {
-  DEFAULT_LAYOUT_ID,
-  DEFAULT_LAYOUT_NAME,
-  LAYOUT_NAME_MAX,
-  STYLE_CARDS,
-  activeLayout,
-  layoutsFor,
-  moveCard,
-  nameProblem,
-  newLayoutId,
-  viewFor,
-  withLayout,
-  withoutLayout,
-  writeLayouts,
-  type LayoutStore,
-  type LayoutView,
-} from "./dashboardLayout";
 import { AVATAR_SRC, HEADER_MAX, type HeaderEdits } from "./dashboardHeader";
 import { DASHBOARD_STYLES, type DashboardStyle } from "./dashboardStyle";
 
@@ -67,8 +50,6 @@ export interface DashboardDraft {
   style: DashboardStyle;
   edits: HeaderEdits;
   hideBalances: boolean;
-  /** The layout the shown style keeps. */
-  layoutId: string;
 }
 
 export function DashboardEditor({
@@ -83,10 +64,6 @@ export function DashboardEditor({
   onPreview,
   onSaved,
   onClose,
-  layouts,
-  layout,
-  onPreviewLayout,
-  onLayouts,
 }: {
   /** The id the pencil's aria-controls points at. */
   id: string;
@@ -106,41 +83,22 @@ export function DashboardEditor({
   onSaved: () => void;
   /** Close and put the saved layout back. */
   onClose: () => void;
-  /** The saved layouts, and the one the shown style is drawing. */
-  layouts: LayoutStore;
-  layout: LayoutView;
-  /** Show a layout, or a draft of one, before it is kept. */
-  onPreviewLayout: (view: LayoutView | null) => void;
-  /** Save or delete a layout: these are written at once. */
-  onLayouts: (store: LayoutStore) => void;
 }) {
   const [draftStyle, setDraftStyle] = useState<DashboardStyle>(style);
   const [draft, setDraft] = useState<HeaderEdits>(edits);
   const [draftHidden, setDraftHidden] = useState(hideBalances);
-  const [selectedLayout, setSelectedLayout] = useState(
-    () => activeLayout(layouts, style)?.id ?? DEFAULT_LAYOUT_ID,
-  );
-  const [customizing, setCustomizing] = useState(false);
-  const [draftOrder, setDraftOrder] = useState<string[]>(layout.order);
-  const [draftOff, setDraftOff] = useState<string[]>(layout.hidden);
-  const [draftName, setDraftName] = useState("");
-  const [layoutMessage, setLayoutMessage] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [announceMove, setAnnounceMove] = useState("");
   const [message, setMessage] = useState("");
   const panel = useRef<HTMLElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const accountId = useId();
   const privacyId = useId();
   const styleId = useId();
-  const layoutId = useId();
 
   // Open on what the page shows now, take focus, and give it back on close.
   useEffect(() => {
     setDraft(edits);
     setDraftStyle(style);
     setDraftHidden(hideBalances);
-    setSelectedLayout(activeLayout(layouts, style)?.id ?? DEFAULT_LAYOUT_ID);
     panel.current?.focus();
     // Only when the panel first opens: later saves must not reset the draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -185,7 +143,6 @@ export function DashboardEditor({
       style: draftStyle,
       edits: { ...draft, title: draft.title.trim(), name: draft.name.trim() },
       hideBalances: draftHidden,
-      layoutId: selectedLayout,
     });
     if (stored) {
       onSaved();
@@ -200,9 +157,7 @@ export function DashboardEditor({
     onReset();
     setDraftStyle("dashboard-1");
     onPreview("dashboard-1");
-    // The page goes back to Default, so the label must say Default too.
-    setSelectedLayout(DEFAULT_LAYOUT_ID);
-    setCustomizing(false);
+
     setDraft({ showAvatar: true, avatarImage: "", title: "", name: "" });
     setMessage("");
   };
@@ -373,9 +328,6 @@ export function DashboardEditor({
                 onClick={() => {
                   setDraftStyle(option.id);
                   onPreview(option.id);
-                  // The list follows the style: its own layout, or Default.
-                  setSelectedLayout(activeLayout(layouts, option.id)?.id ?? DEFAULT_LAYOUT_ID);
-                  setCustomizing(false);
                 }}
                 className={`${ROW} ${option.id === draftStyle ? "bg-[var(--color-primary)]/10" : ""}`}
               >
@@ -391,257 +343,6 @@ export function DashboardEditor({
               </button>
             ))}
           </div>
-        </section>
-
-        <section
-          role="group"
-          aria-labelledby={layoutId}
-          className="mt-3 border-t border-[var(--color-border)] pt-2.5"
-        >
-          <h3
-            id={layoutId}
-            className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]"
-          >
-            Dashboard layout
-          </h3>
-
-          {customizing ? (
-            <div className="mt-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[12.5px] font-semibold text-[var(--color-text)]">Customize</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomizing(false);
-                    setLayoutMessage("");
-                    onPreviewLayout(null);
-                  }}
-                  className={`${SMALL} text-[var(--color-text-muted)] hover:text-[var(--color-text)]`}
-                >
-                  Back
-                </button>
-              </div>
-
-              <ul className="m-0 mt-1.5 list-none space-y-1 p-0">
-                {draftOrder.map((id, index) => {
-                  const card = STYLE_CARDS[style].find((row) => row.id === id);
-                  if (!card) return null;
-                  const shown = !draftOff.includes(id);
-                  return (
-                    <li
-                      key={id}
-                      className="flex items-center gap-1 rounded-lg border border-[var(--color-border)] px-2 py-1.5"
-                    >
-                      <label className="flex min-w-0 flex-1 items-center gap-2 text-[12px]">
-                        <input
-                          type="checkbox"
-                          checked={shown}
-                          aria-label={`Show ${card.name}`}
-                          onChange={(event) => {
-                            const nextOff = event.target.checked
-                              ? draftOff.filter((row) => row !== id)
-                              : [...draftOff, id];
-                            setDraftOff(nextOff);
-                            setLayoutMessage(
-                              nextOff.length >= draftOrder.length ? "Show at least one card" : "",
-                            );
-                            onPreviewLayout({ order: draftOrder, hidden: nextOff });
-                          }}
-                          className="h-3.5 w-3.5 shrink-0 accent-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
-                        />
-                        <span className={`truncate ${shown ? "" : "text-[var(--color-text-muted)]"}`}>
-                          {card.name}
-                        </span>
-                      </label>
-                      <span className="shrink-0 text-[10.5px] tabular-nums text-[var(--color-text-muted)]">
-                        {index + 1}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Move ${card.name} up`}
-                        disabled={index === 0}
-                        onClick={() => {
-                          const next = moveCard(draftOrder, id, -1);
-                          setDraftOrder(next);
-                          setAnnounceMove(`${card.name} moved to position ${index} of ${next.length}`);
-                          onPreviewLayout({ order: next, hidden: draftOff });
-                        }}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
-                      >
-                        <ArrowUp aria-hidden="true" className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Move ${card.name} down`}
-                        disabled={index === draftOrder.length - 1}
-                        onClick={() => {
-                          const next = moveCard(draftOrder, id, 1);
-                          setDraftOrder(next);
-                          setAnnounceMove(`${card.name} moved to position ${index + 2} of ${next.length}`);
-                          onPreviewLayout({ order: next, hidden: draftOff });
-                        }}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
-                      >
-                        <ArrowDown aria-hidden="true" className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p role="status" className="mt-1 min-h-[1rem] text-[11px] text-[var(--color-text-muted)]">
-                {announceMove}
-              </p>
-
-              <label className="mt-1 block text-[11.5px] font-medium text-[var(--color-text-muted)]">
-                Layout name
-                <input
-                  value={draftName}
-                  maxLength={LAYOUT_NAME_MAX}
-                  placeholder="For example, Trading focus"
-                  onChange={(event) => {
-                    setDraftName(event.target.value);
-                    setLayoutMessage("");
-                  }}
-                  className={`mt-1 ${FIELD}`}
-                />
-              </label>
-              {layoutMessage && (
-                <p role="status" className="mt-1 text-[11.5px] leading-snug text-[var(--color-red)]">
-                  {layoutMessage}
-                </p>
-              )}
-
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomizing(false);
-                    setLayoutMessage("");
-                    onPreviewLayout(null);
-                  }}
-                  className={`${SMALL} text-[var(--color-text-muted)] hover:text-[var(--color-text)]`}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const problem =
-                      draftOff.length >= draftOrder.length
-                        ? "Show at least one card"
-                        : nameProblem(draftName, style, layouts);
-                    if (problem) {
-                      setLayoutMessage(problem);
-                      return;
-                    }
-                    const id = newLayoutId(layouts);
-                    const next = withLayout(layouts, {
-                      id,
-                      name: draftName.trim(),
-                      style,
-                      order: draftOrder,
-                      hidden: draftOff,
-                    });
-                    if (!writeLayouts(next)) {
-                      setLayoutMessage("This browser would not store the layout.");
-                      return;
-                    }
-                    onLayouts(next);
-                    setSelectedLayout(id);
-                    setLayoutMessage("");
-                    setAnnounceMove("");
-                    setCustomizing(false);
-                  }}
-                  disabled={draftOff.length >= draftOrder.length}
-                  className="rounded-lg bg-[var(--color-primary-fill)] px-3 py-1.5 text-[12px] font-semibold text-[var(--on-primary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
-                >
-                  Save layout
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <label className="mt-1.5 block text-[11.5px] font-medium text-[var(--color-text-muted)]">
-                Layout
-                <select
-                  value={selectedLayout}
-                  onChange={(event) => {
-                    const id = event.target.value;
-                    setSelectedLayout(id);
-                    const row = layoutsFor(layouts, style).find((layout) => layout.id === id);
-                    onPreviewLayout(row ? viewFor(style, { order: row.order, hidden: row.hidden }) : null);
-                  }}
-                  className={`mt-1 ${FIELD}`}
-                >
-                  <option value={DEFAULT_LAYOUT_ID}>{DEFAULT_LAYOUT_NAME}</option>
-                  {layoutsFor(layouts, style).map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {row.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftOrder(layout.order);
-                    setDraftOff(layout.hidden);
-                    setDraftName("");
-                    setLayoutMessage("");
-                    setAnnounceMove("");
-                    setConfirmDelete(false);
-                    setCustomizing(true);
-                  }}
-                  className={`${SMALL} border border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-border-hover)]`}
-                >
-                  Customize
-                </button>
-                {selectedLayout !== DEFAULT_LAYOUT_ID &&
-                  (confirmDelete ? (
-                    <span className="flex items-center gap-1.5 text-[11.5px]">
-                      <span className="text-[var(--color-text-muted)]">Delete this layout?</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = withoutLayout(layouts, selectedLayout);
-                          if (!writeLayouts(next)) {
-                            setLayoutMessage("This browser would not store it.");
-                            return;
-                          }
-                          onLayouts(next);
-                          setSelectedLayout(DEFAULT_LAYOUT_ID);
-                          setConfirmDelete(false);
-                          onPreviewLayout(null);
-                        }}
-                        className={`${SMALL} text-[var(--color-red)]`}
-                      >
-                        Delete
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDelete(false)}
-                        className={`${SMALL} text-[var(--color-text-muted)]`}
-                      >
-                        Keep
-                      </button>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(true)}
-                      className={`${SMALL} text-[var(--color-text-muted)] underline underline-offset-2 hover:text-[var(--color-text)]`}
-                    >
-                      Delete layout
-                    </button>
-                  ))}
-              </div>
-              <p className="mt-1 text-[11px] leading-snug text-[var(--color-text-muted)]">
-                Choose which cards to show and in what order.
-              </p>
-            </>
-          )}
         </section>
 
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--color-border)] pt-2.5">

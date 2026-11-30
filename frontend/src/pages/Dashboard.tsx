@@ -16,15 +16,6 @@ import { HEADLINES, sourceOf } from "./dashboard/newsData";
 import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
 import { DashboardEditor, type DashboardDraft } from "./dashboard/DashboardEditor";
-import {
-  DEFAULT_LAYOUT_ID,
-  readLayouts,
-  viewForStore,
-  withActive,
-  writeLayouts,
-  type LayoutStore,
-  type LayoutView,
-} from "./dashboard/dashboardLayout";
 import { readHideBalances, writeHideBalances } from "./dashboard/balances";
 import { BalancesProvider, Money } from "./dashboard/Money";
 import {
@@ -138,6 +129,13 @@ function Card({
   );
 }
 
+/** The cards each style draws on the Dashboard tab, in the order they appear.
+ *  A later drag to rearrange will reorder these ids; today nothing is stored. */
+const CARDS_BY_STYLE: Record<DashboardStyle, readonly string[]> = {
+  "dashboard-1": ["funds", "pnl", "meter", "timeframes", "daily", "hourly", "btc-hourly", "news", "live-bots"],
+  "dashboard-2": ["funds", "pnl", "hourly", "live-bots"],
+};
+
 /** The header's circle: the Hummingbird logo, 56 px in both layouts, so the two
  *  headers are only different in how they align. */
 function Avatar({ image }: { image: string }) {
@@ -222,10 +220,6 @@ export function Dashboard() {
     setHeader(next.edits);
     setHideBalances(next.hideBalances);
     writeHideBalances(next.hideBalances);
-    // The layout the panel chose becomes the style's own, written at once.
-    const pointed = withActive(layouts, next.style, next.layoutId);
-    if (writeLayouts(pointed)) setLayouts(pointed);
-    setPreviewLayout(null);
     return true;
   };
   // Reset puts the look back (Dashboard 1, the logo, the account's own title and
@@ -236,9 +230,7 @@ export function Dashboard() {
       style: "dashboard-1",
       edits: { showAvatar: true, avatarImage: "", title: "", name: "" },
       hideBalances,
-      layoutId: DEFAULT_LAYOUT_ID,
     });
-  // Reset previews Default too, and leaves the saved layouts in place.
   // Hide balances: one switch for every amount on these tabs, kept in storage.
   const [hideBalances, setHideBalances] = useState(() => readHideBalances());
   // Balances are only money on the Dashboard and Portfolio tabs: the others show
@@ -253,20 +245,12 @@ export function Dashboard() {
   // back. Only the layout previews; the other fields wait for Save.
   const [previewStyle, setPreviewStyle] = useState<DashboardStyle | null>(null);
   const shownStyle = previewStyle ?? style;
-  // Layouts: which cards a style shows and in what order, plus the one being
-  // previewed. The style chooses the look and the card set; the layout only
-  // chooses among that set.
-  const [layouts, setLayouts] = useState<LayoutStore>(() => readLayouts());
-  const [previewLayout, setPreviewLayout] = useState<LayoutView | null>(null);
-  const activeFor = (which: DashboardStyle) =>
-    previewLayout && which === shownStyle ? previewLayout : viewForStore(layouts, which);
-  const shownLayout: LayoutView = activeFor(shownStyle);
+  // The cards each style draws, in order. This is the base a later drag to
+  // rearrange will work from; nothing about it is stored yet.
+  const shownCards = CARDS_BY_STYLE[shownStyle];
   // Switching the style switches to that style's own layout, and drops a draft
   // of the other style's, because the cards are different.
-  const previewStyleNow = (next: DashboardStyle) => {
-    setPreviewLayout(null);
-    setPreviewStyle(next);
-  };
+  const previewStyleNow = (next: DashboardStyle) => setPreviewStyle(next);
   const closePanel = (discardPreview: boolean) => {
     if (discardPreview) setPreviewStyle(null);
     setEditing(false);
@@ -314,8 +298,8 @@ export function Dashboard() {
     setStopStatus("Sample bots restarted");
   };
 
-  // Every card the Dashboard tab can draw, by the id layouts use. The span is
-  // the width it takes in the four column grid.
+  // Every card the Dashboard tab can draw, by id. The span is the width it
+  // takes in the row.
   const cardNodes: Record<string, { span: string; node: ReactNode }> = {
     funds: {
       span: "basis-full grow sm:basis-[calc(50%-0.4375rem)] xl:basis-[calc(25%-0.65625rem)]",
@@ -513,10 +497,6 @@ export function Dashboard() {
         onSave={saveDashboard}
         onReset={resetDashboard}
         onPreview={previewStyleNow}
-        layouts={layouts}
-        layout={activeFor(shownStyle)}
-        onPreviewLayout={setPreviewLayout}
-        onLayouts={setLayouts}
         onSaved={() => closePanel(false)}
         onClose={() => closePanel(true)}
       />
@@ -600,9 +580,7 @@ export function Dashboard() {
           the last card of a row that is not full grows into the space, so hiding
           or moving a card never leaves a hole. */}
       <section aria-label="Dashboard cards" className="mt-3 flex flex-wrap items-stretch gap-3.5">
-        {shownLayout.order
-          .filter((id) => !shownLayout.hidden.includes(id))
-          .map((id) => {
+        {shownCards.map((id) => {
             const card = cardNodes[id];
             if (!card) return null;
             return (

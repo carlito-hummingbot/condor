@@ -153,14 +153,6 @@ export const DASHBOARD_HEADER_KEY = "condor.dashboard.header.v1";
  */
 export const DASHBOARD_HIDE_BALANCES_KEY = "condor.dashboard.hideBalances.v1";
 
-/**
- * The Dashboard layouts a person saved, and which layout each style is using.
- * A layout is only which cards are shown and in what order; the style is the
- * look and the set of cards. KEPT, like the style: it is how this person wants
- * their page, not what they did to a bot.
- */
-export const DASHBOARD_LAYOUTS_KEY = "condor.dashboard.layouts.v1";
-
 // ── KEPT keys ──
 //
 // Declared here and deliberately absent from SESSION_KEYS below, each with the
