@@ -66,7 +66,7 @@ describe("the sessions table", () => {
     expect(container.querySelector("h2#dry-run-heading")?.textContent).toContain("Dry Run");
     expect(text()).toContain("Sample data");
     const caption = container.querySelector("table caption")?.textContent ?? "";
-    expect(caption).toContain("Dry run sessions per bot");
+    expect(caption).toContain("grouped by bot");
   });
 
   it("numbers sessions per bot and shows status, P&L and drawdown", () => {
@@ -94,7 +94,10 @@ describe("the sessions table", () => {
     draw();
     // The secondary columns are hidden below `sm`; the required ones are not.
     const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent?.trim());
-    for (const required of ["Session", "Bot", "Status", "P&L", "Actions"]) expect(headers).toContain(required);
+    // No Session column any more: the session number sits under its bot's name.
+    expect(headers).toContain("Bot / session");
+    expect(headers).not.toContain("Session");
+    for (const required of ["Status", "P&L", "Actions"]) expect(headers).toContain(required);
     const started = [...container.querySelectorAll("thead th")].find((th) => th.textContent?.trim() === "Started");
     expect(started?.className).toContain("hidden");
     expect(started?.className).toContain("sm:table-cell");
@@ -116,6 +119,62 @@ describe("the sessions table", () => {
     expect(container.querySelector('[role="status"]')?.textContent).toContain(
       `Session ${before + 1} started for Stable Churn v1`,
     );
+  });
+});
+
+describe("one row per bot", () => {
+  const botRow = (name: string) =>
+    container.querySelector(`tr[data-bot-row="${name}"]`) as HTMLElement | null;
+  const botToggle = (name: string) => botRow(name)?.querySelector("button") as HTMLButtonElement;
+  // A bot's sessions live in its own tbody, under its row.
+  const sessionRows = (name: string) =>
+    [...(botRow(name)?.closest("tbody")?.querySelectorAll("tr[data-session-row]") ?? [])];
+
+  it("shows one row per bot, with a summary, and no action buttons on it", () => {
+    draw();
+    const churn = botRow("Stable Churn v1")!;
+    expect(churn).toBeTruthy();
+    // The summary says how many runs, the latest status and the best P&L.
+    expect(churn.textContent).toContain("3 sessions");
+    expect(churn.textContent).toContain("latest Running");
+    expect(churn.textContent).toContain("best +$11.90");
+    // The only control on a bot row is the name that opens its sessions.
+    const buttons = [...churn.querySelectorAll("button")];
+    expect(buttons).toHaveLength(1);
+    for (const label of ["Open", "Analyze", "New dry run session"]) {
+      expect(buttons[0].getAttribute("aria-label") ?? "").not.toContain(label);
+    }
+  });
+
+  it("starts with the running bot open and the rest closed", () => {
+    draw();
+    expect(botToggle("Stable Churn v1").getAttribute("aria-expanded")).toBe("true");
+    expect(botToggle("Funding Basis v2").getAttribute("aria-expanded")).toBe("false");
+    // A closed bot keeps its sessions in the DOM out of reach: not rendered at all.
+    expect(sessionRows("Funding Basis v2").length).toBe(0);
+    expect(sessionRows("Stable Churn v1").length).toBeGreaterThan(0);
+  });
+
+  it("opens and closes a bot's sessions from its name", async () => {
+    draw();
+    await click(botToggle("Funding Basis v2"));
+    expect(botToggle("Funding Basis v2").getAttribute("aria-expanded")).toBe("true");
+    expect(container.textContent).toContain("Stopped by hand: funding flipped negative for the pair");
+    expect(botToggle("Funding Basis v2").getAttribute("aria-controls")).toBeTruthy();
+
+    await click(botToggle("Funding Basis v2"));
+    expect(botToggle("Funding Basis v2").getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).not.toContain("Stopped by hand: funding flipped negative for the pair");
+  });
+
+  it("keeps the bot row clickable from the keyboard", async () => {
+    draw();
+    const toggle = botToggle("Range Grid v3");
+    await act(async () => {
+      toggle.focus();
+      toggle.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(botToggle("Range Grid v3").getAttribute("aria-expanded")).toBe("true");
   });
 });
 

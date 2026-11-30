@@ -95,12 +95,15 @@ export function Projects({
     <section aria-labelledby="bots-heading" className="min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
+          {/* The tab is "Bots" (one of the page's doors) and this table is the
+              Design list: every bot, and how far its design got. The id stays
+              `bots-heading` because focus returns to it after a delete. */}
           <h2
             id="bots-heading"
             tabIndex={-1}
             className="text-[16px] font-semibold text-[var(--color-text)] focus-visible:outline-none"
           >
-            Bots
+            Design
           </h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
             Every bot you have worked on. Open one by its name to carry on where it stopped.

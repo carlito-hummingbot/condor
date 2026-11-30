@@ -1,12 +1,16 @@
 /**
- * Build → Bots: the Dry Run sessions table, and the in-page analysis.
+ * Build > Bots: the Dry Run sessions, one row per bot that opens into its runs.
  *
  * A dry run is a loop, not a step: run a paper session, read it, change one
- * thing, run the next one. The Bots table above answers "which bot is furthest
- * along"; this table answers "how did the last paper sessions go, and what
- * should the next one change". Sessions are numbered per bot, each one is
- * measured against the one before it, and any of them can be opened at the Dry
- * Run stage, analysed, or repeated as the next session.
+ * thing, run the next one. The table above answers "which bot is furthest
+ * along"; this one answers "how did this bot's paper sessions go, and what
+ * should the next one change". The bot is the row, because the bot is the thing
+ * an operator is working on; its sessions are the detail underneath it.
+ *
+ * So there is one row per bot. The row is a button: it holds the bot's name and
+ * a one-line summary, and it opens that bot's sessions beneath it. Nothing on a
+ * bot row is an action; Open, Analyze and New session sit on the session rows,
+ * where they mean something.
  *
  * The analysis lives here rather than in the top nav: it is about one session
  * of one bot, so it is a row action that opens a panel. Nothing is added to
@@ -19,6 +23,7 @@
 import {
   Activity,
   ArrowRight,
+  ChevronRight,
   CircleStop,
   FlaskConical,
   Play,
@@ -58,6 +63,11 @@ const ICON_BUTTON =
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** A stable id fragment for one bot's session group. */
+function groupId(bot: string): string {
+  return `dry-run-sessions-${bot.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`;
+}
+
 /** Status: a word, a glyph and a colour, never colour alone. */
 function StatusCell({ status }: { status: SessionStatus }) {
   const tone =
@@ -75,11 +85,20 @@ function StatusCell({ status }: { status: SessionStatus }) {
   );
 }
 
+/** The one-line summary a bot's row carries when its sessions are closed. */
+function botSummary(runs: readonly DryRunSession[]): string {
+  const latest = runs[runs.length - 1];
+  const best = runs.reduce((top, run) => (run.pnl > top.pnl ? run : top), runs[0]);
+  const count = `${runs.length} session${runs.length === 1 ? "" : "s"}`;
+  const bestText = best.pnl > 0 ? `best ${formatUsd(best.pnl)}` : "no profitable run yet";
+  return `${count} · latest ${SESSION_STATUS_LABEL[latest.status]} · ${bestText}`;
+}
+
 export function DryRunSessions({
   rows,
   onOpenAt,
 }: {
-  /** The Bots table's rows: a session is only listed for a bot that is there. */
+  /** The Bots table's rows: sessions are only listed for a bot that is there. */
   rows: readonly Project[];
   /** Open one bot at a stage of the lifecycle (Dry Run, Deploy, Improve). */
   onOpenAt: (row: Project, stage: StageId) => void;
@@ -92,12 +111,25 @@ export function DryRunSessions({
     opener: HTMLElement;
   } | null>(null);
   const [status, setStatus] = useState("");
+  // Open on load: every bot with a session still running, because that is the
+  // one an operator is watching. Everything else stays closed until asked.
+  const [openBots, setOpenBots] = useState<Record<string, boolean>>(() => {
+    const open: Record<string, boolean> = {};
+    for (const session of DRY_RUN_SESSIONS) {
+      if (session.status === "running") open[session.bot] = true;
+    }
+    return open;
+  });
 
-  const byName = new Map(rows.map((row) => [row.name, row]));
-  const order = new Map(rows.map((row, index) => [row.name, index]));
-  const shown = sessions
-    .filter((session) => byName.has(session.bot))
-    .sort((a, b) => (order.get(a.bot) ?? 0) - (order.get(b.bot) ?? 0) || a.session - b.session);
+  const groups = rows
+    .map((row) => ({
+      row,
+      runs: sessions.filter((s) => s.bot === row.name).sort((a, b) => a.session - b.session),
+    }))
+    .filter((group) => group.runs.length > 0);
+
+  const isOpen = (bot: string) => openBots[bot] === true;
+  const toggle = (bot: string) => setOpenBots((current) => ({ ...current, [bot]: !current[bot] }));
 
   const startSession = useCallback(
     (bot: string) => {
@@ -116,6 +148,9 @@ export function DryRunSessions({
         tag: "adjusted",
       };
       setSessions((current) => [...current, next]);
+      // A new session opens its bot, so the row the operator just added is the
+      // one they can see.
+      setOpenBots((current) => ({ ...current, [bot]: true }));
       setStatus(`Session ${session} started for ${bot} (sample)`);
     },
     [sessions],
@@ -134,253 +169,215 @@ export function DryRunSessions({
             <Badge tone="primary">Sample data</Badge>
           </h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
-            Paper sessions, numbered per bot. Open one at the Dry Run stage, analyse it, or run the next one
-            with one change.
+            One row per bot. Open a bot to see its paper sessions, then open, analyse or repeat any of them.
           </p>
         </div>
       </div>
 
-      {shown.length === 0 ? (
+      {groups.length === 0 ? (
         <Card className="mt-3">
           <p className="text-[13px] text-[var(--color-text)]">No dry runs yet.</p>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
-            Open a bot, run its first paper session, and it appears here with its P&L and fills.
+            Open a bot, run its first paper session, and it appears here with its P&amp;L and fills.
           </p>
         </Card>
       ) : (
-        <div className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] sm:block">
-          <table className="w-full min-w-[760px] border-collapse">
-            <caption className="sr-only">
-              Dry run sessions per bot: session number, status, when it ran, its P&L against the previous
-              session, drawdown and fills, with Open, Analyze and New session for each row.
-            </caption>
-            <thead>
-              <tr className="border-b border-[var(--color-border)]">
-                <th scope="col" className={`${TH} sticky left-0 z-10 bg-[var(--color-surface)]`}>
-                  Session
-                </th>
-                <th scope="col" className={TH}>
-                  Bot
-                </th>
-                <th scope="col" className={TH}>
-                  Status
-                </th>
-                <th scope="col" className={`${TH} hidden sm:table-cell`}>
-                  Started
-                </th>
-                <th scope="col" className={`${TH} hidden sm:table-cell`}>
-                  Runtime
-                </th>
-                <th scope="col" className={`${TH} text-right`}>
-                  P&L
-                </th>
-                <th scope="col" className={`${TH} hidden text-right sm:table-cell`}>
-                  vs prior
-                </th>
-                <th scope="col" className={`${TH} hidden text-right sm:table-cell`}>
-                  Max DD
-                </th>
-                <th scope="col" className={`${TH} hidden text-right sm:table-cell`}>
-                  Fills
-                </th>
-                <th scope="col" className={`${TH} text-center`}>
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((session) => {
-                const row = byName.get(session.bot)!;
-                const delta = pnlDelta(session, sessions);
-                const best = bestSession(session.bot, sessions);
-                // "Best" only when it is a run worth calling best: the bot's
-                // own top P&L, and in profit. The best of two losing sessions
-                // is still a losing session.
-                const run = shown.filter((s) => s.bot === session.bot);
-                const isBest = !!best && best.id === session.id && run.length > 1 && best.pnl > 0;
+        <>
+          <div className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] sm:block">
+            <table className="w-full min-w-[820px] border-collapse">
+              <caption className="sr-only">
+                Dry run sessions grouped by bot. One row per bot; its sessions are listed under it. Each
+                session row carries Open, Analyze and New session.
+              </caption>
+              <thead>
+                <tr className="border-b border-[var(--color-border)]">
+                  <th scope="col" className={`${TH} sticky left-0 z-10 bg-[var(--color-surface)]`}>
+                    Bot / session
+                  </th>
+                  <th scope="col" className={TH}>
+                    Status
+                  </th>
+                  <th scope="col" className={`${TH} hidden sm:table-cell`}>
+                    Started
+                  </th>
+                  <th scope="col" className={`${TH} hidden sm:table-cell`}>
+                    Runtime
+                  </th>
+                  <th scope="col" className={`${TH} text-right`}>
+                    P&amp;L
+                  </th>
+                  <th scope="col" className={`${TH} text-right`}>
+                    vs prior
+                  </th>
+                  <th scope="col" className={`${TH} text-right`}>
+                    Max DD
+                  </th>
+                  <th scope="col" className={`${TH} text-right`}>
+                    Fills
+                  </th>
+                  <th scope="col" className={`${TH} text-center`}>
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              {groups.map(({ row, runs }) => {
+                const open = isOpen(row.name);
+                const id = groupId(row.name);
                 return (
-                  <tr key={session.id} className="border-b border-[var(--color-border)] last:border-0 align-top">
-                    <th
-                      scope="row"
-                      className={`${TD} sticky left-0 z-10 bg-[var(--color-surface)] font-semibold`}
+                  <tbody key={row.id} id={id}>
+                    {/* The bot's own row: a name that opens its sessions, and a
+                        summary. No action buttons here on purpose. */}
+                    <tr
+                      data-bot-row={row.name}
+                      className="border-b border-[var(--color-border)] bg-[var(--color-surface-hover)]/40"
                     >
-                      <span className="sm:hidden">S{session.session}</span>
-                      <span className="hidden sm:inline">Session {session.session}</span>
-                    </th>
-                    <td className={`${TD} max-w-[96px] whitespace-normal sm:max-w-[190px]`}>
-                      <button
-                        type="button"
-                        onClick={() => onOpenAt(row, "dry-run")}
-                        aria-label={`Open ${session.bot} at the Dry Run stage`}
-                        className="max-w-full truncate rounded text-left font-medium underline decoration-[var(--color-text-muted)] underline-offset-2 hover:decoration-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
+                      <th
+                        scope="colgroup"
+                        colSpan={9}
+                        className="sticky left-0 z-10 bg-[var(--color-surface)] p-0 text-left"
                       >
-                        {session.bot}
-                      </button>
-                      <span className="mt-0.5 hidden text-[11px] text-[var(--color-text-muted)] sm:block">
-                        <span className="mr-1 font-semibold uppercase tracking-wide text-[10px]">
-                          {session.tag}
-                        </span>
-                        {session.note}
-                      </span>
-                    </td>
-                    <td className={TD}>
-                      <StatusCell status={session.status} />
-                    </td>
-                    <td className={`${TD} hidden sm:table-cell`}>{session.started}</td>
-                    <td className={`${TD} hidden sm:table-cell`}>{session.runtime}</td>
-                    <td className={`${TD} text-right`}>
-                      <span
-                        className={`inline-flex items-center justify-end gap-0.5 font-semibold tabular-nums ${
-                          session.pnl > 0
-                            ? "text-[var(--color-green-strong)]"
-                            : session.pnl < 0
-                              ? "text-[var(--color-red)]"
-                              : "text-[var(--color-text)]"
-                        }`}
-                      >
-                        {session.pnl > 0 ? (
-                          <span aria-hidden="true">▲</span>
-                        ) : session.pnl < 0 ? (
-                          <span aria-hidden="true">▼</span>
-                        ) : null}
-                        {formatUsd(session.pnl)}
-                      </span>
-                      {isBest && (
-                        <Badge tone="success" className="ml-1.5 align-middle">
-                          best
-                        </Badge>
-                      )}
-                    </td>
-                    <td className={`${TD} hidden text-right tabular-nums sm:table-cell`}>
-                      {delta === null ? (
-                        <span className="text-[var(--color-text-muted)]">first run</span>
-                      ) : (
-                        <span className={delta >= 0 ? "text-[var(--color-green-strong)]" : "text-[var(--color-red)]"}>
-                          {formatDelta(delta)}
-                        </span>
-                      )}
-                    </td>
-                    <td className={`${TD} hidden text-right tabular-nums sm:table-cell`}>
-                      {session.maxDdPct.toFixed(1)}%
-                    </td>
-                    <td className={`${TD} hidden text-right tabular-nums sm:table-cell`}>{session.fills}</td>
-                    <td className={`${TD} px-1 text-center`}>
-                      <span className="inline-flex items-center gap-0.5">
-                        {/* On a phone the bot's name is the way into the stage,
-                            so the two icon buttons wait for `sm`. */}
                         <button
                           type="button"
-                          onClick={() => onOpenAt(row, "dry-run")}
-                          aria-label={`Open ${session.bot} at the Dry Run stage`}
-                          title="Open the Dry Run stage"
-                          className={`${ICON_BUTTON} hidden sm:inline-flex`}
+                          onClick={() => toggle(row.name)}
+                          aria-expanded={open}
+                          aria-controls={id}
+                          className="flex w-full items-center gap-2 px-2 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
                         >
-                          <Play aria-hidden="true" className="h-4 w-4" />
+                          <ChevronRight
+                            aria-hidden="true"
+                            className={`h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+                          />
+                          <span className="text-[13px] font-semibold text-[var(--color-text)]">{row.name}</span>
+                          <span className="truncate text-[11.5px] text-[var(--color-text-muted)]">
+                            {botSummary(runs)}
+                          </span>
                         </button>
-                        <Button
-                          size="sm"
-                          variant="soft"
-                          onClick={(event) => setAnalyzing({ row, session, opener: event.currentTarget })}
-                          aria-label={`Analyze session ${session.session} of ${session.bot}`}
-                        >
-                          <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-                          Analyze
-                        </Button>
-                        <button
-                          type="button"
-                          onClick={() => startSession(session.bot)}
-                          aria-label={`New dry run session for ${session.bot}`}
-                          title="New session"
-                          className={`${ICON_BUTTON} hidden sm:inline-flex`}
-                        >
-                          <Plus aria-hidden="true" className="h-4 w-4" />
-                        </button>
-                      </span>
-                    </td>
-                  </tr>
+                      </th>
+                    </tr>
+                    {open &&
+                      runs.map((session) => (
+                        <SessionRow
+                          key={session.id}
+                          session={session}
+                          sessions={sessions}
+                          runCount={runs.length}
+                          onOpen={() => onOpenAt(row, "dry-run")}
+                          onAnalyze={(opener) => setAnalyzing({ row, session, opener })}
+                          onNew={() => startSession(session.bot)}
+                        />
+                      ))}
+                  </tbody>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </table>
+          </div>
 
-      {/* Below `sm` the table's five required columns would need a sideways
-          scroll, so each session becomes a card: session and bot, status, P&L,
-          and the two actions that matter on a phone. */}
-      <ul className="mt-3 space-y-2 sm:hidden">
-        {shown.map((session) => {
-          const row = byName.get(session.bot)!;
-          const best = bestSession(session.bot, sessions);
-          const run = shown.filter((s) => s.bot === session.bot);
-          const isBest = !!best && best.id === session.id && run.length > 1 && best.pnl > 0;
-          return (
-            <li
-              key={session.id}
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                    Session {session.session}
-                  </p>
+          {/* Below `sm` the table would need a sideways scroll for what matters,
+              so a bot is a card that opens into its sessions. */}
+          <ul className="mt-3 space-y-2 sm:hidden">
+            {groups.map(({ row, runs }) => {
+              const open = isOpen(row.name);
+              const id = `${groupId(row.name)}-cards`;
+              return (
+                <li key={row.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
                   <button
                     type="button"
-                    onClick={() => onOpenAt(row, "dry-run")}
-                    aria-label={`Open ${session.bot} at the Dry Run stage`}
-                    className="max-w-full truncate rounded text-left text-[13px] font-medium text-[var(--color-text)] underline decoration-[var(--color-text-muted)] underline-offset-2 focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
+                    onClick={() => toggle(row.name)}
+                    aria-expanded={open}
+                    aria-controls={id}
+                    className="flex w-full items-start gap-2 p-3 text-left focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
                   >
-                    {session.bot}
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={`mt-0.5 h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] font-semibold text-[var(--color-text)]">
+                        {row.name}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-[var(--color-text-muted)]">
+                        {botSummary(runs)}
+                      </span>
+                    </span>
                   </button>
-                  <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                    {session.started} · {session.runtime} · {session.fills} fills
-                  </p>
-                </div>
-                <StatusCell status={session.status} />
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span
-                  className={`text-[13px] font-semibold tabular-nums ${
-                    session.pnl > 0
-                      ? "text-[var(--color-green-strong)]"
-                      : session.pnl < 0
-                        ? "text-[var(--color-red)]"
-                        : "text-[var(--color-text)]"
-                  }`}
-                >
-                  {session.pnl > 0 ? "▲ " : session.pnl < 0 ? "▼ " : ""}
-                  {formatUsd(session.pnl)}
-                  {isBest && (
-                    <Badge tone="success" className="ml-1.5 align-middle">
-                      best
-                    </Badge>
+                  {open && (
+                    <ul id={id} className="space-y-2 border-t border-[var(--color-border)] p-2">
+                      {runs.map((session) => {
+                        const best = bestSession(session.bot, sessions);
+                        const isBest =
+                          !!best && best.id === session.id && runs.length > 1 && best.pnl > 0;
+                        return (
+                          <li
+                            key={session.id}
+                            className="rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] p-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                                  Session {session.session}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+                                  {session.started} · {session.runtime} · {session.fills} fills
+                                </p>
+                              </div>
+                              <StatusCell status={session.status} />
+                            </div>
+                            <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+                              <span className="mr-1 font-semibold uppercase tracking-wide text-[10px]">
+                                {session.tag}
+                              </span>
+                              {session.note}
+                            </p>
+                            <div className="mt-2 flex items-center justify-between gap-2">
+                              <span
+                                className={`text-[13px] font-semibold tabular-nums ${
+                                  session.pnl > 0
+                                    ? "text-[var(--color-green-strong)]"
+                                    : session.pnl < 0
+                                      ? "text-[var(--color-red)]"
+                                      : "text-[var(--color-text)]"
+                                }`}
+                              >
+                                {session.pnl > 0 ? "▲ " : session.pnl < 0 ? "▼ " : ""}
+                                {formatUsd(session.pnl)}
+                                {isBest && (
+                                  <Badge tone="success" className="ml-1.5 align-middle">
+                                    best
+                                  </Badge>
+                                )}
+                              </span>
+                              <span className="inline-flex shrink-0 items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="soft"
+                                  onClick={(event) => setAnalyzing({ row, session, opener: event.currentTarget })}
+                                  aria-label={`Analyze session ${session.session} of ${session.bot}`}
+                                >
+                                  <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+                                  Analyze
+                                </Button>
+                                <button
+                                  type="button"
+                                  onClick={() => startSession(session.bot)}
+                                  aria-label={`New dry run session for ${session.bot}`}
+                                  title="New session"
+                                  className={ICON_BUTTON}
+                                >
+                                  <Plus aria-hidden="true" className="h-4 w-4" />
+                                </button>
+                              </span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
-                </span>
-                <span className="inline-flex shrink-0 items-center gap-1">
-                  <Button
-                    size="sm"
-                    variant="soft"
-                    onClick={(event) => setAnalyzing({ row, session, opener: event.currentTarget })}
-                    aria-label={`Analyze session ${session.session} of ${session.bot}`}
-                  >
-                    <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-                    Analyze
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => startSession(session.bot)}
-                    aria-label={`New dry run session for ${session.bot}`}
-                    title="New session"
-                    className={ICON_BUTTON}
-                  >
-                    <Plus aria-hidden="true" className="h-4 w-4" />
-                  </button>
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
 
       {/* One polite line, so a screen reader hears what was added. */}
       <p role="status" className="mt-1 text-[11.5px] text-[var(--color-text-muted)]">
@@ -412,11 +409,120 @@ export function DryRunSessions({
 }
 
 /**
+ * One session under its bot. Its number leads the row, because the bot's name
+ * is on the row above and the session is what changes from run to run.
+ */
+function SessionRow({
+  session,
+  sessions,
+  runCount,
+  onOpen,
+  onAnalyze,
+  onNew,
+}: {
+  session: DryRunSession;
+  sessions: readonly DryRunSession[];
+  runCount: number;
+  onOpen: () => void;
+  onAnalyze: (opener: HTMLElement) => void;
+  onNew: () => void;
+}) {
+  const delta = pnlDelta(session, sessions);
+  const best = bestSession(session.bot, sessions);
+  // "Best" only when it is a run worth calling best: the bot's top P&L, and in
+  // profit. The best of two losing sessions is still a losing session.
+  const isBest = !!best && best.id === session.id && runCount > 1 && best.pnl > 0;
+  return (
+    <tr
+      data-session-row={session.id}
+      className="border-b border-[var(--color-border)]/60 last:border-0 align-top"
+    >
+      <th
+        scope="row"
+        className={`${TD} max-w-[260px] border-l-2 border-[var(--color-border)] pl-6 font-normal whitespace-normal`}
+      >
+        <span className="font-semibold">Session {session.session}</span>
+        <span className="mt-0.5 block text-[11px] text-[var(--color-text-muted)]">
+          <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide">{session.tag}</span>
+          {session.note}
+        </span>
+      </th>
+      <td className={TD}>
+        <StatusCell status={session.status} />
+      </td>
+      <td className={`${TD} hidden sm:table-cell`}>{session.started}</td>
+      <td className={`${TD} hidden sm:table-cell`}>{session.runtime}</td>
+      <td className={`${TD} text-right`}>
+        <span
+          className={`inline-flex items-center justify-end gap-0.5 font-semibold tabular-nums ${
+            session.pnl > 0
+              ? "text-[var(--color-green-strong)]"
+              : session.pnl < 0
+                ? "text-[var(--color-red)]"
+                : "text-[var(--color-text)]"
+          }`}
+        >
+          {session.pnl > 0 ? <span aria-hidden="true">▲</span> : session.pnl < 0 ? <span aria-hidden="true">▼</span> : null}
+          {formatUsd(session.pnl)}
+        </span>
+        {isBest && (
+          <Badge tone="success" className="ml-1.5 align-middle">
+            best
+          </Badge>
+        )}
+      </td>
+      <td className={`${TD} text-right tabular-nums`}>
+        {delta === null ? (
+          <span className="text-[var(--color-text-muted)]">first run</span>
+        ) : (
+          <span className={delta >= 0 ? "text-[var(--color-green-strong)]" : "text-[var(--color-red)]"}>
+            {formatDelta(delta)}
+          </span>
+        )}
+      </td>
+      <td className={`${TD} text-right tabular-nums`}>{session.maxDdPct.toFixed(1)}%</td>
+      <td className={`${TD} text-right tabular-nums`}>{session.fills}</td>
+      <td className={`${TD} px-1 text-center`}>
+        <span className="inline-flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`Open ${session.bot} at the Dry Run stage`}
+            title="Open the Dry Run stage"
+            className={ICON_BUTTON}
+          >
+            <Play aria-hidden="true" className="h-4 w-4" />
+          </button>
+          <Button
+            size="sm"
+            variant="soft"
+            onClick={(event) => onAnalyze(event.currentTarget)}
+            aria-label={`Analyze session ${session.session} of ${session.bot}`}
+          >
+            <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+            Analyze
+          </Button>
+          <button
+            type="button"
+            onClick={onNew}
+            aria-label={`New dry run session for ${session.bot}`}
+            title="New session"
+            className={ICON_BUTTON}
+          >
+            <Plus aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+/**
  * The canned analysis for one session, in a panel beside the table.
  *
  * A dialog: focus moves in on open and back to the opener on close, Tab stays
- * inside, Escape closes. It is not modal over the page in the visual sense —
- * the table stays readable behind it — but the keyboard behaves like one,
+ * inside, Escape closes. It is not modal over the page in the visual sense,
+ * the table stays readable behind it, but the keyboard behaves like one,
  * because there is nothing useful to do behind it while it is open.
  */
 function AnalyzePanel({
@@ -553,7 +659,7 @@ function AnalyzePanel({
                 <span aria-hidden="true" className={session.pnl > 0 ? "text-[var(--color-green-strong)]" : "text-[var(--color-red)]"}>
                   {session.pnl > 0 ? "✓" : "✕"}
                 </span>
-                P&L positive ({formatUsd(session.pnl)})
+                P&amp;L positive ({formatUsd(session.pnl)})
               </li>
               <li className="flex items-center gap-1.5">
                 <span
