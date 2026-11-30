@@ -21,6 +21,7 @@ import { readBotcampSignedIn, writeBotcampSignedIn } from "@/lib/botcampSignIn";
 
 import {
   AVAILABLE_AGENTS,
+  BLOGS,
   BOTCAMP_URL,
   CHANNELS,
   HACKATHON_AGENTS,
@@ -28,10 +29,13 @@ import {
   LIVE_NOW,
   LIVESTREAM,
   NEWS,
+  OPPORTUNITIES,
   PRICE_DAYS,
   STRATEGIES,
+  type BlogPost,
   type Channel,
   type Lesson,
+  type Opportunity,
   type LiveNowCard,
   type NewsItem,
   type Strategy,
@@ -54,27 +58,37 @@ import {
  * a redirect, so the old Agent Hub page is unreachable in the showcase.
  */
 
-type TabId = "overview" | "live-bots" | "bots" | "news";
+type TabId = "live-bots" | "bots" | "news";
 
 /**
- * The two tabs the Bots Hub tab replaced. `?tab=strategies` and `?tab=agents`
- * are in old links, in the Design stage's "Looking for…" note and in
- * bookmarks, so a read maps them to Bots Hub and the address is rewritten to
- * `?tab=bots`.
+ * Ids from before: `?tab=strategies` and `?tab=agents` are in old links, in the
+ * Design stage's "Looking for…" note and in bookmarks, so a read maps them to
+ * Bots Hub. `?tab=overview` was Get Started, which now lives inside What's new
+ * behind its own filter, so it lands there with that filter on.
  */
-const LEGACY_TABS: Record<string, TabId> = { strategies: "bots", agents: "bots" };
-type NewsFilter = "all" | NewsItem["kind"];
+const LEGACY_TABS: Record<string, TabId> = { strategies: "bots", agents: "bots", overview: "news" };
+
+/** What the What's new cards can be filtered to. */
+type NewsFilter =
+  | "all"
+  | NewsItem["kind"]
+  | "get-started"
+  | "blogs"
+  | "opportunities";
 
 /**
- * The order the page reads in: what is running, what can be run, what is new,
- * then the lessons. Get Started stays the default tab when `?tab` is missing,
- * so the first landing is still the lessons; only the row moved.
+ * The page in three tabs: what is running, what can be run, and everything new.
+ * The lessons moved into What's new, behind the Get Started filter, so the row
+ * is shorter by one.
  */
 const TABS: readonly { id: TabId; label: string; count?: number }[] = [
   { id: "live-bots", label: "Live Bots", count: LIVE_NOW.length },
   { id: "bots", label: "Bots Hub", count: STRATEGIES.length + AVAILABLE_AGENTS.length + HACKATHON_AGENTS.length },
-  { id: "news", label: "What's new", count: NEWS.length },
-  { id: "overview", label: "Get Started" },
+  {
+    id: "news",
+    label: "What's new",
+    count: NEWS.length + LESSONS.length + BLOGS.length + OPPORTUNITIES.length,
+  },
 ];
 
 const RISK_STYLE: Record<Strategy["risk"], string> = {
@@ -251,43 +265,6 @@ function StrategyRow({ strategy }: { strategy: Strategy }) {
         <BuildFromItem id={strategy.id} name={strategy.name} className="sm:flex-col" />
       </div>
     </li>
-  );
-}
-
-function OverviewPanel() {
-  const [playing, setPlaying] = useState<Lesson | null>(null);
-
-  return (
-    <div className="pt-1">
-      <SectionHead title="Get started" hint="Four short lessons. Play the video on a row." />
-      <div>
-        <ul className={`${CARD} m-0 list-none p-0`}>
-          {LESSONS.map((lesson) => (
-            <li
-              key={lesson.id}
-              className="flex flex-col gap-3 border-t border-[var(--color-border)] p-3 first:border-t-0 sm:flex-row sm:items-start"
-            >
-              <VideoThumb
-                label={lesson.title}
-                sample
-                onPlay={() => setPlaying(lesson)}
-                className="w-full shrink-0 sm:w-[150px]"
-              />
-              <div className="min-w-0 flex-1">
-                {/* A plain title: the row reads like a Strategy row, and only
-                    the video box does anything. */}
-                <h3 className="text-[16px] font-bold leading-snug tracking-tight">{lesson.title}</h3>
-                <p className="mt-1 text-[13.5px] leading-snug text-[var(--color-text-muted)]">
-                  {lesson.description}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {playing && <VideoDialog lesson={playing} onClose={() => setPlaying(null)} />}
-    </div>
   );
 }
 
@@ -746,31 +723,182 @@ function NextLivestreamCard() {
   );
 }
 
-function NewsPanel() {
-  const [filter, setFilter] = useState<NewsFilter>("all");
-  const counts: Record<NewsFilter, number> = {
-    all: NEWS.length,
-    livestream: NEWS.filter((n) => n.kind === "livestream").length,
-    x: NEWS.filter((n) => n.kind === "x").length,
-    discord: NEWS.filter((n) => n.kind === "discord").length,
-    botcamp: NEWS.filter((n) => n.kind === "botcamp").length,
+/** The filter row, in reading order: sources first, then lessons, then new feeds. */
+const NEWS_FILTERS: readonly { id: NewsFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "livestream", label: "Livestream" },
+  { id: "x", label: "X" },
+  { id: "discord", label: "Discord" },
+  { id: "botcamp", label: "Botcamp" },
+  { id: "get-started", label: "Get Started" },
+  { id: "blogs", label: "Blogs" },
+  { id: "opportunities", label: "Opportunities" },
+];
+
+type NewsGroupId = Exclude<NewsFilter, "all">;
+
+/** One section per filter: kinds are never mixed into one list. */
+const NEWS_GROUPS: readonly { id: NewsGroupId; title: string }[] = [
+  { id: "livestream", title: "Livestreams" },
+  { id: "x", title: "X" },
+  { id: "discord", title: "Discord" },
+  { id: "botcamp", title: "Botcamp" },
+  { id: "get-started", title: "Get Started" },
+  { id: "blogs", title: "Blogs" },
+  { id: "opportunities", title: "Opportunities" },
+];
+
+/** How many cards a filter holds, for the chip and the section heading. */
+function newsCount(id: NewsFilter): number {
+  if (id === "all") return NEWS.length + LESSONS.length + BLOGS.length + OPPORTUNITIES.length;
+  if (id === "get-started") return LESSONS.length;
+  if (id === "blogs") return BLOGS.length;
+  if (id === "opportunities") return OPPORTUNITIES.length;
+  return NEWS.filter((item) => item.kind === id).length;
+}
+
+const SAMPLE_CHIP =
+  "rounded-full border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]";
+
+/** A livestream, X post, Discord announcement or Botcamp item: one dated card. */
+function UpdateCard({ item }: { item: NewsItem }) {
+  return (
+    <article className={`${CARD} flex min-w-0 flex-col p-3.5`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <NewsKind kind={item.kind} />
+        <span className="ml-auto text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+          {newsDate(item.date)}
+        </span>
+      </div>
+      <h3 className="mt-1.5 text-[15px] font-semibold leading-snug">{item.title}</h3>
+      <p className="mt-1 text-[13px] leading-snug text-[var(--color-text-muted)]">{item.summary}</p>
+      <div className="mt-auto flex items-center gap-2.5 pt-2.5">
+        <a
+          href={item.link}
+          onClick={(e) => e.preventDefault()}
+          className="border-b border-[var(--color-primary)]/55 text-[13px] text-[var(--color-text)] no-underline"
+        >
+          Open post
+        </a>
+        <span className={SAMPLE_CHIP}>Sample</span>
+      </div>
+    </article>
+  );
+}
+
+/** One lesson: a video box, a title and one line. No date, because a lesson has none. */
+function LessonCard({ lesson, onPlay }: { lesson: Lesson; onPlay: () => void }) {
+  return (
+    <article className={`${CARD} flex min-w-0 flex-col p-3.5`}>
+      <VideoThumb label={lesson.title} sample onPlay={onPlay} className="w-full" />
+      <h3 className="mt-2 text-[15px] font-semibold leading-snug">{lesson.title}</h3>
+      <p className="mt-1 text-[13px] leading-snug text-[var(--color-text-muted)]">{lesson.description}</p>
+    </article>
+  );
+}
+
+/** One blog post, with its outlet and date: both help a reader place it. */
+function BlogCard({ post }: { post: BlogPost }) {
+  return (
+    <article className={`${CARD} flex min-w-0 flex-col p-3.5`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-[5px] border border-[#2dd4bf]/45 bg-[#2dd4bf]/10 px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[#2dd4bf]">
+          Blog
+        </span>
+        <span className="text-[11.5px] text-[var(--color-text-muted)]">{post.outlet}</span>
+        <span className="ml-auto text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+          {newsDate(post.date)}
+        </span>
+      </div>
+      <h3 className="mt-1.5 text-[15px] font-semibold leading-snug">{post.title}</h3>
+      <p className="mt-1 text-[13px] leading-snug text-[var(--color-text-muted)]">{post.summary}</p>
+      <div className="mt-auto flex items-center gap-2.5 pt-2.5">
+        <a
+          href={post.link}
+          onClick={(e) => e.preventDefault()}
+          className="border-b border-[var(--color-primary)]/55 text-[13px] text-[var(--color-text)] no-underline"
+        >
+          Read the post
+        </a>
+        <span className={SAMPLE_CHIP}>Sample</span>
+      </div>
+    </article>
+  );
+}
+
+const OPPORTUNITY_TONE: Record<Opportunity["tag"], string> = {
+  "Exchange promo": "border-[var(--color-primary)]/50 bg-[var(--color-primary)]/10 text-[var(--color-primary)]",
+  Arbitrage: "border-[#7dd3fc]/50 bg-[#7dd3fc]/10 text-[#7dd3fc]",
+  Points: "border-[#a78bfa]/50 bg-[#a78bfa]/10 text-[#a78bfa]",
+  Airdrop: "border-[#2dd4bf]/50 bg-[#2dd4bf]/10 text-[#2dd4bf]",
+};
+
+/** A partner promo, an arbitrage gap or a points programme, in its own card. */
+function OpportunityCard({ item }: { item: Opportunity }) {
+  return (
+    <article className={`${CARD} flex min-w-0 flex-col p-3.5`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={`rounded-[5px] border px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide ${OPPORTUNITY_TONE[item.tag]}`}
+        >
+          {item.tag}
+        </span>
+        <span className="text-[11.5px] text-[var(--color-text-muted)]">{item.partner}</span>
+        <span className="ml-auto text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+          {newsDate(item.date)}
+        </span>
+      </div>
+      <h3 className="mt-1.5 text-[15px] font-semibold leading-snug">{item.title}</h3>
+      <p className="mt-1 text-[13px] leading-snug text-[var(--color-text-muted)]">{item.summary}</p>
+      <div className="mt-auto flex items-center gap-2.5 pt-2.5">
+        <a
+          href={item.link}
+          onClick={(e) => e.preventDefault()}
+          className="border-b border-[var(--color-primary)]/55 text-[13px] text-[var(--color-text)] no-underline"
+        >
+          Learn more
+        </a>
+        <span className={SAMPLE_CHIP}>Sample</span>
+      </div>
+    </article>
+  );
+}
+
+/** What's new: one card per item, one section per kind, and a filter that narrows to one kind. */
+function NewsPanel({ defaultFilter }: { defaultFilter?: NewsFilter }) {
+  const [params, setParams] = useSearchParams();
+  const [playing, setPlaying] = useState<Lesson | null>(null);
+  const raw = params.get("filter");
+  const known = NEWS_FILTERS.some((option) => option.id === raw);
+  const filter: NewsFilter = known ? (raw as NewsFilter) : (defaultFilter ?? "all");
+  const choose = (id: NewsFilter) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (id === "all") next.delete("filter");
+      else next.set("filter", id);
+      return next;
+    });
   };
-  const shown = filter === "all" ? NEWS : NEWS.filter((n) => n.kind === filter);
-  const filters: { id: NewsFilter; label: string }[] = [
-    { id: "all", label: "All" },
-    { id: "livestream", label: "Livestream" },
-    { id: "x", label: "X" },
-    { id: "discord", label: "Discord" },
-    { id: "botcamp", label: "Botcamp" },
-  ];
-  const dot = (kind: NewsItem["kind"]) =>
-    kind === "livestream"
-      ? "bg-[var(--color-primary)]"
-      : kind === "x"
-        ? "bg-[#7dd3fc]"
-        : kind === "botcamp"
-          ? "bg-[#2dd4bf]"
-          : "bg-[#a78bfa]";
+
+  const groups = filter === "all" ? NEWS_GROUPS : NEWS_GROUPS.filter((group) => group.id === filter);
+
+  const cardsFor = (id: NewsGroupId) => {
+    switch (id) {
+      case "livestream":
+      case "x":
+      case "discord":
+      case "botcamp":
+        return NEWS.filter((item) => item.kind === id).map((item) => <UpdateCard key={item.id} item={item} />);
+      case "get-started":
+        return LESSONS.map((lesson) => (
+          <LessonCard key={lesson.id} lesson={lesson} onPlay={() => setPlaying(lesson)} />
+        ));
+      case "blogs":
+        return BLOGS.map((post) => <BlogCard key={post.id} post={post} />);
+      case "opportunities":
+        return OPPORTUNITIES.map((item) => <OpportunityCard key={item.id} item={item} />);
+    }
+  };
 
   return (
     <div className="pt-1">
@@ -778,105 +906,91 @@ function NewsPanel() {
         <h2 className="text-[18px] font-bold tracking-tight">What&apos;s new</h2>
         <SampleBadge />
         <span className="text-[13px] text-[var(--color-text-muted)]">
-          One timeline: livestreams, X posts, Discord announcements and Botcamp news.
+          Livestreams, posts, Botcamp news, lessons, blogs and opportunities, each in its own card.
         </span>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filter updates by source">
-        {filters.map((f) => (
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filter updates by kind">
+        {NEWS_FILTERS.map((option) => (
           <button
-            key={f.id}
+            key={option.id}
             type="button"
-            aria-pressed={filter === f.id}
-            onClick={() => setFilter(f.id)}
+            aria-pressed={filter === option.id}
+            onClick={() => choose(option.id)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] ${
-              filter === f.id
+              filter === option.id
                 ? "border-[var(--color-primary)]/55 bg-[var(--color-primary)]/10 text-[var(--color-primary)]"
                 : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
             }`}
           >
-            {f.label}
-            <span className="text-[11.5px] tabular-nums opacity-80">{counts[f.id]}</span>
+            {option.label}
+            <span className="text-[11.5px] tabular-nums opacity-80">{newsCount(option.id)}</span>
           </button>
         ))}
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-3.5 lg:grid-cols-[1.6fr_1fr]">
-        <article className={`${CARD} px-4 py-1`}>
-          <ol className="m-0 list-none p-0">
-            {shown.map((item) => (
-              <li key={item.id} className="grid grid-cols-[52px_auto_1fr] items-start gap-x-2 border-t border-[var(--color-border)] py-3 first:border-t-0">
-                <span className="pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  {newsDate(item.date)}
+        <div className="flex min-w-0 flex-col gap-4">
+          {groups.map((group) => (
+            <section key={group.id} aria-label={group.title} className="min-w-0">
+              <h3 className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+                {group.title}
+                <span className="rounded-full bg-[var(--color-text-muted)]/15 px-1.5 text-[11px] font-semibold tabular-nums">
+                  {newsCount(group.id)}
                 </span>
-                <span className={`mt-1 h-2 w-2 rounded-full ${dot(item.kind)}`} aria-hidden="true" />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <NewsKind kind={item.kind} />
-                    <h3 className="text-[15px] font-semibold leading-snug">{item.title}</h3>
-                  </div>
-                  <p className="mt-1 text-[13.5px] leading-snug text-[var(--color-text-muted)]">{item.summary}</p>
-                  <div className="mt-1 flex items-center gap-2.5">
-                    <a
-                      href={item.link}
-                      onClick={(e) => e.preventDefault()}
-                      className="border-b border-[var(--color-primary)]/55 text-[13px] text-[var(--color-text)] no-underline"
-                    >
-                      Open post
-                    </a>
-                    <span className="rounded-full border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                      Sample
-                    </span>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </article>
+              </h3>
+              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">{cardsFor(group.id)}</div>
+            </section>
+          ))}
+        </div>
 
         <div className="flex min-w-0 flex-col gap-3.5 self-start">
-        <NextLivestreamCard />
+          <NextLivestreamCard />
 
-        <aside className={`${CARD} p-4`} aria-label="Follow the official channels">
-          <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Follow</h2>
-          <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">The official channels.</p>
-          <ul className="m-0 mt-1 list-none p-0">
-            {CHANNELS.map((channel) => (
-              <li key={channel.id} className="border-t border-[var(--color-border)] py-2 first:border-t-0">
-                <a
-                  href={channel.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 no-underline"
-                >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] text-[var(--color-text-muted)]">
-                    {(() => {
-                      const Icon = CHANNEL_ICON[channel.kind];
-                      return <Icon className="h-3.5 w-3.5" aria-hidden="true" />;
-                    })()}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] font-semibold">{channel.name}</span>
-                    <span className="block text-[11.5px] text-[var(--color-text-muted)]">
-                      {CHANNEL_LINE[channel.kind]}
+          <aside className={`${CARD} p-4`} aria-label="Follow the official channels">
+            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Follow</h2>
+            <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">The official channels.</p>
+            <ul className="m-0 mt-1 list-none p-0">
+              {CHANNELS.map((channel) => (
+                <li key={channel.id} className="border-t border-[var(--color-border)] py-2 first:border-t-0">
+                  <a
+                    href={channel.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2.5 no-underline"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] text-[var(--color-text-muted)]">
+                      {(() => {
+                        const Icon = CHANNEL_ICON[channel.kind];
+                        return <Icon className="h-3.5 w-3.5" aria-hidden="true" />;
+                      })()}
                     </span>
-                  </span>
-                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-muted)]" />
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1 border-t border-[var(--color-border)] pt-2 text-[11.5px] leading-relaxed text-[var(--color-text-muted)]">
-            Channel links are real and were opened while checking the pack. Every post above is sample, so its link
-            is a placeholder.
-          </p>
-        </aside>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold">{channel.name}</span>
+                      <span className="block text-[11.5px] text-[var(--color-text-muted)]">
+                        {CHANNEL_LINE[channel.kind]}
+                      </span>
+                    </span>
+                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-muted)]" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 border-t border-[var(--color-border)] pt-2 text-[11.5px] leading-relaxed text-[var(--color-text-muted)]">
+              Channel links are real and were opened while checking the pack. Every card above is sample, so its link
+              is a placeholder.
+            </p>
+          </aside>
         </div>
       </div>
+
       <p className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--color-border)] pt-2 text-[11.5px] text-[var(--color-text-muted)]">
         <SampleBadge />
-        All {NEWS.length} posts are sample, and their links are placeholders. The five channels are real: YouTube, X,
-        the Discord invite, LinkedIn and Reddit, checked against hummingbot.org.
+        {NEWS.length} posts, {LESSONS.length} lessons, {BLOGS.length} blog posts and {OPPORTUNITIES.length} opportunities
+        are sample, and their links are placeholders. The five channels are real: YouTube, X, the Discord invite,
+        LinkedIn and Reddit, checked against hummingbot.org.
       </p>
+
+      {playing && <VideoDialog lesson={playing} onClose={() => setPlaying(null)} />}
     </div>
   );
 }
@@ -894,13 +1008,18 @@ export function Explore() {
   // is still one `?tab=overview` away, and its id is unchanged for old links.
   const tab: TabId = TABS.some((t) => t.id === wanted) ? (wanted as TabId) : "live-bots";
   useEffect(() => {
-    if (raw && LEGACY_TABS[raw]) {
-      setParams((prev) => {
+    if (!raw) return;
+    const legacy = LEGACY_TABS[raw];
+    if (!legacy) return;
+    setParams(
+      (prev) => {
         const next = new URLSearchParams(prev);
-        next.set("tab", "bots");
+        next.set("tab", legacy);
+        if (raw === "overview") next.set("filter", "get-started");
         return next;
-      }, { replace: true });
-    }
+      },
+      { replace: true },
+    );
   }, [raw, setParams]);
   const select = (id: TabId) => {
     setParams((prev) => {
@@ -951,10 +1070,9 @@ export function Explore() {
         tabIndex={0}
         className="outline-none"
       >
-        {tab === "overview" && <OverviewPanel />}
         {tab === "live-bots" && <LiveBotsPanel />}
         {tab === "bots" && <BotsPanel />}
-        {tab === "news" && <NewsPanel />}
+        {tab === "news" && <NewsPanel defaultFilter={raw === "overview" ? "get-started" : undefined} />}
       </div>
 
       <p className="mt-6 border-t border-[var(--color-border)] pt-3 text-[11.5px] leading-relaxed text-[var(--color-text-muted)]">

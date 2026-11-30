@@ -10,7 +10,16 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { BOTCAMP_URL, CHANNELS, LESSONS, LIVE_NOW, NEWS, STRATEGIES } from "./explore/sampleData";
+import {
+  BLOGS,
+  BOTCAMP_URL,
+  CHANNELS,
+  LESSONS,
+  LIVE_NOW,
+  NEWS,
+  OPPORTUNITIES,
+  STRATEGIES,
+} from "./explore/sampleData";
 
 const { Explore, HubRedirect } = await import("./Explore");
 
@@ -73,22 +82,23 @@ afterEach(() => {
 });
 
 describe("Explore", () => {
-  it("renders four tabs — Live Bots, Bots Hub, What's new, Get Started — and lands on Live Bots", async () => {
+  it("renders three tabs — Live Bots, Bots Hub, What's new — and lands on Live Bots", async () => {
     renderAt("/explore");
     await flush();
     expect(tabs().map((t) => t.textContent?.replace(/\d+/g, "").trim())).toEqual([
       "Live Bots",
       "Bots Hub",
       "What's new",
-      "Get Started",
     ]);
     // No separate Strategies or Agents tab any more.
     const names = tabs().map((t) => t.textContent?.replace(/\d+/g, "").trim());
     expect(names).not.toContain("Strategies");
     expect(names).not.toContain("Agents");
     expect(tabNamed("Live Bots").getAttribute("aria-selected")).toBe("true");
-    // What's new counts every post, Botcamp included.
-    expect(tabNamed("What's new").textContent).toContain(String(NEWS.length));
+    // What's new counts every card it now holds: posts, lessons, blogs, opportunities.
+    expect(tabNamed("What's new").textContent).toContain(
+      String(NEWS.length + LESSONS.length + BLOGS.length + OPPORTUNITIES.length),
+    );
     // The landing is the live bots, so a bare /explore shows them, not the lessons.
     expect(panel().textContent).toContain("Live bots");
     expect(panel().textContent).not.toContain("Four short lessons");
@@ -99,11 +109,14 @@ describe("Explore", () => {
     expect(panel().textContent).not.toContain("Browse");
   });
 
-  it("keeps the overview id, so an old ?tab=overview link still opens it", async () => {
+  it("lands an old ?tab=overview link on What's new with Get Started selected", async () => {
     renderAt("/explore?tab=overview");
     await flush();
-    expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
-    expect(panel().textContent).toContain("Four short lessons");
+    await flush();
+    expect(tabNamed("What's new").getAttribute("aria-selected")).toBe("true");
+    expect(where()).toBe("/explore?tab=news&filter=get-started");
+    expect(chipNamed("Get Started").getAttribute("aria-pressed")).toBe("true");
+    for (const lesson of LESSONS) expect(panel().textContent).toContain(lesson.title);
   });
 
   it("puts the selected tab in ?tab=bots when Bots Hub is clicked", async () => {
@@ -141,22 +154,22 @@ describe("Explore", () => {
     expect(tabNamed("Bots Hub").getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(tabNamed("Bots Hub"));
 
-    // End reaches the last tab, Get Started.
+    // End reaches the last tab, What's new.
     await act(async () => {
       tabNamed("Bots Hub").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
     });
     await flush();
-    expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
+    expect(tabNamed("What's new").getAttribute("aria-selected")).toBe("true");
 
-    // Get Started is last, so ArrowRight clamps rather than wrapping; Home returns.
+    // What's new is last, so ArrowRight clamps rather than wrapping; Home returns.
     await act(async () => {
-      tabNamed("Get Started").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      tabNamed("What's new").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     });
     await flush();
-    expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
+    expect(tabNamed("What's new").getAttribute("aria-selected")).toBe("true");
 
     await act(async () => {
-      tabNamed("Get Started").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+      tabNamed("What's new").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
     });
     await flush();
     expect(tabNamed("Live Bots").getAttribute("aria-selected")).toBe("true");
@@ -292,40 +305,36 @@ describe("Explore", () => {
     expect(where()).toContain("intent=use");
   });
 
-  it("shows the four lessons as rows: a plain title, no panel, no toggle", async () => {
-    renderAt("/explore?tab=overview");
+  it("puts the four lessons under the Get Started filter, as cards with no date", async () => {
+    renderAt("/explore?tab=news&filter=get-started");
     await flush();
-    expect(panel().textContent).toContain("Four short lessons. Play the video on a row.");
-    for (const lesson of LESSONS) {
-      expect(panel().textContent).toContain(lesson.title);
-      expect(panel().textContent).toContain(lesson.description);
-    }
-    // Plain headings, not buttons: a title neither opens nor closes anything.
-    const headings = [...panel().querySelectorAll("h3")].filter((h) =>
-      LESSONS.some((l) => h.textContent?.trim() === l.title),
-    );
-    expect(headings).toHaveLength(4);
-    expect(panel().querySelector("h3 button")).toBeNull();
+    expect(chipNamed("Get Started").getAttribute("aria-pressed")).toBe("true");
+    const section = panel().querySelector('section[aria-label="Get Started"]') as HTMLElement;
+    expect(section).not.toBeNull();
+    const cards = [...section.querySelectorAll("article")];
+    expect(cards).toHaveLength(LESSONS.length);
+    for (const lesson of LESSONS) expect(section.textContent).toContain(lesson.title);
+    // A lesson has no date, so its card prints none.
+    for (const card of cards) expect(card.textContent ?? "").not.toMatch(/[0-9]{2} [A-Z]{3}/);
+    // Every card carries its own play control, and none of the old h3 toggle.
+    expect(cards.every((card) => card.querySelector("button")?.getAttribute("aria-label")?.startsWith("Play the"))).toBe(true);
     expect(panel().querySelector("[aria-expanded]")).toBeNull();
-    // The old detail panel and its "Video summary" are gone.
-    expect(panel().querySelector("#explore-lesson-detail")).toBeNull();
     expect(panel().textContent).not.toContain("Video summary");
-    for (const gone of ["Watch", "Try in Build", "Import", "video coming", "Live now", "Browse"]) {
-      expect(panel().textContent).not.toContain(gone);
-    }
-    // Like a Strategy row, without its Risk / difficulty / venue line.
-    expect(panel().textContent).not.toContain("Risk:");
-    expect(panel().textContent).not.toContain("Improve this");
+    // Nothing from another kind leaks into this filter.
+    expect(section.textContent).not.toContain(NEWS[0].title);
   });
 
   it("opens one lesson video in a dialog, and closes it on Escape", async () => {
-    renderAt("/explore?tab=overview");
+    renderAt("/explore?tab=news&filter=get-started");
     await flush();
     expect(container.querySelector('[role="dialog"]')).toBeNull();
 
-    const playButtons = () => [...panel().querySelectorAll("button")];
+    const playButtons = () =>
+      [...panel().querySelectorAll("button")].filter((b) =>
+        (b.getAttribute("aria-label") ?? "").startsWith("Play the"),
+      );
     const first = playButtons()[0];
-    expect(first.getAttribute("aria-label")).toContain("Play the");
+    expect(first).toBeTruthy();
     await click(first);
 
     const dialogs = () => container.querySelectorAll('[role="dialog"]');
@@ -472,10 +481,10 @@ describe("Explore", () => {
     const follow = panel().querySelector('[aria-label="Follow the official channels"]') as HTMLElement;
     expect(column.firstElementChild).toBe(live);
     expect(live.compareDocumentPosition(follow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The timeline stays on the left, and it is the left-hand cell of the row.
-    const timeline = column.previousElementSibling as HTMLElement;
-    expect(timeline.tagName).toBe("ARTICLE");
-    expect(timeline.contains(live)).toBe(false);
+    // The cards stay on the left, and they are the left-hand cell of the row.
+    const cards = column.previousElementSibling as HTMLElement;
+    expect(cards.contains(live)).toBe(false);
+    expect(cards.querySelectorAll('section[aria-label]').length).toBeGreaterThan(0);
   });
 
   it("draws the Live marker on the left and the kind as a Dashboard-style chip", async () => {
@@ -504,35 +513,98 @@ describe("Explore", () => {
     expect(new Set(labels)).toEqual(new Set(["Agent", "Strategy"]));
   });
 
-  it("filters the What's new timeline by source", async () => {
+  it("filters What's new in order, with the new feeds after Get Started", async () => {
     renderAt("/explore?tab=news");
     await flush();
-    expect(chipNamed("All").textContent).toContain(String(NEWS.length));
+    const order = chips().map((c) => c.textContent?.replace(/\d+/g, "").trim());
+    expect(order).toEqual([
+      "All",
+      "Livestream",
+      "X",
+      "Discord",
+      "Botcamp",
+      "Get Started",
+      "Blogs",
+      "Opportunities",
+    ]);
+    const total = NEWS.length + LESSONS.length + BLOGS.length + OPPORTUNITIES.length;
+    expect(chipNamed("All").textContent).toContain(String(total));
     expect(chipNamed("Livestream").textContent).toContain("3");
     expect(chipNamed("X").textContent).toContain("3");
     expect(chipNamed("Discord").textContent).toContain("2");
     expect(chipNamed("Botcamp").textContent).toContain("3");
-    // Botcamp sits right after Discord in the source row.
-    const order = chips().map((c) => c.textContent?.replace(/\d+/g, "").trim());
-    expect(order).toEqual(["All", "Livestream", "X", "Discord", "Botcamp"]);
+    expect(chipNamed("Get Started").textContent).toContain(String(LESSONS.length));
+    expect(chipNamed("Blogs").textContent).toContain(String(BLOGS.length));
+    expect(chipNamed("Opportunities").textContent).toContain(String(OPPORTUNITIES.length));
+  });
 
+  it("shows one section and its own cards per kind, never one mixed list", async () => {
+    renderAt("/explore?tab=news");
+    await flush();
+    const sections = [...panel().querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
+    expect(sections).toEqual([
+      "Livestreams",
+      "X",
+      "Discord",
+      "Botcamp",
+      "Get Started",
+      "Blogs",
+      "Opportunities",
+    ]);
+    const count = (label: string) =>
+      panel().querySelectorAll(`section[aria-label="${label}"] article`).length;
+    expect(count("Livestreams")).toBe(NEWS.filter((n) => n.kind === "livestream").length);
+    expect(count("X")).toBe(NEWS.filter((n) => n.kind === "x").length);
+    expect(count("Discord")).toBe(NEWS.filter((n) => n.kind === "discord").length);
+    expect(count("Botcamp")).toBe(NEWS.filter((n) => n.kind === "botcamp").length);
+    expect(count("Get Started")).toBe(LESSONS.length);
+    expect(count("Blogs")).toBe(BLOGS.length);
+    expect(count("Opportunities")).toBe(OPPORTUNITIES.length);
+    // No single list holds every kind any more.
+    expect(panel().querySelectorAll("ol > li")).toHaveLength(0);
+
+    // One filter narrows to its own section only.
     await click(chipNamed("Botcamp"));
-    const botcamp = NEWS.filter((n) => n.kind === "botcamp");
-    expect(botcamp).toHaveLength(3);
-    const botcampItems = [...panel().querySelectorAll("ol > li")];
-    expect(botcampItems).toHaveLength(3);
-    for (const item of botcampItems) {
-      expect(item.textContent).toContain("Botcamp");
-      expect(item.textContent).toContain("Sample");
+    expect([...panel().querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"))).toEqual([
+      "Botcamp",
+    ]);
+    expect(where()).toBe("/explore?tab=news&filter=botcamp");
+    for (const item of NEWS.filter((n) => n.kind === "botcamp")) {
+      expect(panel().textContent).toContain(item.title);
     }
-    for (const item of botcamp) expect(panel().textContent).toContain(item.title);
     expect(panel().textContent).not.toContain(NEWS.find((n) => n.kind === "livestream")!.title);
+  });
 
-    await click(chipNamed("Discord"));
-    const discord = NEWS.filter((n) => n.kind === "discord");
-    expect(panel().querySelectorAll("ol > li")).toHaveLength(discord.length);
-    for (const item of discord) expect(panel().textContent).toContain(item.title);
-    expect(panel().textContent).not.toContain(NEWS.find((n) => n.kind === "livestream")!.title);
+  it("shows blog posts under the Blogs filter, each with its outlet and a sample chip", async () => {
+    renderAt("/explore?tab=news&filter=blogs");
+    await flush();
+    const section = panel().querySelector('section[aria-label="Blogs"]') as HTMLElement;
+    expect(section).not.toBeNull();
+    const cards = [...section.querySelectorAll("article")];
+    expect(cards).toHaveLength(BLOGS.length);
+    for (const post of BLOGS) {
+      expect(section.textContent).toContain(post.title);
+      expect(section.textContent).toContain(post.outlet);
+    }
+    expect(cards[0].textContent).toContain("Blog");
+    expect(cards[0].textContent).toContain("Read the post");
+    expect(cards[0].textContent).toContain("Sample");
+  });
+
+  it("shows partner promos, arbitrage and points under Opportunities", async () => {
+    renderAt("/explore?tab=news&filter=opportunities");
+    await flush();
+    const section = panel().querySelector('section[aria-label="Opportunities"]') as HTMLElement;
+    expect(section).not.toBeNull();
+    const cards = [...section.querySelectorAll("article")];
+    expect(cards).toHaveLength(OPPORTUNITIES.length);
+    for (const item of OPPORTUNITIES) {
+      expect(section.textContent).toContain(item.title);
+      expect(section.textContent).toContain(item.partner);
+      expect(section.textContent).toContain(item.tag);
+    }
+    expect(cards[0].textContent).toContain("Learn more");
+    expect(cards[0].textContent).toContain("Sample");
   });
 
   it("follows LinkedIn and Reddit after the original three, in a new tab", async () => {

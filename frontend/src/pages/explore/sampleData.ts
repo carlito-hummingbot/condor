@@ -892,7 +892,130 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
 ];
 
 /**
- * The four Get Started lessons, in the order the user asked for them. Each one
+ * A blog post in What's new: one outlet, one headline, one line of what it
+ * says. Sample data, like the rest of the tab; the links are placeholders.
+ */
+export interface BlogPost {
+  id: string;
+  outlet: string;
+  date: string;
+  title: string;
+  summary: string;
+  link: string;
+}
+
+export const BLOGS: readonly BlogPost[] = [
+  {
+    id: "blog-maker-rebates",
+    outlet: "Hummingbot blog",
+    date: "2026-11-24",
+    title: "Maker rebates, and when they pay for themselves",
+    summary:
+      "Sample post. How a rebate turns a thin spread into a profit, and the fill rate you need before it does.",
+    link: "#",
+  },
+  {
+    id: "blog-inventory",
+    outlet: "Hummingbot blog",
+    date: "2026-11-19",
+    title: "Inventory is the real risk in market making",
+    summary:
+      "Sample post. Why a bot that never loses on paper can still bleed, and the three limits that keep inventory small.",
+    link: "#",
+  },
+  {
+    id: "blog-backtest",
+    outlet: "Botcamp notes",
+    date: "2026-11-13",
+    title: "Reading a backtest without fooling yourself",
+    summary:
+      "Sample post. Fees, slippage and the one week of data everyone leaves out of the chart.",
+    link: "#",
+  },
+  {
+    id: "blog-agents",
+    outlet: "Botcamp notes",
+    date: "2026-11-06",
+    title: "What an agent adds to a strategy",
+    summary:
+      "Sample post. Agents decide inside limits; strategies follow rules. Where the two meet, and what to check first.",
+    link: "#",
+  },
+];
+
+/**
+ * An opportunity in What's new: a partner exchange promotion, an arbitrage
+ * opening, or a points and airdrop programme. Sample data; links are
+ * placeholders until a real feed is wired.
+ */
+export interface Opportunity {
+  id: string;
+  tag: "Exchange promo" | "Arbitrage" | "Points" | "Airdrop";
+  partner: string;
+  date: string;
+  title: string;
+  summary: string;
+  link: string;
+}
+
+export const OPPORTUNITIES: readonly Opportunity[] = [
+  {
+    id: "opp-binance-fees",
+    tag: "Exchange promo",
+    partner: "Binance",
+    date: "2026-11-27",
+    title: "Zero maker fees on four spot pairs this week",
+    summary: "Sample promo. Maker fees are waived on the listed pairs while the campaign runs.",
+    link: "#",
+  },
+  {
+    id: "opp-bybit-campaign",
+    tag: "Exchange promo",
+    partner: "Bybit",
+    date: "2026-11-25",
+    title: "Market maker rebate for perps liquidity",
+    summary: "Sample promo. A tiered rebate for accounts that keep two-sided quotes inside the band.",
+    link: "#",
+  },
+  {
+    id: "opp-kucoin-listing",
+    tag: "Exchange promo",
+    partner: "KuCoin",
+    date: "2026-11-22",
+    title: "New listings with a two-week maker programme",
+    summary: "Sample promo. New pairs open with reduced fees and a volume-based reward for makers.",
+    link: "#",
+  },
+  {
+    id: "opp-cex-dex-gap",
+    tag: "Arbitrage",
+    partner: "Gate + Uniswap",
+    date: "2026-11-26",
+    title: "Spot gap between a CEX book and an ETH pool",
+    summary: "Sample signal. The pool trades at a small discount; the spread covers fees only above a size floor.",
+    link: "#",
+  },
+  {
+    id: "opp-points-farm",
+    tag: "Points",
+    partner: "Hyperliquid",
+    date: "2026-11-21",
+    title: "Points season for steady two-sided volume",
+    summary: "Sample programme. Points accrue per unit of maker volume, with a cap per account per day.",
+    link: "#",
+  },
+  {
+    id: "opp-airdrop",
+    tag: "Airdrop",
+    partner: "Meteora",
+    date: "2026-11-18",
+    title: "Liquidity provider snapshot for the next drop",
+    summary: "Sample programme. Pools above a minimum depth are counted in the snapshot at the end of the month.",
+    link: "#",
+  },
+];
+
+/** The four Get Started lessons, in the order the user asked for them. Each one
  * opens a sample video frame and its summary under the Start here box; no video
  * is loaded and there is no third-party embed.
  */
