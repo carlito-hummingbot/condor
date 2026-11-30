@@ -191,6 +191,7 @@ export function Dashboard() {
     // unmounts both.
     setEditing(false);
     setPreviewStyle(null);
+    setPreviewHidden(null);
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("tab", id);
@@ -220,22 +221,32 @@ export function Dashboard() {
     setHeader(next.edits);
     setHideBalances(next.hideBalances);
     writeHideBalances(next.hideBalances);
+    setPreviewHidden(null);
     return true;
   };
   // Reset puts the look back (Dashboard 1, the logo, the account's own title and
   // name) but leaves Hide balances as the person set it: that is a privacy
   // choice, not a layout default.
-  const resetDashboard = () =>
-    saveDashboard({
+  const resetDashboard = () => {
+    const previewed = previewHidden;
+    const stored = saveDashboard({
       style: "dashboard-1",
       edits: { showAvatar: true, avatarImage: "", title: "", name: "" },
       hideBalances,
     });
+    // A Hide balances preview survives Reset: it is a privacy choice, not a look.
+    if (previewed !== null) setPreviewHidden(previewed);
+    return stored;
+  };
   // Hide balances: one switch for every amount on these tabs, kept in storage.
   const [hideBalances, setHideBalances] = useState(() => readHideBalances());
+  // A Hide balances the panel is showing before it is saved: the page masks at
+  // once, nothing is written, and closing without Save puts the saved one back.
+  const [previewHidden, setPreviewHidden] = useState<boolean | null>(null);
+  const shownHidden = previewHidden ?? hideBalances;
   // Balances are only money on the Dashboard and Portfolio tabs: the others show
   // prices, news and sentiment readings, which stay readable.
-  const maskBalances = hideBalances && (tab === "dashboard" || tab === "portfolio");
+  const maskBalances = shownHidden && (tab === "dashboard" || tab === "portfolio");
   // The edit panel, docked beside the page, and the pencil that opens it.
   const [editing, setEditing] = useState(false);
   const pencil = useRef<HTMLButtonElement>(null);
@@ -252,7 +263,10 @@ export function Dashboard() {
   // of the other style's, because the cards are different.
   const previewStyleNow = (next: DashboardStyle) => setPreviewStyle(next);
   const closePanel = (discardPreview: boolean) => {
-    if (discardPreview) setPreviewStyle(null);
+    if (discardPreview) {
+      setPreviewStyle(null);
+      setPreviewHidden(null);
+    }
     setEditing(false);
     pencil.current?.focus();
   };
@@ -395,7 +409,7 @@ export function Dashboard() {
             labels={dayLabels(now, SAMPLE.daily.length)}
             labelEvery={3}
             ticks={[500, 1000]}
-            hideMoney={hideBalances}
+            hideMoney={shownHidden}
           />
           </div>
         </Card>
@@ -411,7 +425,7 @@ export function Dashboard() {
             labels={hourLabels(now, SAMPLE.hourly.length)}
             labelEvery={6}
             ticks={[40, 80]}
-            hideMoney={hideBalances}
+            hideMoney={shownHidden}
           />
           </div>
         </Card>
@@ -491,7 +505,8 @@ export function Dashboard() {
         id={editPanelId}
         style={shownStyle}
         edits={header}
-        hideBalances={hideBalances}
+        hideBalances={shownHidden}
+        onPreviewHide={setPreviewHidden}
         defaultTitle={heading}
         defaultName={name}
         onSave={saveDashboard}

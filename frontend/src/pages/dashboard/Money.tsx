@@ -7,7 +7,8 @@ export function BalancesProvider({ hidden, children }: { hidden: boolean; childr
   return <HiddenBalances.Provider value={hidden}>{children}</HiddenBalances.Provider>;
 }
 
-/** A formatted amount: masked while balances are hidden. */
+/** A formatted amount: masked while balances are hidden. The mask never wraps,
+ *  so a narrow card breaks the line beside it rather than splitting the mask. */
 export function Money({ children }: { children: string }) {
-  return <>{useHideBalances() ? BALANCE_MASK : children}</>;
+  return useHideBalances() ? <span className="whitespace-nowrap">{BALANCE_MASK}</span> : <>{children}</>;
 }

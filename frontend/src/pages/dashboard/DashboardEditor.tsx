@@ -57,6 +57,7 @@ export function DashboardEditor({
   style,
   edits,
   hideBalances,
+  onPreviewHide,
   defaultTitle,
   defaultName,
   onSave,
@@ -70,7 +71,10 @@ export function DashboardEditor({
   /** The layout the page is showing, preview included. */
   style: DashboardStyle;
   edits: HeaderEdits;
+  /** What the page is showing now, preview included. */
   hideBalances: boolean;
+  /** Mask, or stop masking, before it is saved. */
+  onPreviewHide: (hidden: boolean) => void;
   /** The account's own title and name, for the placeholders and Reset. */
   defaultTitle: string;
   defaultName: string;
@@ -297,7 +301,11 @@ export function DashboardEditor({
               role="switch"
               aria-checked={draftHidden}
               checked={draftHidden}
-              onChange={(event) => setDraftHidden(event.target.checked)}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setDraftHidden(next);
+                onPreviewHide(next);
+              }}
               className="h-4 w-4 shrink-0 accent-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
             />
             Hide balances

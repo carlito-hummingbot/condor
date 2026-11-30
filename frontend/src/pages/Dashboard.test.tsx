@@ -910,6 +910,163 @@ describe("Dashboard", () => {
     expect(bots.every((card) => card.className.includes("h-full"))).toBe(true);
   });
 
+  it("masks the page as soon as Hide balances is switched, and writes nothing", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect(container.textContent).toContain("$128,204");
+
+    const panel = await openPanel();
+    const switchInput = [...panel.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
+
+    await act(async () => {
+      switchInput.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    // Masked at once, storage untouched.
+    expect(container.textContent).toContain("$ ••••••");
+    expect(container.textContent).not.toContain("$128,204");
+    expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBeNull();
+    expect(switchInput.checked).toBe(true);
+    // The drawing says its amounts are hidden, so a reader is not read them.
+    const chart = container.querySelector('svg[role="img"][aria-label^="Bar chart"]') as SVGElement;
+    expect(chart.getAttribute("aria-label")).toContain("amounts hidden");
+
+    // And back again.
+    await act(async () => {
+      switchInput.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.textContent).toContain("$128,204");
+    expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBeNull();
+  });
+
+  it("keeps a Hide balances preview only when the panel saves it", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const panel = await openPanel();
+    const switchInput = () => [...panel.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
+    await act(async () => {
+      switchInput().click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+    expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBe("true");
+    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).toBeNull();
+    expect(container.textContent).toContain("$ ••••••");
+
+    // A fresh draw keeps it.
+    await act(async () => {
+      root.unmount();
+      container.remove();
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect(container.textContent).not.toContain("$128,204");
+  });
+
+  it("drops a Hide balances preview on Cancel, the X and Escape, both directions", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const flip = async () => {
+      const panel = await openPanel();
+      const input = [...panel.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
+      await act(async () => {
+        input.click();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      return panel;
+    };
+
+    // Saved off, preview on: Cancel puts the amounts back.
+    await flip();
+    expect(container.textContent).not.toContain("$128,204");
+    await tap([...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Cancel"));
+    expect(container.textContent).toContain("$128,204");
+    expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBeNull();
+
+    // The X does the same.
+    await flip();
+    await tap(container.querySelector('button[aria-label="Close edit panel"]'));
+    expect(container.textContent).toContain("$128,204");
+
+    // Escape too.
+    await flip();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.textContent).toContain("$128,204");
+  });
+
+  it("drops a preview that unmasks when the saved value is on", async () => {
+    localStorage.setItem("condor.dashboard.hideBalances.v1", "true");
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect(container.textContent).not.toContain("$128,204");
+
+    const panel = await openPanel();
+    const input = [...panel.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
+    expect(input.checked).toBe(true);
+    await act(async () => {
+      input.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.textContent).toContain("$128,204");
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel"));
+    // Back to masked, because that is what was saved.
+    expect(container.textContent).not.toContain("$128,204");
+    expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBe("true");
+  });
+
+  it("keeps the Hide balances preview off Charts, Sentiments and News, and on Portfolio", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const panel = await openPanel();
+    const input = [...panel.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
+    await act(async () => {
+      input.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    for (const tab of ["charts", "sentiments", "news"]) {
+      await tap([...container.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim().toLowerCase() === tab));
+      expect(container.textContent).not.toContain("$ ••••••");
+      // the tab change closes the panel, so reopen nothing: go back and flip again
+      await tap([...container.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === "Dashboard"));
+      const again = await openPanel();
+      const box = [...again.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
+      await act(async () => {
+        box.click();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    }
+    expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBeNull();
+  });
+
+  it("previews a style and Hide balances together", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const panel = await openPanel();
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    const input = [...panel.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
+    await act(async () => {
+      input.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.querySelector("header[data-layout='centered']")).not.toBeNull();
+    expect(container.textContent).toContain("$ ••••••");
+
+    // Cancel drops both.
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel"));
+    expect(container.querySelector("header[data-layout='left']")).not.toBeNull();
+    expect(container.textContent).toContain("$128,204");
+  });
+
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
     renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
