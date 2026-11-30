@@ -228,12 +228,16 @@ describe("Dashboard", () => {
     expect(groups.map(nameOf)).toEqual(["Account", "Dashboard style"]);
 
     const [account, styleGroup] = groups;
-    // Account holds the picture, the title and the welcome name.
-    expect(account.querySelectorAll('[role="radiogroup"][aria-label="Avatar"] [role="radio"]').length).toBe(3);
-    expect([...account.querySelectorAll("input")].map((i) => i.placeholder)).toEqual([
-      "Condor Dashboard",
-      "Algo Trader",
-    ]);
+    // Account holds the avatar switch, the title and the welcome name, and no
+    // picture options: the Hummingbird logo is the only image.
+    expect(account.querySelector('[role="radiogroup"]')).toBeNull();
+    const toggle = account.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(toggle.getAttribute("role")).toBe("switch");
+    expect(toggle.checked).toBe(true);
+    expect(account.textContent).toContain("Show avatar");
+    expect(account.querySelectorAll("img").length).toBe(1);
+    const fields = [...account.querySelectorAll("input")].filter((i) => i.type !== "checkbox");
+    expect(fields.map((i) => i.placeholder)).toEqual(["Condor Dashboard", "Algo Trader"]);
     // The layout lives in the second group, and nowhere in Account.
     const styleRadios = styleGroup.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]');
     expect([...styleRadios].map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
@@ -241,7 +245,7 @@ describe("Dashboard", () => {
     expect(styleGroup.querySelector("input")).toBeNull();
 
     // Save and Reset sit below both groups, and the note is at the bottom.
-    expect(panel.querySelectorAll("input").length).toBe(2);
+    expect([...panel.querySelectorAll("input")].filter((i) => i.type !== "checkbox").length).toBe(2);
     expect(panel.textContent).toContain("Sample only. Saved in this browser, not in your account.");
     const last = panel.lastElementChild!;
     expect(last.textContent).toContain("Sample only");
@@ -319,14 +323,15 @@ describe("Dashboard", () => {
     expect(centredCircle.querySelector("button")).toBeNull();
   });
 
-  it("edits the avatar, the title and the name, and keeps them on a reload", async () => {
+  it("edits the title and the name, and keeps them on a reload", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
     await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
     const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
-    await tap(panel.querySelector('[role="radio"][aria-label="Avatar: Condor"]'));
-    const [titleField, nameField] = [...panel.querySelectorAll("input")] as HTMLInputElement[];
+    const [titleField, nameField] = [...panel.querySelectorAll("input")].filter(
+      (i) => i.type !== "checkbox",
+    ) as HTMLInputElement[];
     expect(titleField.placeholder).toBe("Condor Dashboard");
     expect(nameField.placeholder).toBe("Algo Trader");
     await act(async () => {
@@ -339,18 +344,20 @@ describe("Dashboard", () => {
     });
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
 
-    // Both apply in Dashboard 1 too, circle included: the mark changed there as well.
     const header = container.querySelector("header[data-layout='left']")!;
     expect(header.querySelector("h1")?.textContent).toBe("My Trading Desk");
     expect(header.textContent).toContain("Welcome back, Charlie.");
-    expect((header.querySelector("img") as HTMLImageElement).getAttribute("src")).toBe("/condor.png");
+    // The circle is still the Hummingbird logo.
+    expect((header.querySelector("img") as HTMLImageElement).getAttribute("src")).toBe(
+      "/hummingbot-logo.png",
+    );
     expect(JSON.parse(localStorage.getItem("condor.dashboard.header.v1")!)).toEqual({
-      avatar: "condor",
+      showAvatar: true,
       title: "My Trading Desk",
       name: "Charlie",
     });
 
-    // The next draw reads it back in Dashboard 1, then Dashboard 2 draws the same mark.
+    // The next draw reads it back in Dashboard 1, then Dashboard 2 draws it too.
     await act(async () => {
       root.unmount();
       container.remove();
@@ -362,9 +369,6 @@ describe("Dashboard", () => {
     await flush();
     expect(container.querySelector("h1")?.textContent).toBe("My Trading Desk");
     expect(container.textContent).toContain("Welcome back, Charlie.");
-    expect(
-      (container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src"),
-    ).toBe("/condor.png");
 
     await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
     await tap(
@@ -374,7 +378,83 @@ describe("Dashboard", () => {
     await flush();
     expect(
       (container.querySelector("header[data-layout='centered'] img") as HTMLImageElement).getAttribute("src"),
-    ).toBe("/condor.png");
+    ).toBe("/hummingbot-logo.png");
+  });
+
+  it("hides the circle in both styles with the Show avatar switch, and keeps it hidden", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    // On by default, in Dashboard 1.
+    expect(container.querySelector("header[data-layout='left'] img")).not.toBeNull();
+
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    const toggle = panel.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => {
+      toggle.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(toggle.checked).toBe(false);
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+
+    // No circle in Dashboard 1, and the title starts where it would without one.
+    const left = container.querySelector("header[data-layout='left']")!;
+    expect(left.querySelector("img")).toBeNull();
+    expect(left.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(localStorage.getItem("condor.dashboard.header.v1")).toContain('"showAvatar":false');
+
+    // Dashboard 2 hides it too.
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await tap(
+      [...container.querySelectorAll('[role="dialog"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
+    );
+    await tap([...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Save"));
+    await flush();
+    expect(container.querySelector("header[data-layout='centered'] img")).toBeNull();
+
+    // Still hidden after a reload, in the style that was saved.
+    await act(async () => {
+      root.unmount();
+      container.remove();
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect(container.querySelector("header[data-layout='centered'] img")).toBeNull();
+  });
+
+  it("shows the logo again on Reset, and reads an older saved value as shown", async () => {
+    // A record from the version that stored a picture id instead of a switch.
+    localStorage.setItem(
+      "condor.dashboard.header.v1",
+      JSON.stringify({ avatar: "condor", title: "", name: "" }),
+    );
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect((container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src")).toBe(
+      "/hummingbot-logo.png",
+    );
+
+    // Hide it, then Reset brings it back with the defaults.
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const toggle = container.querySelector('[role="dialog"] input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => {
+      toggle.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await tap([...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Save"));
+    expect(container.querySelector("header img")).toBeNull();
+
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await tap(
+      [...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Reset"),
+    );
+    expect(container.querySelector("header img")).not.toBeNull();
+    expect(container.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-1");
   });
 
   it("Reset puts the defaults back, and Escape leaves the page as it was", async () => {

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { PageNav } from "@/components/nav/PageNav";
 
-import { initialsFrom, useDashboardTitle, useDisplayName } from "@/hooks/useDisplayName";
+import { useDashboardTitle, useDisplayName } from "@/hooks/useDisplayName";
 import { formatDateTime } from "@/lib/formatters";
 import { DEFAULT_DASHBOARD_TITLE } from "@/lib/onboarding";
 import { LiveBotsGrid, StoppedBotsSection } from "./dashboard/BotSections";
@@ -16,10 +16,9 @@ import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
 import { DashboardEditor } from "./dashboard/DashboardEditor";
 import {
-  avatarSrc,
+  AVATAR_SRC,
   readHeaderEdits,
   writeHeaderEdits,
-  type AvatarId,
   type HeaderEdits,
 } from "./dashboard/dashboardHeader";
 import {
@@ -119,17 +118,12 @@ function Card({
   );
 }
 
-/** The header's circle: the chosen picture, or the person's initials. 56 px in
- *  both layouts, so the two headers are only different in how they align. */
-function Avatar({ avatar, name }: { avatar: AvatarId; name: string }) {
-  const src = avatarSrc(avatar);
+/** The header's circle: the Hummingbird logo, 56 px in both layouts, so the two
+ *  headers are only different in how they align. */
+function Avatar() {
   return (
     <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-primary)]/10">
-      {src ? (
-        <img src={src} alt="" className="h-9 w-9 object-contain" />
-      ) : (
-        <span className="text-[18px] font-bold text-[var(--color-primary)]">{initialsFrom(name)}</span>
-      )}
+      <img src={AVATAR_SRC} alt="" className="h-9 w-9 object-contain" />
     </span>
   );
 }
@@ -192,7 +186,7 @@ export function Dashboard() {
     writeHeaderEdits(next.edits);
   };
   const resetDashboard = () =>
-    saveDashboard({ style: "dashboard-1", edits: { avatar: "logo", title: "", name: "" } });
+    saveDashboard({ style: "dashboard-1", edits: { showAvatar: true, title: "", name: "" } });
   const shownTitle = header.title.trim() || heading;
   const shownName = header.name.trim() || name;
   const { funds, pnl, meter, btc } = SAMPLE;
@@ -242,7 +236,7 @@ export function Dashboard() {
            right, the title and the welcome line centred under it. */
         <header data-layout="centered" className="mt-1 flex flex-col items-center gap-2">
           <div className="flex items-center gap-3.5">
-            <Avatar avatar={header.avatar} name={shownName} />
+            {header.showAvatar && <Avatar />}
             <div className="min-w-0">
               <h1 className="text-center text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
               <p className="mt-1 text-center text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>
@@ -255,7 +249,7 @@ export function Dashboard() {
            title and the welcome line, the words left aligned, the badge right. */
         <header data-layout="left" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-3.5">
-            <Avatar avatar={header.avatar} name={shownName} />
+            {header.showAvatar && <Avatar />}
             <div>
               <h1 className="text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
               <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>

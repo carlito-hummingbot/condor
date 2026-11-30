@@ -12,9 +12,7 @@
 import { Pencil } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { initialsFrom } from "@/hooks/useDisplayName";
-
-import { AVATARS, HEADER_MAX, type HeaderEdits } from "./dashboardHeader";
+import { AVATAR_SRC, HEADER_MAX, type HeaderEdits } from "./dashboardHeader";
 import { DASHBOARD_STYLES, type DashboardStyle } from "./dashboardStyle";
 
 const FIELD =
@@ -102,12 +100,10 @@ export function DashboardEditor({
   const reset = () => {
     onReset();
     setDraftStyle("dashboard-1");
-    setDraft({ avatar: "logo", title: "", name: "" });
+    setDraft({ showAvatar: true, title: "", name: "" });
     setOpen(false);
     trigger.current?.focus();
   };
-
-  const name = draft.name.trim() || defaultName;
 
   return (
     <div ref={box} className="relative shrink-0">
@@ -144,32 +140,28 @@ export function DashboardEditor({
               Account
             </h4>
 
-            <div role="radiogroup" aria-label="Avatar" className="mt-1.5 flex items-center gap-2">
-              {AVATARS.map((option) => {
-                const picked = option.id === draft.avatar;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={picked}
-                    aria-label={`Avatar: ${option.label}`}
-                    onClick={() => set({ avatar: option.id })}
-                    className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 bg-[var(--color-primary)]/10 focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none ${
-                      picked ? "border-[var(--color-primary)]" : "border-transparent hover:border-[var(--color-border)]"
-                    }`}
-                  >
-                    {option.src ? (
-                      <img src={option.src} alt="" className="h-6 w-6 object-contain" />
-                    ) : (
-                      <span className="text-[11px] font-bold text-[var(--color-primary)]">
-                        {initialsFrom(name)}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            {/* One picture, and the only choice about it: whether it shows. */}
+            <label className="mt-1.5 flex items-center gap-2.5 rounded-lg py-1 pr-1 text-[12.5px] text-[var(--color-text)]">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-checked={draft.showAvatar}
+                checked={draft.showAvatar}
+                onChange={(event) => set({ showAvatar: event.target.checked })}
+                className="h-4 w-4 shrink-0 accent-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
+              />
+              <span className="flex items-center gap-2">
+                <img
+                  src={AVATAR_SRC}
+                  alt=""
+                  aria-hidden="true"
+                  className={`h-6 w-6 shrink-0 rounded-full bg-[var(--color-primary)]/10 object-contain p-0.5 ${
+                    draft.showAvatar ? "" : "opacity-40"
+                  }`}
+                />
+                Show avatar
+              </span>
+            </label>
 
             <label className="mt-2.5 block text-[11.5px] font-medium text-[var(--color-text-muted)]">
               Title
