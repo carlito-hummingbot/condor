@@ -114,23 +114,26 @@ function Card({
   title,
   aside,
   className = "",
+  bodyClass = "",
   children,
 }: {
   title: string;
   aside?: ReactNode;
-  /** A grid span, for the one card Dashboard 2 makes wider. */
+  /** The width this card takes in the row. */
   className?: string;
+  /** How the body spreads the spare height a taller row gives it. */
+  bodyClass?: string;
   children: ReactNode;
 }) {
   return (
     <article
-      className={`min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3.5 ${className}`}
+      className={`flex h-full min-h-0 min-w-0 flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3.5 ${className}`}
     >
-      <h2 className="mb-2 flex items-center justify-between text-[13px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+      <h2 className="mb-2 flex shrink-0 items-center justify-between text-[13px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
         {title}
         {aside}
       </h2>
-      {children}
+      <div className={`flex min-h-0 flex-1 flex-col ${bodyClass}`}>{children}</div>
     </article>
   );
 }
@@ -317,7 +320,7 @@ export function Dashboard() {
     funds: {
       span: "basis-full grow sm:basis-[calc(50%-0.4375rem)] xl:basis-[calc(25%-0.65625rem)]",
       node: (
-        <Card title="Combined Funds">
+        <Card title="Combined Funds" bodyClass="justify-between gap-1">
           <div className="flex items-end justify-between gap-2">
             <div>
               <div className="text-[30px] font-bold leading-tight tracking-tight">
@@ -341,7 +344,7 @@ export function Dashboard() {
     pnl: {
       span: "basis-full grow sm:basis-[calc(50%-0.4375rem)] xl:basis-[calc(25%-0.65625rem)]",
       node: (
-        <Card title="Combined P&L">
+        <Card title="Combined P&L" bodyClass="justify-between gap-1">
           <div className="flex items-end justify-between gap-2">
             <div>
               <div className={`text-[30px] font-bold leading-tight tracking-tight ${tone(pnl.total)}`}>
@@ -363,7 +366,7 @@ export function Dashboard() {
     meter: {
       span: "basis-full grow sm:basis-[calc(50%-0.4375rem)] xl:basis-[calc(25%-0.65625rem)]",
       node: (
-        <Card title="BTC Meter">
+        <Card title="BTC Meter" bodyClass="justify-center">
           <div className="-mt-1 flex flex-col items-center">
             <Gauge value={meter.value} />
             <div className="mt-0.5 text-center leading-tight">
@@ -378,7 +381,7 @@ export function Dashboard() {
     timeframes: {
       span: "basis-full grow sm:basis-[calc(50%-0.4375rem)] xl:basis-[calc(25%-0.65625rem)]",
       node: (
-        <Card title="BTC Price Timeframes">
+        <Card title="BTC Price Timeframes" bodyClass="justify-between">
           <div className="text-[30px] font-bold leading-tight tracking-tight">{usd(btc.price)}</div>
           <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1.5">
             {btc.changes.map((c) => (
@@ -402,6 +405,7 @@ export function Dashboard() {
       span: "basis-full grow xl:basis-[calc(50%-0.4375rem)]",
       node: (
         <Card title="Daily P&L (Combined)">
+          <div className="flex min-h-0 flex-1 items-center [&>svg]:w-full [&>svg]:max-h-[320px]">
           <BarChart
             values={SAMPLE.daily}
             labels={dayLabels(now, SAMPLE.daily.length)}
@@ -409,6 +413,7 @@ export function Dashboard() {
             ticks={[500, 1000]}
             hideMoney={hideBalances}
           />
+          </div>
         </Card>
       ),
     },
@@ -416,6 +421,7 @@ export function Dashboard() {
       span: "basis-full grow xl:basis-[calc(50%-0.4375rem)]",
       node: (
         <Card title="Hourly P&L (Combined)">
+          <div className="flex min-h-0 flex-1 items-center [&>svg]:w-full [&>svg]:max-h-[320px]">
           <BarChart
             values={SAMPLE.hourly}
             labels={hourLabels(now, SAMPLE.hourly.length)}
@@ -423,6 +429,7 @@ export function Dashboard() {
             ticks={[40, 80]}
             hideMoney={hideBalances}
           />
+          </div>
         </Card>
       ),
     },
@@ -430,7 +437,9 @@ export function Dashboard() {
       span: "basis-full grow xl:basis-[calc(50%-0.4375rem)]",
       node: (
         <Card title="BTC hourly">
-          <PriceChart values={btc.hourly} labels={hourLabels(now, btc.hourly.length)} />
+          <div className="flex min-h-0 flex-1 items-center [&>svg]:w-full [&>svg]:max-h-[340px]">
+            <PriceChart values={btc.hourly} labels={hourLabels(now, btc.hourly.length)} />
+          </div>
           <SnapshotNote source={BTC_SNAPSHOT.source} />
         </Card>
       ),
@@ -439,7 +448,7 @@ export function Dashboard() {
       span: "basis-full grow xl:basis-[calc(50%-0.4375rem)]",
       node: (
         <Card title="Top News">
-          <ul className="m-0 list-none p-0">
+          <ul className="m-0 min-h-0 flex-1 list-none p-0">
             {HEADLINES.map((n, i) => (
               <li
                 key={n.id}
@@ -463,7 +472,7 @@ export function Dashboard() {
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-[11.5px] text-[var(--color-text-muted)]">
+          <p className="mt-auto pt-1.5 text-[11.5px] text-[var(--color-text-muted)]">
             Sample headlines; each opens its outlet's front page.
           </p>
         </Card>

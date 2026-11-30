@@ -1174,6 +1174,60 @@ describe("Dashboard", () => {
     }
   });
 
+  it("stretches every card in a row to the same height, and spreads its content", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const grid = container.querySelector('section[aria-label="Dashboard cards"]')!;
+    expect(grid.className).toContain("items-stretch");
+    const cells = [...grid.children] as HTMLElement[];
+    expect(cells.length).toBeGreaterThan(0);
+    // Every card fills its cell rather than sitting at its content height.
+    for (const cell of cells) {
+      const card = cell.querySelector("article");
+      if (!card) continue; // the Live Bots cell is a section, not a card
+      expect(card.className).toContain("h-full");
+      expect(card.className).toContain("flex-col");
+    }
+    // The body of a card is what takes the spare height.
+    const funds = cells.find((cell) => (cell.textContent ?? "").startsWith("Combined Funds"))!;
+    expect(funds.querySelector("article > div")?.className).toContain("flex-1");
+    // The charts are capped, so a lone card in a row cannot grow without end.
+    const hourly = cells.find((cell) => (cell.textContent ?? "").includes("Hourly P&L"))!;
+    const chartBox = [...hourly.querySelectorAll("div")].find((d) => d.className.includes("max-h-[320px]"));
+    expect(chartBox).toBeTruthy();
+    expect(chartBox?.querySelector("svg")).not.toBeNull();
+  });
+
+  it("keeps the stretch after a card is hidden or moved", async () => {
+    localStorage.setItem(
+      "condor.dashboard.layouts.v1",
+      JSON.stringify({
+        active: { "dashboard-1": "layout-1", "dashboard-2": "default" },
+        layouts: [
+          { id: "layout-1", name: "No news", style: "dashboard-1", order: ["hourly", "funds"], hidden: ["news"] },
+        ],
+      }),
+    );
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const grid = container.querySelector('section[aria-label="Dashboard cards"]')!;
+    expect(grid.className).toContain("items-stretch");
+    const articles = [...grid.querySelectorAll("article")];
+    expect(articles.length).toBeGreaterThan(0);
+    expect(articles.every((a) => a.className.includes("h-full"))).toBe(true);
+  });
+
+  it("gives the bot cards of a row the same height", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const bots = [...container.querySelectorAll('section[aria-label="Live bots"] article')];
+    expect(bots.length).toBe(3);
+    // Each card fills its grid cell, so a row of them is level whatever the feed.
+    expect(bots.every((card) => card.className.includes("h-full"))).toBe(true);
+  });
+
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
     renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
