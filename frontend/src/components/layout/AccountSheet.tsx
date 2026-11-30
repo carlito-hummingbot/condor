@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, LogOut, UserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { Fragment, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -16,8 +16,9 @@ import { BottomSheet } from "./BottomSheet";
 
 /**
  * The phone's Account sheet. First level: who is signed in (name and role),
- * then three rows: Account, Settings, Logout. Account closes the sheet and
- * opens the shared `AccountDialog` (see `onAccount`). Settings opens a second
+ * then two rows: Settings, Logout. The Account row is gone, like its twin in the
+ * rail's initials menu: the Dashboard 2 header carries the pencil that edits the
+ * avatar, title and welcome name now. Settings opens a second
  * level inside the same sheet, with a back arrow: the rail panel's list
  * (`SETTINGS_GROUPS` in `lib/nav`, not a copy), in its three groups with a thin
  * divider between them. The list is longer than a short phone screen, so the
@@ -32,26 +33,21 @@ export function AccountSheet({
   open,
   onClose,
   onReport,
-  onAccount,
 }: {
   open: boolean;
   onClose: () => void;
   onReport: () => void;
-  /** Called after the sheet has closed itself, to open the Account dialog. */
-  onAccount: () => void;
 }) {
   // The body mounts only while open, so it always starts on the first level.
-  return open ? <AccountSheetBody onClose={onClose} onReport={onReport} onAccount={onAccount} /> : null;
+  return open ? <AccountSheetBody onClose={onClose} onReport={onReport} /> : null;
 }
 
 function AccountSheetBody({
   onClose,
   onReport,
-  onAccount,
 }: {
   onClose: () => void;
   onReport: () => void;
-  onAccount: () => void;
 }) {
   const { pathname, search } = useLocation();
   const name = useDisplayName();
@@ -136,18 +132,6 @@ function AccountSheetBody({
       </div>
       <div className="mx-4 border-t border-[var(--color-border)]" />
       <div role="menu" aria-label="Account" className="py-1">
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            onClose();
-            onAccount();
-          }}
-          className={`${ROW} ${PLAIN}`}
-        >
-          <UserRound className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
-          Account
-        </button>
         <button
           type="button"
           role="menuitem"

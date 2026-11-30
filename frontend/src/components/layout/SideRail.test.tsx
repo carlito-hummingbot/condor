@@ -4,8 +4,9 @@
  * Active-state rules live in `lib/nav` and are tested there. This checks that
  * the rail actually paints them, and that the Settings gear opens one panel
  * beside it with three groups of rows. There is no More. The avatar opens the
- * account menu: the name, the role, Account (which opens the Your account
- * dialog) and Logout, nothing else.
+ * account menu: the name, the role and Logout, nothing else. The Account row is
+ * gone: the Dashboard 2 header carries the pencil for the avatar, title and
+ * welcome name now.
  *
  * @vitest-environment jsdom
  */
@@ -228,11 +229,11 @@ describe("SideRail", () => {
     expect(text).toContain("Admin");
     expect(text).toContain("Logout");
 
-    // Only user functions: Account and Logout, and none of the old top-bar controls.
+    // Only user functions: Logout, and none of the old top-bar controls.
     const items = [...document.body.querySelectorAll('[role="menuitem"]')].map((el) =>
       el.textContent?.trim(),
     );
-    expect(items).toEqual(["Account", "Logout"]);
+    expect(items).toEqual(["Logout"]);
     for (const gone of [
       "API Servers",
       "Display Currency",
@@ -260,7 +261,6 @@ describe("SideRail", () => {
     const panel = () => document.body.querySelector("aside");
     const accountMenu = () =>
       [...document.body.querySelectorAll('[role="menu"]')].find((m) => !m.closest("aside"));
-    const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement | null;
     const accountRow = () =>
       [...document.body.querySelectorAll('[role="menuitem"]')].find(
         (el) => el.textContent?.trim() === "Account",
@@ -303,57 +303,15 @@ describe("SideRail", () => {
       expect(accountMenu()).toBeUndefined();
     });
 
-    it("has the name, the role, Account and Logout and no panel content", async () => {
+    it("has the name, the role and Logout, and no Account row, and no panel content", async () => {
       renderAt("/");
       await flush();
       await click(avatar());
       expect(panel()).toBeNull();
-      expect(accountMenu()?.textContent ?? "").toBe("Algo TraderAdminAccountLogout");
-    });
-
-    it("opens the Your account dialog from the Account row and closes the menu", async () => {
-      renderAt("/");
-      await flush();
-      await click(avatar());
-      expect(dialog()).toBeNull();
-
-      await click(accountRow());
-      expect(accountMenu()).toBeUndefined();
-      expect(avatar().getAttribute("aria-expanded")).toBe("false");
-      expect(avatar().className).not.toContain("ring-2");
-      expect(dialog()).not.toBeNull();
-      expect(dialog()?.textContent).toContain("Your account");
-      // Prefilled with the name the rail shows.
-      const nameField = dialog()!.querySelector("input") as HTMLInputElement;
-      expect(nameField.value).toBe("Algo Trader");
+      expect(accountMenu()?.textContent ?? "").toBe("Algo TraderAdminLogout");
       expect(accountRow()).toBeUndefined();
     });
 
-    it("closes the dialog on Escape first and puts focus back on the avatar", async () => {
-      renderAt("/");
-      await flush();
-      await click(avatar());
-      await click(accountRow());
-      expect(dialog()).not.toBeNull();
-
-      await act(async () => {
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      });
-      await flush();
-      expect(dialog()).toBeNull();
-      expect(updatePreferences).not.toHaveBeenCalled();
-      expect(document.activeElement).toBe(avatar());
-      expect(avatar().getAttribute("aria-expanded")).toBe("false");
-    });
-
-    it("keeps the dialog open when the Settings panel is opened behind it", async () => {
-      renderAt("/");
-      await flush();
-      await click(avatar());
-      await click(accountRow());
-      await click(button("Settings"));
-      expect(dialog()).not.toBeNull();
-    });
   });
 
   describe("the Settings panel", () => {

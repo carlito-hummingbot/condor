@@ -4,7 +4,6 @@ import { Link, useLocation } from "react-router-dom";
 import { initialsFrom, useDisplayName } from "@/hooks/useDisplayName";
 import { useServerRoster } from "@/hooks/useServerRoster";
 import { RAIL_TOP, isRailItemLit, isSettingsActive, type RailOverlayId } from "@/lib/nav";
-import { AccountDialog } from "./AccountDialog";
 import { AccountSheet } from "./AccountSheet";
 
 /**
@@ -13,11 +12,10 @@ import { AccountSheet } from "./AccountSheet";
  *
  * Dashboard, Explore and Labs are the rail's doors (`RAIL_TOP` in `lib/nav`).
  * Account is the rail's avatar: it opens a sheet with the name and role, then
- * Account, Settings and Logout (see `AccountSheet`). A red dot on it means the
- * selected server is offline. The Account tab is fixed: it is the only home
- * for Account, Settings and Logout on a phone. The Account row opens the shared
- * `AccountDialog` after the sheet has closed (one layer at a time on a small
- * screen); closing the dialog puts focus back on this tab.
+ * Settings and Logout (see `AccountSheet`). A red dot on it means the selected
+ * server is offline. The Account tab is fixed: it is the only home for Settings
+ * and Logout on a phone. Its Account row is gone, since the Dashboard 2 header
+ * now carries the pencil for the avatar, title and welcome name.
  */
 export function MobileTabBar({ onReport }: { onReport: () => void }) {
   const { pathname, search } = useLocation();
@@ -25,8 +23,7 @@ export function MobileTabBar({ onReport }: { onReport: () => void }) {
   const { current } = useServerRoster();
   const serverOffline = !!current && !current.online;
   const [accountOpen, setAccountOpen] = useState(false);
-  const [accountDialog, setAccountDialog] = useState(false);
-  const [tab, setTab] = useState<HTMLButtonElement | null>(null);
+  const [, setTab] = useState<HTMLButtonElement | null>(null);
   // Same rule as the rail (`isRailItemLit`): while the sheet is open only Account
   // is lit; with it closed the route decides, and a Settings page is one of the
   // sheet's lists, so it lights Account.
@@ -107,9 +104,7 @@ export function MobileTabBar({ onReport }: { onReport: () => void }) {
         open={accountOpen}
         onClose={() => setAccountOpen(false)}
         onReport={onReport}
-        onAccount={() => setAccountDialog(true)}
       />
-      <AccountDialog open={accountDialog} onOpenChange={setAccountDialog} returnFocusTo={tab} />
     </>
   );
 }

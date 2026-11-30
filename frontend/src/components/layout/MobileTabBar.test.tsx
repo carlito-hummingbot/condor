@@ -186,14 +186,14 @@ describe("MobileTabBar", () => {
     );
   });
 
-  it("opens the Account sheet with name, role and exactly Account, Settings, Logout", async () => {
+  it("opens the Account sheet with name, role and exactly Settings, Logout", async () => {
     renderAt("/");
     await flush();
     const open = await openAccount();
     expect(open?.getAttribute("aria-label")).toBe("Account");
     expect(open?.textContent).toContain("Algo Trader");
     expect(open?.textContent).toContain("Admin");
-    expect(rows(open)).toEqual(["Account", "Settings", "Logout"]);
+    expect(rows(open)).toEqual(["Settings", "Logout"]);
   });
 
   it("has no More anywhere: not on the bar, in the sheet or in the Settings list", async () => {
@@ -201,7 +201,7 @@ describe("MobileTabBar", () => {
     await flush();
     const open = await openAccount();
     expect(open?.textContent).not.toMatch(/\bMore\b/);
-    await click(open?.querySelectorAll('[role="menuitem"]')[1]);
+    await click(open?.querySelectorAll('[role="menuitem"]')[0]);
     expect(sheet()?.textContent).not.toMatch(/\bMore\b/);
     expect(container.textContent).not.toMatch(/\bMore\b/);
   });
@@ -210,7 +210,7 @@ describe("MobileTabBar", () => {
     renderAt("/");
     await flush();
     const open = await openAccount();
-    await click(open?.querySelectorAll('[role="menuitem"]')[1]);
+    await click(open?.querySelectorAll('[role="menuitem"]')[0]);
     const list = sheet();
     expect(list?.getAttribute("aria-label")).toBe("Settings");
     expect(rows(list)).toEqual(SETTINGS_ROWS);
@@ -241,16 +241,16 @@ describe("MobileTabBar", () => {
     renderAt("/");
     await flush();
     const open = await openAccount();
-    await click(open?.querySelectorAll('[role="menuitem"]')[1]);
+    await click(open?.querySelectorAll('[role="menuitem"]')[0]);
     await click(sheet()?.querySelector('button[aria-label="Back"]'));
-    expect(rows(sheet())).toEqual(["Account", "Settings", "Logout"]);
+    expect(rows(sheet())).toEqual(["Settings", "Logout"]);
   });
 
   it("lights the open Settings entry in its list", async () => {
     renderAt("/settings?tab=appearance");
     await flush();
     const open = await openAccount();
-    await click(open?.querySelectorAll('[role="menuitem"]')[1]);
+    await click(open?.querySelectorAll('[role="menuitem"]')[0]);
     expect(sheet()?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe("Appearance");
   });
 
@@ -258,7 +258,7 @@ describe("MobileTabBar", () => {
     renderAt("/");
     await flush();
     const open = await openAccount();
-    await click(open?.querySelectorAll('[role="menuitem"]')[1]);
+    await click(open?.querySelectorAll('[role="menuitem"]')[0]);
     await click(sheet()?.querySelector("a"));
     expect(sheet()).toBeNull();
   });
@@ -267,48 +267,37 @@ describe("MobileTabBar", () => {
     renderAt("/");
     await flush();
     const open = await openAccount();
-    await click(open?.querySelectorAll('[role="menuitem"]')[1]);
+    await click(open?.querySelectorAll('[role="menuitem"]')[0]);
     const items = sheet()?.querySelectorAll('[role="menuitem"]') ?? [];
     await click(items[items.length - 1]);
     expect(reported).toHaveBeenCalledTimes(1);
     expect(sheet()).toBeNull();
   });
 
-  it("the Account row closes the sheet, then opens the account dialog; closing returns focus to the tab", async () => {
+  it("has no Account row: the Dashboard header carries that pencil now", async () => {
     renderAt("/");
     await flush();
     const open = await openAccount();
-    await click(open?.querySelectorAll('[role="menuitem"]')[0]);
-    // One layer at a time: the sheet is gone, the dialog is up.
-    expect(sheet()).toBeNull();
-    const dlg = accountDialog();
-    expect(dlg).not.toBeNull();
-    expect(dlg?.textContent).toContain("Your account");
-
-    await act(async () => {
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    });
-    await flush();
+    expect(rows(open)).toEqual(["Settings", "Logout"]);
     expect(accountDialog()).toBeNull();
-    expect(document.activeElement).toBe(container.querySelector('button[aria-label="Algo Trader"]'));
   });
 
   it("reopens on the first level", async () => {
     renderAt("/");
     await flush();
     let open = await openAccount();
-    await click(open?.querySelectorAll('[role="menuitem"]')[1]);
+    await click(open?.querySelectorAll('[role="menuitem"]')[0]);
     await click(container.querySelector('button[aria-label="Algo Trader"]'));
     expect(sheet()).toBeNull();
     open = await openAccount();
-    expect(rows(open)).toEqual(["Account", "Settings", "Logout"]);
+    expect(rows(open)).toEqual(["Settings", "Logout"]);
   });
 
   it("Logout logs out and closes the sheet", async () => {
     renderAt("/");
     await flush();
     const open = await openAccount();
-    await click(open?.querySelectorAll('[role="menuitem"]')[2]);
+    await click(open?.querySelectorAll('[role="menuitem"]')[1]);
     expect(logout).toHaveBeenCalledTimes(1);
     expect(sheet()).toBeNull();
   });

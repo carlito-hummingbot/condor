@@ -96,6 +96,7 @@ beforeEach(() => {
   prefs.current = { profile: { display_name: "Algo Trader" } };
   sessionStorage.clear();
   localStorage.removeItem("condor.dashboard.style.v1");
+  localStorage.removeItem("condor.dashboard.header.v1");
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -107,6 +108,7 @@ afterEach(() => {
   container.remove();
   sessionStorage.clear();
   localStorage.removeItem("condor.dashboard.style.v1");
+  localStorage.removeItem("condor.dashboard.header.v1");
 });
 
 describe("Dashboard", () => {
@@ -253,6 +255,112 @@ describe("Dashboard", () => {
     // The dialog closed, and the choice was written down.
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-2");
+  });
+
+  it("centres the header and puts an avatar with a pencil in Dashboard 2 only", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    // Dashboard 1 keeps the left aligned header and has no avatar.
+    expect(container.querySelector("header[data-layout='left']")).not.toBeNull();
+    expect(container.querySelector("header[data-layout='centered']")).toBeNull();
+    expect(container.querySelector('button[aria-label="Edit header"]')).toBeNull();
+
+    await tap(container.querySelector('button[title="Dashboard style"]'));
+    await tap([...container.querySelectorAll('[role="radio"]')][1]);
+    await flush();
+
+    expect(container.querySelector("header[data-layout='centered']")).not.toBeNull();
+    expect(container.querySelector("header[data-layout='left']")).toBeNull();
+    // The circle shows the Hummingbird by default, and the pencil sits on it.
+    const avatar = container.querySelector("header img") as HTMLImageElement;
+    expect(avatar.getAttribute("src")).toBe("/hummingbot-logo.png");
+    expect(container.querySelector('button[aria-label="Edit header"]')).not.toBeNull();
+    // The title and the welcome line are still there, inside the centred header.
+    const header = container.querySelector("header[data-layout='centered']")!;
+    expect(header.querySelector("h1")?.textContent).toContain("Condor Dashboard");
+    expect(header.textContent).toContain("Welcome back, Algo Trader.");
+  });
+
+  it("edits the avatar, the title and the name, and keeps them on a reload", async () => {
+    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    await tap(container.querySelector('button[aria-label="Edit header"]'));
+    const panel = container.querySelector('[role="dialog"][aria-label="Edit header"]')!;
+    expect(panel.textContent).toContain("Sample only. Saved in this browser, not in your account.");
+
+    // A different picture, a title and a name.
+    await tap(panel.querySelector('[role="radio"][aria-label="Avatar: Condor"]'));
+    const [titleField, nameField] = [...panel.querySelectorAll("input")] as HTMLInputElement[];
+    expect(titleField.placeholder).toBe("Condor Dashboard");
+    expect(nameField.placeholder).toBe("Algo Trader");
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      set.call(titleField, "My Trading Desk");
+      titleField.dispatchEvent(new Event("input", { bubbles: true }));
+      set.call(nameField, "Carl");
+      nameField.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+
+    const header = container.querySelector("header[data-layout='centered']")!;
+    expect(header.querySelector("h1")?.textContent).toBe("My Trading Desk");
+    expect(header.textContent).toContain("Welcome back, Carl.");
+    expect((container.querySelector("header img") as HTMLImageElement).getAttribute("src")).toBe("/condor.png");
+    expect(JSON.parse(localStorage.getItem("condor.dashboard.header.v1")!)).toEqual({
+      avatar: "condor",
+      title: "My Trading Desk",
+      name: "Carl",
+    });
+
+    // The next draw reads it back.
+    await act(async () => {
+      root.unmount();
+      container.remove();
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const again = container.querySelector("header[data-layout='centered']")!;
+    expect(again.querySelector("h1")?.textContent).toBe("My Trading Desk");
+    expect(again.textContent).toContain("Welcome back, Carl.");
+  });
+
+  it("resets the header, and Escape closes the editor without saving", async () => {
+    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
+    localStorage.setItem(
+      "condor.dashboard.header.v1",
+      JSON.stringify({ avatar: "condor", title: "My Trading Desk", name: "Carl" }),
+    );
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect(container.querySelector("h1")?.textContent).toBe("My Trading Desk");
+
+    // Escape leaves it as it was.
+    const trigger = container.querySelector('button[aria-label="Edit header"]')!;
+    await tap(trigger);
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.querySelector('[role="dialog"][aria-label="Edit header"]')).toBeNull();
+    expect(container.querySelector("h1")?.textContent).toBe("My Trading Desk");
+
+    // Reset goes back to the account's title, name and logo.
+    await tap(trigger);
+    await tap(
+      [...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Reset"),
+    );
+    expect(container.querySelector("h1")?.textContent).toBe("Condor Dashboard");
+    expect(container.textContent).toContain("Welcome back, Algo Trader.");
+    expect((container.querySelector("header img") as HTMLImageElement).getAttribute("src")).toBe(
+      "/hummingbot-logo.png",
+    );
   });
 
   it("keeps the chosen style across a reload, and Escape closes the popover", async () => {

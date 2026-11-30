@@ -136,6 +136,16 @@ export const DASHBOARD_STOPPED_BOTS_KEY = "condor.dashboard.stopped-bots.v1";
  */
 export const DASHBOARD_STYLE_KEY = "condor.dashboard.style.v1";
 
+/**
+ * The Dashboard 2 header: the picture in the circle beside the title, and the
+ * title and welcome name typed there.
+ *
+ * KEPT, like the Dashboard style and for the same reason: it says how this
+ * person wants their own page to look. Showcase only, and a browser with the key
+ * missing just draws the account's title and name.
+ */
+export const DASHBOARD_HEADER_KEY = "condor.dashboard.header.v1";
+
 // ── KEPT keys ──
 //
 // Declared here and deliberately absent from SESSION_KEYS below, each with the

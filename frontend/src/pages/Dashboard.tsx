@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { PageNav } from "@/components/nav/PageNav";
 
-import { useDashboardTitle, useDisplayName } from "@/hooks/useDisplayName";
+import { initialsFrom, useDashboardTitle, useDisplayName } from "@/hooks/useDisplayName";
 import { formatDateTime } from "@/lib/formatters";
 import { DEFAULT_DASHBOARD_TITLE } from "@/lib/onboarding";
 import { LiveBotsGrid, StoppedBotsSection } from "./dashboard/BotSections";
@@ -15,6 +15,13 @@ import { HEADLINES, sourceOf } from "./dashboard/newsData";
 import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
 import { DashboardStylePicker } from "./dashboard/DashboardStylePicker";
+import { DashboardHeaderEditor } from "./dashboard/DashboardHeaderEditor";
+import {
+  avatarSrc,
+  readHeaderEdits,
+  writeHeaderEdits,
+  type HeaderEdits,
+} from "./dashboard/dashboardHeader";
 import {
   readDashboardStyle,
   writeDashboardStyle,
@@ -164,6 +171,15 @@ export function Dashboard() {
     setStyle(next);
     writeDashboardStyle(next);
   };
+  // Dashboard 2's header: the circle's picture and any title or name typed there.
+  const [header, setHeader] = useState<HeaderEdits>(() => readHeaderEdits());
+  const saveHeader = (edits: HeaderEdits) => {
+    setHeader(edits);
+    writeHeaderEdits(edits);
+  };
+  const resetHeader = () => saveHeader({ avatar: "logo", title: "", name: "" });
+  const shownTitle = header.title.trim() || heading;
+  const shownName = header.name.trim() || name;
   const { funds, pnl, meter, btc } = SAMPLE;
 
   // Which bots the user has stopped, kept for the session. The two sections and
@@ -206,21 +222,61 @@ export function Dashboard() {
 
   return (
     <div className="mx-auto w-full max-w-[1400px] text-[var(--color-text)]">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <div>
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight">{heading}</h1>
-          <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {name}.</p>
-        </div>
-        <div className="flex items-center gap-2.5 whitespace-nowrap text-[13px] text-[var(--color-text-muted)]">
-          <SampleBadge />
-          <span>Updated {formatDateTime(now.getTime())}</span>
-        </div>
-      </header>
+      {style === "dashboard-2" ? (
+        /* Dashboard 2 centres the header: a circle with a picture and, to its
+           right, the title and the welcome line, the whole group centred. The
+           pencil on the circle edits the picture, the title and the name. */
+        <header data-layout="centered" className="mt-1 flex flex-col items-center gap-2 text-center">
+          <div className="flex items-center gap-3">
+            <div className="relative shrink-0">
+              <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-primary)]/10">
+                {avatarSrc(header.avatar) ? (
+                  <img
+                    src={avatarSrc(header.avatar)}
+                    alt=""
+                    className="h-7 w-7 object-contain"
+                  />
+                ) : (
+                  <span className="text-[15px] font-bold text-[var(--color-primary)]">
+                    {initialsFrom(shownName)}
+                  </span>
+                )}
+              </span>
+              <DashboardHeaderEditor
+                edits={header}
+                defaultTitle={heading}
+                defaultName={name}
+                onSave={saveHeader}
+                onReset={resetHeader}
+              />
+            </div>
+            <div className="text-left">
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
+              <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 whitespace-nowrap text-[13px] text-[var(--color-text-muted)]">
+            <SampleBadge />
+            <span>Updated {formatDateTime(now.getTime())}</span>
+          </div>
+        </header>
+      ) : (
+        <header data-layout="left" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+          <div>
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight">{heading}</h1>
+            <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {name}.</p>
+          </div>
+          <div className="flex items-center gap-2.5 whitespace-nowrap text-[13px] text-[var(--color-text-muted)]">
+            <SampleBadge />
+            <span>Updated {formatDateTime(now.getTime())}</span>
+          </div>
+        </header>
+      )}
 
       {/* The tab row and, at its right end, the pencil that picks a layout.
           Only on the Dashboard tab: the styles change what that tab draws. */}
-      <div className="mt-4 flex items-center gap-2">
-        <div className="min-w-0 flex-1">
+      <div className={`mt-4 flex items-center gap-2 ${style === "dashboard-2" ? "justify-center" : ""}`}>
+        <div className={style === "dashboard-2" ? "min-w-0" : "min-w-0 flex-1"}>
           <PageNav
             label="Dashboard sections"
             idPrefix="dashboard"
