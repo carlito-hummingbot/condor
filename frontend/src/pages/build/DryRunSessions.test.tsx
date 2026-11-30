@@ -178,6 +178,56 @@ describe("one row per bot", () => {
   });
 });
 
+describe("the column set follows the accordions", () => {
+  const headers = () =>
+    [...container.querySelectorAll('section[aria-labelledby="dry-run-heading"] thead th')].map((th) =>
+      th.textContent?.trim(),
+    );
+  const botToggle = (name: string) =>
+    container.querySelector(`tr[data-bot-row="${name}"] button`) as HTMLButtonElement;
+  const span = () =>
+    container.querySelector("tr[data-bot-row] th")?.getAttribute("colspan");
+
+  it("shows only Bot / session while every bot is closed", async () => {
+    draw();
+    // Churn starts open (it has a running session): close it, so nothing is open.
+    await click(botToggle("Stable Churn v1"));
+    expect(headers()).toEqual(["Bot / session"]);
+    expect(span()).toBe("1");
+    // No session figures are on screen at all.
+    expect(container.querySelector("tr[data-session-row]")).toBeNull();
+    expect(container.querySelectorAll('section[aria-labelledby="dry-run-heading"] tbody th[colspan="9"]').length).toBe(0);
+  });
+
+  it("brings the full column set back when one bot opens", async () => {
+    draw();
+    await click(botToggle("Stable Churn v1"));   // close the default-open bot
+    expect(headers()).toEqual(["Bot / session"]);
+
+    await click(botToggle("Funding Basis v2"));  // open a closed one
+    expect(headers()).toEqual([
+      "Bot / session",
+      "Status",
+      "Started",
+      "Runtime",
+      "P&L",
+      "vs prior",
+      "Max DD",
+      "Fills",
+      "Actions",
+    ]);
+    expect(span()).toBe("9");
+    expect(container.querySelectorAll("tr[data-session-row]").length).toBeGreaterThan(0);
+  });
+
+  it("collapses the columns again when the last open bot closes", async () => {
+    draw();
+    expect(headers()).toContain("P&L");
+    await click(botToggle("Stable Churn v1"));
+    expect(headers()).toEqual(["Bot / session"]);
+  });
+});
+
 describe("the analysis panel", () => {
   it("opens with the session's numbers and sample suggestions", async () => {
     draw();

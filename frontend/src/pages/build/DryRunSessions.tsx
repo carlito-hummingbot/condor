@@ -60,6 +60,8 @@ const TD = "whitespace-nowrap px-2 py-2 text-[12.5px] text-[var(--color-text)]";
 /** A row action: 44 px on a phone, 36 px from `sm` up. */
 const ICON_BUTTON =
   "inline-flex h-11 w-11 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none sm:h-9 sm:w-9";
+/** Columns a session row needs: Bot / session, status, four figures and actions. */
+const SESSION_COLUMNS = 9;
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -129,6 +131,10 @@ export function DryRunSessions({
     .filter((group) => group.runs.length > 0);
 
   const isOpen = (bot: string) => openBots[bot] === true;
+  // With every bot closed there is no session row to show figures for, so the
+  // table keeps only the column that carries the bot's own name and summary.
+  // One open bot brings the rest back.
+  const anyOpen = groups.some((group) => isOpen(group.row.name));
   const toggle = (bot: string) => setOpenBots((current) => ({ ...current, [bot]: !current[bot] }));
 
   const startSession = useCallback(
@@ -194,6 +200,8 @@ export function DryRunSessions({
                   <th scope="col" className={`${TH} sticky left-0 z-10 bg-[var(--color-surface)]`}>
                     Bot / session
                   </th>
+                  {anyOpen && (
+                    <>
                   <th scope="col" className={TH}>
                     Status
                   </th>
@@ -218,6 +226,8 @@ export function DryRunSessions({
                   <th scope="col" className={`${TH} text-center`}>
                     Actions
                   </th>
+                    </>
+                  )}
                 </tr>
               </thead>
               {groups.map(({ row, runs }) => {
@@ -233,7 +243,7 @@ export function DryRunSessions({
                     >
                       <th
                         scope="colgroup"
-                        colSpan={9}
+                        colSpan={anyOpen ? SESSION_COLUMNS : 1}
                         className="sticky left-0 z-10 bg-[var(--color-surface)] p-0 text-left"
                       >
                         <button
