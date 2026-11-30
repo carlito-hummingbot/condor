@@ -63,6 +63,7 @@ export function BotCard({
 
   return (
     <article
+      data-dash-card=""
       className={`relative flex h-full min-w-0 flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 pb-2 pt-4 ${
         stopped ? "opacity-75" : ""
       }`}

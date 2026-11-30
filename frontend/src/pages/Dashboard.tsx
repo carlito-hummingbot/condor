@@ -118,6 +118,7 @@ function Card({
 }) {
   return (
     <article
+      data-dash-card=""
       className={`flex h-full min-h-0 min-w-0 flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3.5 ${className}`}
     >
       <h2 className="mb-2 flex shrink-0 items-center justify-between text-[13px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
@@ -548,9 +549,24 @@ export function Dashboard() {
       />
     )}
 
+    {/* Dashboard 2 has a look of its own: `dash2` swaps the custom properties
+        the cards, the charts and the tab row already read, so every tab of the
+        page changes together. Only that class is added here, so the block keeps
+        Dashboard 1's exact width and nothing on the page can move; the navy
+        ground is drawn by the class itself, 24 px past the block so it reaches
+        the edges of the page's padding. With the panel open the block is the
+        page's own scroller and already bleeds, so it carries the ground. */}
     <div
+      data-dashboard-style={shownStyle}
+      data-dash-frame={shownStyle === "dashboard-2" ? (editing ? "scroll" : "bleed") : undefined}
       className={`min-w-0 text-[var(--color-text)] ${
         editing ? "flex-1 overflow-y-auto" : "mx-auto w-full max-w-[1400px]"
+      } ${
+        shownStyle === "dashboard-2"
+          ? editing
+            ? "dash2 -mb-6 -ml-6 -mt-6 pb-6 pl-6 pt-6"
+            : "dash2"
+          : ""
       }`}
     >
       {shownStyle === "dashboard-2" ? (

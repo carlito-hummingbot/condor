@@ -88,7 +88,10 @@ export function ChartsPage() {
         <h2 className="text-base font-semibold">Charts</h2>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+      <div
+        data-dash-card=""
+        className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3"
+      >
         {/* Header: the market on the left, the timeframe on the right. */}
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0">

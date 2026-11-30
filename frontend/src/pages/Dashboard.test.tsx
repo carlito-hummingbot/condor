@@ -1094,6 +1094,60 @@ describe("Dashboard", () => {
     expect(container.querySelectorAll('button[aria-label="Edit dashboard"]').length).toBe(1);
   });
 
+  it("wears Dashboard 2's own look, and only while Dashboard 2 is shown", async () => {
+    const page = () => container.querySelector("[data-dashboard-style]") as HTMLElement;
+    const pickStyle = (index: number) =>
+      [...document.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][
+        index
+      ] as HTMLElement;
+
+    // Dashboard 1 is the app's theme: no page palette, and no key written.
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect(page().getAttribute("data-dashboard-style")).toBe("dashboard-1");
+    expect(page().classList.contains("dash2")).toBe(false);
+    const keysBefore = Object.keys(localStorage).sort();
+
+    // Previewing Dashboard 2 from the panel repaints the page, before anything
+    // is saved: the wrapper is there and the style key still reads Dashboard 1.
+    await openPanel();
+    await tap(pickStyle(1));
+    expect(page().classList.contains("dash2")).toBe(true);
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBeNull();
+
+    // Back to Dashboard 1 in the preview, and the palette leaves with it.
+    await tap(pickStyle(0));
+    expect(page().classList.contains("dash2")).toBe(false);
+
+    // Cancelling the panel writes nothing and no key was added for the look.
+    await tap(document.querySelector('button[aria-label="Edit dashboard"]'));
+    expect(Object.keys(localStorage).sort()).toEqual(keysBefore);
+  });
+
+  it("keeps Dashboard 2's look on every one of its tabs", async () => {
+    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
+    for (const tab of ["dashboard", "live-bots", "portfolio", "charts", "sentiments", "news"]) {
+      renderAt(`/?tab=${tab}`, <Dashboard />);
+      await flush();
+      const page = container.querySelector("[data-dashboard-style]") as HTMLElement;
+      expect(page.classList.contains("dash2"), tab).toBe(true);
+      expect(page.getAttribute("data-dashboard-style"), tab).toBe("dashboard-2");
+    }
+  });
+
+  it("marks its cards once, so the page palette reaches all of them", async () => {
+    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
+    renderAt("/?tab=sentiments", <Dashboard />);
+    await flush();
+    const cards = [...container.querySelectorAll("[data-dash-card]")];
+    expect(cards.length).toBeGreaterThanOrEqual(6);
+    // Every card of the tab is marked, so one rule reaches all of them, and a
+    // card is never marked twice.
+    const articles = [...container.querySelectorAll("section[aria-label='Sentiments'] article")];
+    for (const article of articles) expect(article.hasAttribute("data-dash-card")).toBe(true);
+    expect(new Set(cards).size).toBe(cards.length);
+  });
+
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
     renderAt("/?tab=live-bots", <Dashboard />);
     await flush();

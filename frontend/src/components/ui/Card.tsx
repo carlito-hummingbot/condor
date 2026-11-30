@@ -12,6 +12,7 @@ export function Card({
 }: HTMLAttributes<HTMLDivElement> & { padded?: boolean }) {
   return (
     <div
+      data-dash-card=""
       className={`rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm ${padded ? "p-6" : ""} ${className}`}
       {...rest}
     />

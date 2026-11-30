@@ -426,3 +426,188 @@ body {
     cursor: not-allowed;
   }
 }
+
+/* ── Dashboard 2: its own navy look ──
+   Dashboard 2 used to change only which cards show. This gives it a look of its
+   own: a deep navy ground, a faint grid and a glow behind the header, and cards
+   that read as lit glass on top of it. The `dash2` class sits on the Dashboard
+   page content while the shown style is Dashboard 2, saved or previewed, so the
+   shell, the rail, every other page and Dashboard 1 keep the app theme. It
+   overrides the same custom properties the shared cards, charts and tab row
+   already read, which is why one block restyles every tab of the page.
+
+   Gains and losses keep the app's green and red: only the red takes the next
+   step of its own hue, because `--color-red` on this lighter navy measures
+   4.4:1 and a small word needs 4.5. Everything else here is neutral or accent.
+
+   In the colour-blind palette the accent and the semantic hues still win, since
+   that overlay is more specific: Dashboard 2 keeps its navy ground and cards,
+   and the blue/orange signal colours stay those the overlay sets. */
+.dash2 {
+  --color-bg: #0a1226;
+  --color-surface: #0f1c36;
+  --color-surface-hover: #172b4d;
+  --color-border: #24406f;
+  --color-border-hover: #3a5f9b;
+  --color-text: #e8eefb;
+  --color-text-muted: #a9bada;
+  --color-accent: #4cc4f5;
+  --color-primary: #4cc4f5;
+  --color-primary-hover: #7ed7f8;
+  --color-primary-fill: #4cc4f5;
+  --color-nav-active: #4cc4f5;
+  --on-primary: #04101f;
+  --on-nav-active: #04101f;
+  --color-red: #f87171;
+  --chart-bg: #0f1c36;
+  --chart-grid: #22375c;
+  --chart-text: #a9bada;
+
+  /* One accent tunes the whole card treatment: the hairline along the top edge
+     and the ring that comes up on hover are both mixed from it. */
+  --dash2-accent: #4cc4f5;
+  --dash2-hairline: color-mix(in srgb, #4cc4f5 72%, transparent);
+  --dash2-sheen: rgba(255, 255, 255, 0.04);
+
+  /* The ground: a glow off the top, a grid at 48 px, and a slow vertical wash.
+     Kept as three custom properties so the frame below and the scroller case
+     draw the same thing, in both modes, from one place. */
+  --dash2-ground: #0a1226;
+  --dash2-wash:
+    radial-gradient(120% 70% at 50% -10%, rgba(56, 189, 248, 0.16), transparent 62%),
+    linear-gradient(rgba(120, 170, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 170, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(180deg, #0a1128 0%, #0b1730 55%, #0a1226 100%);
+  --dash2-wash-size: auto, 48px 48px, 48px 48px, auto;
+
+  /* `flow-root` keeps a child's top margin inside the block, so the block's own
+     box starts where Dashboard 1's does and the ground has no seam at the top. */
+  display: flow-root;
+  position: relative;
+  isolation: isolate;
+  color: var(--color-text);
+}
+
+/* The block keeps Dashboard 1's width, and the ground is drawn 24 px past it on
+   every side, so it fills the page's padding without the content moving a pixel.
+   `isolation` keeps that ground behind this page's own content. */
+[data-dash-frame="bleed"]::before {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--dash2-ground);
+  background-image: var(--dash2-wash);
+  background-size: var(--dash2-wash-size);
+}
+
+/* Edit panel open: the block is the page's own scroller, already bleeding, and
+   it must not paint under the panel, so it carries the ground itself. */
+[data-dash-frame="scroll"] {
+  background-color: var(--dash2-ground);
+  background-image: var(--dash2-wash);
+  background-size: var(--dash2-wash-size);
+}
+
+/* Light mode is a sky at daylight, not a navy left behind: a soft blue ground,
+   white cards, the same hairline in the deeper accent so it is still visible. */
+[data-theme="light"] .dash2 {
+  --color-bg: #eef5ff;
+  --color-surface: #ffffff;
+  --color-surface-hover: #eef4ff;
+  --color-border: #b9d0f2;
+  --color-border-hover: #7fa8e0;
+  --color-text: #0c1a33;
+  --color-text-muted: #465f85;
+  --color-accent: #0b63a8;
+  --color-primary: #0b63a8;
+  --color-primary-hover: #084d85;
+  --color-primary-fill: #0b63a8;
+  --color-nav-active: #0b63a8;
+  --on-primary: #ffffff;
+  --on-nav-active: #ffffff;
+  /* The two semantic hues, one step deeper than the app's light pair. On white
+     the app's green is 2.9:1 and its red 4.2:1, both under the 4.5 a small word
+     needs; these are 5.02 and 5.74, on the light page 4.57 and 5.23. Same hue,
+     same meaning, and only on this page. */
+  --color-green: #15803d;
+  --color-green-strong: #15803d;
+  --color-red: #c81e1e;
+  --chart-bg: #ffffff;
+  --chart-grid: #c6d8f2;
+  --chart-text: #465f85;
+  --dash2-accent: #0b63a8;
+  --dash2-hairline: color-mix(in srgb, #0b63a8 58%, transparent);
+  --dash2-sheen: rgba(11, 99, 168, 0.05);
+
+  --dash2-ground: #eef5ff;
+  --dash2-wash:
+    radial-gradient(120% 70% at 50% -10%, rgba(56, 132, 255, 0.14), transparent 62%),
+    linear-gradient(rgba(11, 99, 168, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(11, 99, 168, 0.05) 1px, transparent 1px),
+    linear-gradient(180deg, #eef5ff 0%, #e7f0ff 55%, #e2ebfd 100%);
+}
+
+/* The card, in one place: every card of the page is marked `data-dash-card`, so
+   the surface, the radius and the hairline along its top edge are one rule and
+   Dashboard 2's cards cannot drift apart from each other. The radius is larger
+   than Dashboard 1's and the top two pixels are the accent, fading out to the
+   right, which is the mark that tells the two dashboards apart at a glance. */
+.dash2 [data-dash-card] {
+  border-color: var(--color-border);
+  border-radius: 16px;
+  background-color: var(--color-surface);
+  background-image:
+    linear-gradient(90deg, var(--dash2-hairline) 0%, transparent 62%),
+    linear-gradient(180deg, var(--dash2-sheen), transparent 46%);
+  background-size: 100% 2px, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: top left, top left;
+  box-shadow:
+    inset 0 1px 0 var(--dash2-sheen),
+    0 20px 40px -32px rgba(0, 0, 0, 0.9);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash2 [data-dash-card]:hover {
+  border-color: var(--color-border-hover);
+  box-shadow:
+    inset 0 1px 0 var(--dash2-sheen),
+    0 24px 44px -30px rgba(0, 0, 0, 0.95),
+    0 0 0 1px color-mix(in srgb, var(--dash2-accent) 22%, transparent);
+}
+
+/* Dashboard 2's tab: the selected item keeps the app's tinted pill, with an
+   accent rule under the label so the selected tab reads at a glance even where
+   the tint is faint. Drawn inside the pill, so the row does not move. */
+.dash2 [role="tablist"] [aria-selected="true"] {
+  border-radius: 8px;
+  box-shadow: inset 0 -2px 0 0 var(--dash2-accent);
+}
+
+/* Behind the centred header, a wide low glow, so the title sits in light rather
+   than on a flat field. Dashboard 2 is the only style with this header. */
+.dash2 header[data-layout="centered"] {
+  background-image: radial-gradient(52% 130% at 50% 0%, rgba(76, 196, 245, 0.12), transparent 72%);
+}
+
+[data-theme="light"] .dash2 header[data-layout="centered"] {
+  background-image: radial-gradient(52% 130% at 50% 0%, rgba(11, 99, 168, 0.1), transparent 72%);
+}
+
+/* The lift on hover is motion, so it is only offered when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .dash2 [data-dash-card] {
+    transition:
+      border-color 160ms ease,
+      box-shadow 200ms ease,
+      background-color 160ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash2 [data-dash-card] {
+    transition: none;
+  }
+}

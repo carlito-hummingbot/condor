@@ -18,8 +18,9 @@ type ThemeColors = {
 // in render loops (Portfolio token charts) and hot paths (TradeChart crosshair move).
 let cachedColors: ThemeColors | null = null;
 
-function readThemeColors(): ThemeColors {
-  const style = getComputedStyle(document.documentElement);
+function readThemeColors(
+  style: CSSStyleDeclaration = getComputedStyle(document.documentElement),
+): ThemeColors {
   return {
     up: style.getPropertyValue("--chart-up").trim() || "#22c55e",
     down: style.getPropertyValue("--chart-down").trim() || "#ef4444",
@@ -48,6 +49,21 @@ if (typeof document !== "undefined") {
 export function getThemeColors(): ThemeColors {
   if (cachedColors === null) cachedColors = readThemeColors();
   return cachedColors;
+}
+
+/**
+ * The colours as they apply to `el`.
+ *
+ * A page may scope a palette of its own to part of the document: the Dashboard's
+ * second style overrides these same custom properties on its page block, and
+ * they inherit. A canvas chart therefore has to ask the element it draws into,
+ * not the root, or it keeps the app's ground under a navy page. Everything else
+ * still takes the cached root read.
+ */
+export function getThemeColorsFor(el: Element | null): ThemeColors {
+  if (!el || typeof getComputedStyle !== "function") return getThemeColors();
+  if (!el.closest(".dash2")) return getThemeColors();
+  return readThemeColors(getComputedStyle(el));
 }
 
 /** Return the up or down hex color based on a numeric value (for canvas/charts). */

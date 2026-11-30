@@ -4,7 +4,8 @@
  *
  * It is `lightweight-charts`, which the app already uses for candles (the Trade
  * charts), so nothing is added: the library is imported dynamically, as there,
- * and the theme's colours come from `getThemeColors`, so dark, light and the
+ * and the theme's colours come from `getThemeColorsFor`, asked of the element
+ * the chart draws into, so dark, light, the colour-blind overlay and a page
  * colour-blind palette all read correctly.
  *
  * No live feed: the caller hands it a sample series. Nothing animates beyond the
@@ -13,7 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { getThemeColors } from "@/lib/theme-colors";
+import { getThemeColorsFor } from "@/lib/theme-colors";
 
 import { formatPrice, type Candle } from "./marketData";
 
@@ -57,6 +58,22 @@ export function PriceChart({ candles, label, seriesKey }: PriceChartProps) {
   const [ready, setReady] = useState(false);
 
   // Build the chart once. `autoSize` makes a window resize redraw it without a
+  // A page can scope its own palette to its own block (Dashboard 2 does), which
+  // the canvas has to be drawn in; and switching style from the edit panel must
+  // repaint it, so the scope is watched and the chart rebuilt when it changes.
+  const [scoped, setScoped] = useState(false);
+  useEffect(() => {
+    const el = container.current;
+    const page = el?.closest("[data-dashboard-style]") ?? null;
+    if (!el) return;
+    const read = () => setScoped(!!el.closest(".dash2"));
+    read();
+    if (!page) return;
+    const observer = new MutationObserver(read);
+    observer.observe(page, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+
   // reload, and the container's height is the page's business, not the chart's.
   useEffect(() => {
     let cancelled = false;
@@ -64,7 +81,7 @@ export function PriceChart({ candles, label, seriesKey }: PriceChartProps) {
 
     import("lightweight-charts").then((mod) => {
       if (cancelled || !container.current) return;
-      const colors = getThemeColors();
+      const colors = getThemeColorsFor(container.current);
       chart = mod.createChart(container.current, {
         autoSize: true,
         layout: {
@@ -139,14 +156,14 @@ export function PriceChart({ candles, label, seriesKey }: PriceChartProps) {
       priceLine.current = null;
       setReady(false);
     };
-  }, []);
+  }, [scoped]);
 
   // One series per market/timeframe: the data, its volume, and the last-price line.
   useEffect(() => {
     const series = candlesRef.current;
     const volume = volumeRef.current;
     if (!ready || !series || candles.length === 0) return;
-    const colors = getThemeColors();
+    const colors = getThemeColorsFor(container.current);
     byTime.current = new Map(candles.map((candle) => [candle.time, candle]));
 
     series.setData(
@@ -179,7 +196,7 @@ export function PriceChart({ candles, label, seriesKey }: PriceChartProps) {
 
     chartRef.current?.timeScale().fitContent();
     setReadout(null);
-  }, [candles, seriesKey, ready]);
+  }, [candles, seriesKey, ready, scoped]);
 
   return (
     <div className="relative h-full min-h-[320px] w-full">
