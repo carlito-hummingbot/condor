@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -15,7 +15,7 @@ import { NewsPanel } from "./dashboard/NewsPanel";
 import { HEADLINES, sourceOf } from "./dashboard/newsData";
 import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
-import { DashboardEditor } from "./dashboard/DashboardEditor";
+import { DashboardEditor, type DashboardDraft } from "./dashboard/DashboardEditor";
 import { readHideBalances, writeHideBalances } from "./dashboard/balances";
 import { BalancesProvider, Money } from "./dashboard/Money";
 import {
@@ -175,12 +175,16 @@ export function Dashboard() {
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab");
   const tab: DashboardTab = DASHBOARD_TABS.some((t) => t.id === raw) ? (raw as DashboardTab) : "dashboard";
-  const select = (id: string) =>
+  const select = (id: string) => {
+    // The edit panel belongs to the Dashboard tab, so choosing another tab
+    // closes it; leaving the page unmounts both.
+    setEditing(false);
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("tab", id);
       return next;
     });
+  };
   const savedTitle = useDashboardTitle();
   // The title chosen in Account or the wizard replaces the page heading. Until
   // it arrives (and whenever none is saved) the heading is the product's name,
@@ -194,25 +198,36 @@ export function Dashboard() {
   // The one Dashboard editor writes both: the layout, and the header's picture,
   // title and welcome name. Both keys are the ones already in use.
   const [header, setHeader] = useState<HeaderEdits>(() => readHeaderEdits());
-  const saveDashboard = (next: { style: DashboardStyle; edits: HeaderEdits }): boolean => {
-    setStyle(next.style);
-    writeDashboardStyle(next.style);
+  const saveDashboard = (next: DashboardDraft): boolean => {
     // If the browser refuses to store it (a picture can fill the quota), the
     // page keeps what it had and the panel says so.
     const stored = writeHeaderEdits(next.edits);
-    if (stored) setHeader(next.edits);
-    return stored;
+    if (!stored) return false;
+    setStyle(next.style);
+    writeDashboardStyle(next.style);
+    setHeader(next.edits);
+    setHideBalances(next.hideBalances);
+    writeHideBalances(next.hideBalances);
+    return true;
   };
+  // Reset puts the look back (Dashboard 1, the logo, the account's own title and
+  // name) but leaves Hide balances as the person set it: that is a privacy
+  // choice, not a layout default.
   const resetDashboard = () =>
-    saveDashboard({ style: "dashboard-1", edits: { showAvatar: true, avatarImage: "", title: "", name: "" } });
+    saveDashboard({
+      style: "dashboard-1",
+      edits: { showAvatar: true, avatarImage: "", title: "", name: "" },
+      hideBalances,
+    });
   // Hide balances: one switch for every amount on these tabs, kept in storage.
   const [hideBalances, setHideBalances] = useState(() => readHideBalances());
-  const toggleBalances = () => {
-    setHideBalances((value) => {
-      writeHideBalances(!value);
-      return !value;
-    });
-  };
+  // Balances are only money on the Dashboard and Portfolio tabs: the others show
+  // prices, news and sentiment readings, which stay readable.
+  const maskBalances = hideBalances && (tab === "dashboard" || tab === "portfolio");
+  // The edit panel, docked beside the page, and the pencil that opens it.
+  const [editing, setEditing] = useState(false);
+  const pencil = useRef<HTMLButtonElement>(null);
+  const editPanelId = "dashboard-edit-panel";
   const shownTitle = header.title.trim() || heading;
   const shownName = header.name.trim() || name;
   const { funds, pnl, meter, btc } = SAMPLE;
@@ -256,7 +271,27 @@ export function Dashboard() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] text-[var(--color-text)]">
+    <div className={`${editing ? "flex h-full min-h-0 gap-4" : ""}`}>
+    {editing && (
+      <DashboardEditor
+        id={editPanelId}
+        style={style}
+        edits={header}
+        hideBalances={hideBalances}
+        defaultTitle={heading}
+        defaultName={name}
+        onSave={saveDashboard}
+        onReset={resetDashboard}
+        onClose={() => setEditing(false)}
+        returnFocusTo={pencil}
+      />
+    )}
+
+    <div
+      className={`min-w-0 text-[var(--color-text)] ${
+        editing ? "flex-1 overflow-y-auto" : "mx-auto w-full max-w-[1400px]"
+      }`}
+    >
       {style === "dashboard-2" ? (
         /* Dashboard 2 centres the header: the circle with a picture and, to its
            right, the title and the welcome line centred under it. */
@@ -299,38 +334,28 @@ export function Dashboard() {
             items={DASHBOARD_TABS.map((t) => ({ id: t.id, label: t.label }))}
           />
         </div>
-        <button
-          type="button"
-          aria-pressed={hideBalances}
-          aria-label={hideBalances ? "Show balances" : "Hide balances"}
-          title={hideBalances ? "Show balances" : "Hide balances"}
-          onClick={toggleBalances}
-          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none ${
-            hideBalances ? "bg-[var(--color-surface-hover)] text-[var(--color-text)]" : ""
-          }`}
-        >
-          {hideBalances ? (
-            <EyeOff aria-hidden="true" className="h-4 w-4" />
-          ) : (
-            <Eye aria-hidden="true" className="h-4 w-4" />
-          )}
-        </button>
         <span className="hidden shrink-0 whitespace-nowrap text-[12px] text-[var(--color-text-muted)] sm:inline sm:text-[12.5px]">
           Updated {formatDateTime(now.getTime())}
         </span>
         {tab === "dashboard" && (
-          <DashboardEditor
-            style={style}
-            edits={header}
-            defaultTitle={heading}
-            defaultName={name}
-            onSave={saveDashboard}
-            onReset={resetDashboard}
-          />
+          <button
+            ref={pencil}
+            type="button"
+            aria-expanded={editing}
+            aria-controls={editing ? editPanelId : undefined}
+            aria-label="Edit dashboard"
+            title="Edit dashboard"
+            onClick={() => setEditing((value) => !value)}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none ${
+              editing ? "bg-[var(--color-surface-hover)] text-[var(--color-text)]" : ""
+            }`}
+          >
+            <Pencil aria-hidden="true" className="h-4 w-4" />
+          </button>
         )}
       </div>
 
-      <BalancesProvider hidden={hideBalances}>
+      <BalancesProvider hidden={maskBalances}>
       <div role="tabpanel" id={`dashboard-panel-${tab}`} aria-labelledby={`dashboard-tab-${tab}`}>
       {tab === "dashboard" && (
       <>
@@ -591,6 +616,7 @@ export function Dashboard() {
       )}
       </div>
       </BalancesProvider>
+    </div>
     </div>
   );
 }

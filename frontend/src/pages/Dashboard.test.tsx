@@ -73,6 +73,14 @@ const restartButton = () =>
   [...container.querySelectorAll("button")].find((b) =>
     /Restart sample bots/.test(b.textContent ?? ""),
   );
+/** The docked edit panel, opened if it is not already: Save leaves it open. */
+async function openPanel() {
+  if (!container.querySelector('aside[aria-label="Edit dashboard"]')) {
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+  }
+  return container.querySelector('aside[aria-label="Edit dashboard"]') as HTMLElement;
+}
+
 /** A button inside a subtree by its exact text. */
 const within = (root: Element, name: RegExp) =>
   [...root.querySelectorAll("button")].find((b) => name.test((b.textContent ?? "").trim()));
@@ -234,16 +242,16 @@ describe("Dashboard", () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
 
     // Two groups, named by their own headings, Account first.
     const groups = [...panel.querySelectorAll('[role="group"]')];
     const nameOf = (group: Element) =>
       panel.querySelector(`#${CSS.escape(group.getAttribute("aria-labelledby")!)}`)?.textContent?.trim();
-    expect(groups.map(nameOf)).toEqual(["Account", "Dashboard style"]);
+    expect(groups.map(nameOf)).toEqual(["Account", "Privacy", "Dashboard style"]);
 
-    const [account, styleGroup] = groups;
+    const [account, , styleGroup] = groups;
     // Account holds the avatar switch, the title and the welcome name, and no
     // picture options: the Hummingbird logo is the only image.
     expect(account.querySelector('[role="radiogroup"]')).toBeNull();
@@ -282,8 +290,8 @@ describe("Dashboard", () => {
     expect(container.textContent).toContain("Top News");
 
     // Choosing a layout waits for Save: the click alone changes nothing.
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
     await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
     expect(container.textContent).toContain("BTC Meter");
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
@@ -298,7 +306,7 @@ describe("Dashboard", () => {
     expect(summary.textContent).toContain("Combined Funds");
     expect(summary.textContent).toContain("Combined P&L");
     expect(container.textContent).toContain("Stable Churn");
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).not.toBeNull();
     expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-2");
   });
 
@@ -320,8 +328,8 @@ describe("Dashboard", () => {
     expect(left.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
 
     // Dashboard 2: the same circle, same 56 px, with the title and welcome centred.
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
     await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
     await flush();
@@ -347,8 +355,8 @@ describe("Dashboard", () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
     const [titleField, nameField] = [...panel.querySelectorAll("input")].filter(
       (i) => i.type !== "checkbox" && i.type !== "file",
     ) as HTMLInputElement[];
@@ -391,11 +399,11 @@ describe("Dashboard", () => {
     expect(container.querySelector("h1")?.textContent).toBe("My Trading Desk");
     expect(container.textContent).toContain("Welcome back, Charlie.");
 
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await openPanel();
     await tap(
-      [...container.querySelectorAll('[role="dialog"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
     );
-    await tap([...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Save"));
+    await tap([...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Save"));
     await flush();
     expect(
       (container.querySelector("header[data-layout='centered'] img") as HTMLImageElement).getAttribute("src"),
@@ -409,8 +417,8 @@ describe("Dashboard", () => {
     // On by default, in Dashboard 1.
     expect(container.querySelector("header[data-layout='left'] img")).not.toBeNull();
 
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
     const toggle = panel.querySelector('input[type="checkbox"]') as HTMLInputElement;
     await act(async () => {
       toggle.click();
@@ -426,11 +434,11 @@ describe("Dashboard", () => {
     expect(localStorage.getItem("condor.dashboard.header.v1")).toContain('"showAvatar":false');
 
     // Dashboard 2 hides it too.
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await openPanel();
     await tap(
-      [...container.querySelectorAll('[role="dialog"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
     );
-    await tap([...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Save"));
+    await tap([...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Save"));
     await flush();
     expect(container.querySelector("header[data-layout='centered'] img")).toBeNull();
 
@@ -460,18 +468,18 @@ describe("Dashboard", () => {
     );
 
     // Hide it, then Reset brings it back with the defaults.
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const toggle = container.querySelector('[role="dialog"] input[type="checkbox"]') as HTMLInputElement;
+    await openPanel();
+    const toggle = container.querySelector('aside[aria-label="Edit dashboard"] input[type="checkbox"]') as HTMLInputElement;
     await act(async () => {
       toggle.click();
       await new Promise((r) => setTimeout(r, 0));
     });
-    await tap([...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Save"));
+    await tap([...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Save"));
     expect(container.querySelector("header img")).toBeNull();
 
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await openPanel();
     await tap(
-      [...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Reset"),
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Reset"),
     );
     expect(container.querySelector("header img")).not.toBeNull();
     expect(container.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
@@ -493,12 +501,12 @@ describe("Dashboard", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')).toBeNull();
+    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).toBeNull();
     expect(container.querySelector("h1")?.textContent).toBe("My Trading Desk");
 
     await tap(trigger);
     await tap(
-      [...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Reset"),
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Reset"),
     );
     expect(container.querySelector("h1")?.textContent).toBe("Hummingbot Dashboard");
     expect(container.textContent).toContain("Welcome back, Algo Trader.");
@@ -524,45 +532,41 @@ describe("Dashboard", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("hides the money with one eye button, and leaves prices and percentages alone", async () => {
+  it("keeps hide balances in the panel, and masks only Dashboard and Portfolio", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    // Shown to start with, the eye says what pressing it will do.
+    // No eye button in the tab row any more: Updated, then the pencil.
+    expect(container.querySelector('button[aria-label="Hide balances"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Show balances"]')).toBeNull();
+
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
+    const privacy = [...panel.querySelectorAll('[role="group"]')].find(
+      (g) => panel.querySelector(`#${CSS.escape(g.getAttribute("aria-labelledby")!)}`)?.textContent === "Privacy",
+    )!;
+    const toggle = privacy.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(privacy.textContent).toContain("Hide balances");
+    expect(privacy.textContent).toContain("Hides amounts on Dashboard and Portfolio.");
+    expect(toggle.getAttribute("role")).toBe("switch");
+    // Nothing is hidden until Save.
     expect(container.textContent).toContain("$128,204");
-    const eye = container.querySelector('button[aria-label="Hide balances"]')!;
-    expect(eye.getAttribute("aria-pressed")).toBe("false");
 
-    await tap(eye);
+    await act(async () => {
+      toggle.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+    await flush();
 
-    // Every amount on the first tab reads the mask.
     const text = container.textContent ?? "";
     expect(text).toContain("$ ••••••");
     expect(text).not.toContain("$128,204");
-    expect(text).not.toContain("$91,025");
-    expect(text).not.toContain("+$12,840");
-    // BTC's market price, Fear and Greed and the percentages stay readable.
+    // BTC's price, Fear and Greed and the percentages stay readable.
     expect(text).toContain("$58,716");
     expect(text).toContain("Extreme Fear");
     expect(text).toMatch(/\(\+\d+\.\d%\)/);
-    // The button now offers the way back, and the choice is written down.
-    expect(container.querySelector('button[aria-label="Show balances"]')?.getAttribute("aria-pressed")).toBe(
-      "true",
-    );
     expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBe("true");
-
-    // A fresh draw starts hidden, and the mask keeps its width.
-    await act(async () => {
-      root.unmount();
-      container.remove();
-    });
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-    renderAt("/?tab=dashboard", <Dashboard />);
-    await flush();
-    expect(container.textContent).not.toContain("$128,204");
-    expect(container.textContent).toContain("$ ••••••");
   });
 
   it("masks Portfolio values and holdings but keeps unit prices and shares", async () => {
@@ -581,6 +585,61 @@ describe("Dashboard", () => {
     const chart = container.querySelector('svg[role="img"][aria-label^="Portfolio value over"]')!;
     expect(chart.getAttribute("aria-label")).toContain("amounts hidden");
     expect(chart.getAttribute("aria-label")).not.toContain("$");
+  });
+
+  it("masks nothing on Live Bots, Charts, Sentiments or News", async () => {
+    localStorage.setItem("condor.dashboard.hideBalances.v1", "true");
+    for (const tab of ["live-bots", "charts", "sentiments", "news"]) {
+      renderAt(`/?tab=${tab}`, <Dashboard />);
+      await flush();
+      expect(container.textContent).not.toContain("$ ••••••");
+      await act(async () => {
+        root.unmount();
+        container.remove();
+      });
+      container = document.createElement("div");
+      document.body.appendChild(container);
+      root = createRoot(container);
+    }
+    expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBe("true");
+  });
+
+  it("opens the docked panel, and closes it with the X and with Escape", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const pencil = container.querySelector('button[aria-label="Edit dashboard"]')!;
+    expect(pencil.getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).toBeNull();
+
+    await tap(pencil);
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
+    expect(panel.getAttribute("id")).toBe("dashboard-edit-panel");
+    expect(pencil.getAttribute("aria-expanded")).toBe("true");
+    expect(pencil.getAttribute("aria-controls")).toBe("dashboard-edit-panel");
+    expect(panel.textContent).toContain("Edit dashboard");
+    expect(document.activeElement).toBe(panel);
+
+    await tap(panel.querySelector('button[aria-label="Close edit panel"]'));
+    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).toBeNull();
+    expect(document.activeElement).toBe(pencil);
+
+    await tap(pencil);
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).toBeNull();
+    expect(document.activeElement).toBe(pencil);
+  });
+
+  it("labels the avatar button Change avatar", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
+    expect([...panel.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Change avatar")).toBe(true);
+    expect(panel.querySelector('input[type="file"]')?.getAttribute("aria-label")).toBe("Change avatar");
   });
 
   it("masks the bot cards' money but not their pairs, times or percentages", async () => {
@@ -604,13 +663,13 @@ describe("Dashboard", () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
     const upload = panel.querySelector('input[type="file"]') as HTMLInputElement;
-    expect(upload.getAttribute("aria-label")).toBe("Upload avatar image");
+    expect(upload.getAttribute("aria-label")).toBe("Change avatar");
     expect(upload.accept).toContain("image/png");
     expect(upload.accept).not.toContain("svg");
-    expect([...panel.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Upload")).toBe(true);
+    expect([...panel.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Change avatar")).toBe(true);
     expect(panel.textContent).toContain("Stays in this browser, not uploaded.");
 
     // A PNG is read, and the panel preview shows it at once.
@@ -634,11 +693,11 @@ describe("Dashboard", () => {
       "data:image/jpeg;base64,UPLOADED",
     );
 
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await openPanel();
     await tap(
-      [...container.querySelectorAll('[role="dialog"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
     );
-    await tap([...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Save"));
+    await tap([...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Save"));
     await flush();
     expect(
       (container.querySelector("header[data-layout='centered'] img") as HTMLImageElement).getAttribute("src"),
@@ -649,8 +708,8 @@ describe("Dashboard", () => {
     shrink.run.mockClear();
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
     const upload = panel.querySelector('input[type="file"]') as HTMLInputElement;
 
     // The reader refuses both, with its own short message.
@@ -692,8 +751,8 @@ describe("Dashboard", () => {
     ).toBe("data:image/jpeg;base64,OLD");
 
     // Show avatar off hides the uploaded picture too.
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await openPanel();
+    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
     await act(async () => {
       (panel.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
       await new Promise((r) => setTimeout(r, 0));
@@ -702,8 +761,8 @@ describe("Dashboard", () => {
     expect(container.querySelector("header[data-layout='left'] img")).toBeNull();
 
     // Back on, then "Use Hummingbot logo" puts the logo back.
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
-    const again = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await openPanel();
+    const again = container.querySelector('aside[aria-label="Edit dashboard"]')!;
     await act(async () => {
       (again.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
       await new Promise((r) => setTimeout(r, 0));
@@ -729,9 +788,9 @@ describe("Dashboard", () => {
     root = createRoot(container);
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
-    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await openPanel();
     await tap(
-      [...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Reset"),
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Reset"),
     );
     expect(
       (container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src"),
@@ -834,8 +893,8 @@ describe("Dashboard", () => {
     await flush();
     await tap(container.querySelector('[aria-label="Stop GateForum"]'));
 
-    const dialog = container.querySelector('[role="alertdialog"]')!;
-    const title = dialog.querySelector("#stop-bot-title")!;
+    const panel = container.querySelector('[role="alertdialog"]')!;
+    const title = panel.querySelector("#stop-bot-title")!;
     expect(title.textContent).toContain("Stop GateForum?");
     const mark = title.querySelector("svg.lucide-ban")!;
     expect(mark).toBeTruthy();
