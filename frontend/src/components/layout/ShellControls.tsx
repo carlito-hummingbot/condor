@@ -1,16 +1,17 @@
 import { Moon, Sun } from "lucide-react";
 
 import { useTheme } from "@/hooks/useTheme";
-import { GatewayIndicator } from "./GatewayIndicator";
-import { ServerSelector } from "./ServerSelector";
 
 /**
- * The slim strip above the page, with three controls on the right: the
- * server (Local, when that is the one in use), Gateway status and Switch Mode
+ * The slim strip above the page, with one control on the right: Switch Mode
  * (light or dark).
  *
- * Display currency and the bell left it. They are not in the rail either; the
- * avatar menu (`ui/account-menu`) decides what, if anything, takes them.
+ * The server and Gateway chips are gone: which server a browser talks to and
+ * whether Gateway is running both live in Settings now, under Servers and
+ * Gateway, so the strip carries only the thing a page needs in place.
+ *
+ * Display currency and the bell left earlier. They are not in the rail either;
+ * the avatar menu (`ui/account-menu`) decides what, if anything, takes them.
  */
 export function ShellControls() {
   const { theme, toggleTheme } = useTheme();
@@ -18,8 +19,6 @@ export function ShellControls() {
 
   return (
     <div className="flex h-10 shrink-0 items-center justify-end gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3">
-      <ServerSelector />
-      <GatewayIndicator />
       <button
         type="button"
         onClick={toggleTheme}

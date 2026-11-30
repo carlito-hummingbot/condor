@@ -1,16 +1,13 @@
 /**
- * The strip above the page holds three controls and nothing else: the server,
- * Gateway status and the light/dark switch.
+ * The strip above the page holds one control and nothing else: the light/dark
+ * switch. The server and Gateway chips were removed.
  *
  * @vitest-environment jsdom
  */
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("./ServerSelector", () => ({ ServerSelector: () => <span data-testid="server" /> }));
-vi.mock("./GatewayIndicator", () => ({ GatewayIndicator: () => <span data-testid="gateway" /> }));
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const { ShellControls } = await import("./ShellControls");
 
@@ -34,15 +31,13 @@ afterEach(() => {
 });
 
 describe("ShellControls", () => {
-  it("shows the server, Gateway status and Switch Mode, in that order, and no bell", () => {
+  it("shows the switch mode control and nothing else, and no bell", () => {
     act(() => root.render(<ShellControls />));
     const strip = container.firstElementChild!;
-    const kids = [...strip.children].map(
-      (el) => el.getAttribute("data-testid") || el.getAttribute("aria-label"),
-    );
-    expect(kids).toHaveLength(3);
-    expect(kids.slice(0, 2)).toEqual(["server", "gateway"]);
-    expect(kids[2]).toMatch(/^Switch Mode/);
+    const kids = [...strip.children].map((el) => el.getAttribute("aria-label"));
+    expect(kids).toHaveLength(1);
+    expect(kids[0]).toMatch(/^Switch Mode/);
+    expect(strip.textContent).toBe("");
     expect(strip.querySelector('[aria-label*="otification"]')).toBeNull();
   });
 });
