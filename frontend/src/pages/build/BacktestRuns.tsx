@@ -2,20 +2,26 @@
  * Build > Bots: the Backtest table, between Design and Dry Run.
  *
  * A backtest answers one question: did this design work on that history, after
- * costs. So the row carries the conditions the answer belongs to (period,
- * venue, pair), the figures a trader glances at (net P&L, drawdown, Sharpe,
- * fills) and the one line that says what the run tested or why it stopped.
- * Dry Run stays the place for paper sessions on live data; nothing here is a
- * live session.
+ * costs. A bot gets more than one run, because the point of a rerun is to
+ * change one thing and read the result beside the run before it. So this table
+ * is built like Dry Run's: one row per bot, and that row opens into the bot's
+ * runs.
  *
- * One row per bot: the table reads as a column of the same bots the Design
- * table lists, at the stage after it. A run that is still going or that failed
- * says so in words, a glyph and a colour, never colour alone.
+ * Nothing on a bot row is an action; its row is a button holding the bot's name
+ * and a one-line summary of how its runs went. Open and Dry Run sit on the run
+ * rows, where they mean something: Open goes back to the Backtest stage for
+ * that bot, and Dry Run carries the run you accept on to a paper session, which
+ * is the next stage of the same lifecycle.
+ *
+ * With every bot closed there is no run row to show figures for, so the table
+ * keeps only the column that carries the bot's own name and summary, and the
+ * other eight headers leave the DOM rather than hide in CSS. One open bot
+ * brings them back.
  *
  * Sample data only (`sample/backtestRuns.ts`): nothing is replayed or fetched.
  */
 
-import { AlertTriangle, Check, Play, RotateCcw, TrendingDown, TrendingUp } from "lucide-react";
+import { Activity, CircleStop, ChevronRight, FlaskConical, Play } from "lucide-react";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
@@ -27,10 +33,9 @@ import type { StageId } from "./types";
 import {
   BACKTEST_RUNS,
   BACKTEST_STATUS_LABEL,
+  bestRun,
   formatSignedPct,
   formatSignedUsd,
-  runIsGood,
-  runsSummary,
   type BacktestRun,
   type BacktestStatus,
 } from "./sample/backtestRuns";
@@ -41,6 +46,13 @@ const TD = "whitespace-nowrap px-1.5 py-2 text-[12.5px] text-[var(--color-text)]
 /** A row action: 44 px on a phone, 36 px from `sm` up. */
 const ICON_BUTTON =
   "inline-flex h-11 w-11 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none sm:h-9 sm:w-9";
+/** Columns a run row needs: Bot / run, status, period, venue, four figures and actions. */
+const RUN_COLUMNS = 9;
+
+/** A stable id fragment for one bot's run group. */
+function groupId(bot: string): string {
+  return `backtest-runs-${bot.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`;
+}
 
 /** Status: a word, a glyph and a colour, never colour alone. */
 function StatusCell({ status }: { status: BacktestStatus }) {
@@ -50,43 +62,45 @@ function StatusCell({ status }: { status: BacktestStatus }) {
       : status === "failed"
         ? "text-[var(--color-red)]"
         : "text-[var(--color-primary)]";
-  const Icon = status === "done" ? Check : status === "failed" ? AlertTriangle : null;
+  const Icon = status === "done" ? null : status === "failed" ? CircleStop : Activity;
   return (
     <span className={`inline-flex items-center gap-1 text-[12px] font-semibold ${tone}`}>
-      {Icon ? (
-        <Icon aria-hidden="true" className="h-3.5 w-3.5" />
-      ) : (
-        <span aria-hidden="true" className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-current motion-reduce:animate-none" />
-      )}
+      {Icon ? <Icon aria-hidden="true" className="h-3.5 w-3.5" /> : <span aria-hidden="true">✓</span>}
       {BACKTEST_STATUS_LABEL[status]}
     </span>
   );
 }
 
-/** Net P&L with its sign and a direction arrow, and the percent beside it. */
-function PnlCell({ run }: { run: BacktestRun }) {
-  if (run.netPnl === null) {
-    return <span className="text-[var(--color-text-muted)]">—</span>;
-  }
+/** Net P&L with its sign and the percent underneath, or a dash while running. */
+function PnlCell({ run, align = "end" }: { run: BacktestRun; align?: "end" | "start" }) {
+  if (run.netPnl === null) return <span className="text-[var(--color-text-muted)]">—</span>;
   const up = run.netPnl > 0;
-  const flat = run.netPnl === 0;
   return (
-    <span className="inline-flex flex-col items-end">
+    <span className={`inline-flex flex-col ${align === "end" ? "items-end text-right" : "items-start"}`}>
       <span
-        className={`inline-flex items-center gap-0.5 font-semibold tabular-nums ${
-          flat ? "text-[var(--color-text)]" : up ? "text-[var(--color-green-strong)]" : "text-[var(--color-red)]"
+        className={`font-semibold tabular-nums ${
+          run.netPnl === 0
+            ? "text-[var(--color-text)]"
+            : up
+              ? "text-[var(--color-green-strong)]"
+              : "text-[var(--color-red)]"
         }`}
       >
-        {flat ? null : up ? (
-          <TrendingUp aria-hidden="true" className="h-3.5 w-3.5" />
-        ) : (
-          <TrendingDown aria-hidden="true" className="h-3.5 w-3.5" />
-        )}
+        {up ? "▲ " : run.netPnl < 0 ? "▼ " : ""}
         {formatSignedUsd(run.netPnl)}
       </span>
       <span className="text-[11px] tabular-nums text-[var(--color-text-muted)]">{formatSignedPct(run.netPct)}</span>
     </span>
   );
+}
+
+/** The one-line summary a bot's row carries whether it is open or closed. */
+function botSummary(runs: readonly BacktestRun[]): string {
+  const latest = runs[runs.length - 1];
+  const best = bestRun(runs);
+  const count = `${runs.length} run${runs.length === 1 ? "" : "s"}`;
+  const bestText = best && (best.netPnl ?? 0) > 0 ? `best ${formatSignedUsd(best.netPnl ?? 0)}` : "no profitable run yet";
+  return `${count} · latest ${BACKTEST_STATUS_LABEL[latest.status]} · ${bestText}`;
 }
 
 export function BacktestRuns({
@@ -95,28 +109,34 @@ export function BacktestRuns({
 }: {
   /** The Design table's rows: a run is only listed for a bot that is there. */
   rows: readonly Project[];
-  /** Open one bot at a stage of the lifecycle (Backtest). */
+  /** Open one bot at a stage of the lifecycle (Backtest, Dry Run). */
   onOpenAt: (row: Project, stage: StageId) => void;
 }) {
-  const [runs, setRuns] = useState<BacktestRun[]>(() => [...BACKTEST_RUNS]);
+  const [runs] = useState<BacktestRun[]>(() => [...BACKTEST_RUNS]);
+  // Open on load: every bot with a run still going, because that is the one an
+  // operator is watching. Everything else stays closed until asked.
+  const [openBots, setOpenBots] = useState<Record<string, boolean>>(() => {
+    const open: Record<string, boolean> = {};
+    for (const run of BACKTEST_RUNS) {
+      if (run.status === "running") open[run.bot] = true;
+    }
+    return open;
+  });
   const [status, setStatus] = useState("");
 
-  const byName = new Map(rows.map((row) => [row.name, row]));
-  const order = new Map(rows.map((row, index) => [row.name, index]));
-  const shown = runs
-    .filter((run) => byName.has(run.bot))
-    .sort((a, b) => (order.get(a.bot) ?? 0) - (order.get(b.bot) ?? 0));
+  const groups = rows
+    .map((row) => ({
+      row,
+      runs: runs.filter((run) => run.bot === row.name).sort((a, b) => a.run - b.run),
+    }))
+    .filter((group) => group.runs.length > 0);
 
-  const rerun = (run: BacktestRun) => {
-    setRuns((current) =>
-      current.map((item) =>
-        item.id === run.id
-          ? { ...item, status: "running", sharpe: null, note: "Re-run started, sample only" }
-          : item,
-      ),
-    );
-    setStatus(`Re-running the backtest for ${run.bot} (sample)`);
-  };
+  const isOpen = (bot: string) => openBots[bot] === true;
+  const anyOpen = groups.some((group) => isOpen(group.row.name));
+  const toggle = (bot: string) => setOpenBots((current) => ({ ...current, [bot]: !current[bot] }));
+
+  const toDryRun = (bot: string, run: number) =>
+    setStatus(`Run ${run} of ${bot} accepted, opening Dry Run (sample)`);
 
   return (
     <section aria-labelledby="backtest-heading" className="mt-7 min-w-0">
@@ -131,16 +151,13 @@ export function BacktestRuns({
             <Badge tone="primary">Sample data</Badge>
           </h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
-            One run per bot on past candles, before any paper session: what the design would have done, after
-            costs.
+            One row per bot. Open a bot to see its runs on past candles, then open one again or send the run you
+            accept on to Dry Run.
           </p>
         </div>
-        {shown.length > 0 && (
-          <p className="text-[11.5px] text-[var(--color-text-muted)]">{runsSummary(shown)}</p>
-        )}
       </div>
 
-      {shown.length === 0 ? (
+      {groups.length === 0 ? (
         <Card className="mt-3">
           <p className="text-[13px] text-[var(--color-text)]">No backtests yet.</p>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
@@ -151,175 +168,260 @@ export function BacktestRuns({
       ) : (
         <>
           <div className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] sm:block">
-            <table className="w-full min-w-[860px] border-collapse">
+            <table className="w-full min-w-[880px] border-collapse">
               <caption className="sr-only">
-                One backtest run per bot: status, the period and venue it assumed, its net profit and loss,
-                drawdown, Sharpe and fills, with Open and Re-run for each row.
+                Backtests grouped by bot. One row per bot; its runs are listed under it. Each run row carries its
+                status, the period and venue it assumed, its figures, and Open and Dry Run.
               </caption>
               <thead>
                 <tr className="border-b border-[var(--color-border)]">
                   <th scope="col" className={`${TH} sticky left-0 z-10 bg-[var(--color-surface)]`}>
-                    Bot
+                    Bot / run
                   </th>
-                  <th scope="col" className={TH}>
-                    Status
-                  </th>
-                  <th scope="col" className={TH}>
-                    Period
-                  </th>
-                  <th scope="col" className={TH}>
-                    Venue
-                  </th>
-                  <th scope="col" className={`${TH} text-right`}>
-                    Net P&amp;L
-                  </th>
-                  <th scope="col" className={`${TH} text-right`}>
-                    Max DD
-                  </th>
-                  <th scope="col" className={`${TH} text-right`}>
-                    Sharpe
-                  </th>
-                  <th scope="col" className={`${TH} text-right`}>
-                    Fills
-                  </th>
-                  <th scope="col" className={`${TH} text-center`}>
-                    Actions
-                  </th>
+                  {anyOpen && (
+                    <>
+                      <th scope="col" className={TH}>
+                        Status
+                      </th>
+                      <th scope="col" className={TH}>
+                        Period
+                      </th>
+                      <th scope="col" className={TH}>
+                        Venue
+                      </th>
+                      <th scope="col" className={`${TH} text-right`}>
+                        Net P&amp;L
+                      </th>
+                      <th scope="col" className={`${TH} text-right`}>
+                        Max DD
+                      </th>
+                      <th scope="col" className={`${TH} text-right`}>
+                        Sharpe
+                      </th>
+                      <th scope="col" className={`${TH} text-right`}>
+                        Fills
+                      </th>
+                      <th scope="col" className={`${TH} text-center`}>
+                        Actions
+                      </th>
+                    </>
+                  )}
                 </tr>
               </thead>
-              <tbody>
-                {shown.map((run) => {
-                  const row = byName.get(run.bot)!;
-                  const good = runIsGood(run);
-                  return (
+              {groups.map(({ row, runs: botRuns }) => {
+                const open = isOpen(row.name);
+                const id = groupId(row.name);
+                const best = bestRun(botRuns);
+                return (
+                  <tbody key={row.id} id={id}>
+                    {/* The bot's own row: a name that opens its runs, and a
+                        summary. No action buttons here on purpose. */}
                     <tr
-                      key={run.id}
-                      data-backtest-row={run.id}
-                      className="border-b border-[var(--color-border)] last:border-0 align-top"
+                      data-backtest-bot={row.name}
+                      className="border-b border-[var(--color-border)] bg-[var(--color-surface-hover)]/40"
                     >
                       <th
-                        scope="row"
-                        className={`${TD} sticky left-0 z-10 max-w-[200px] whitespace-normal bg-[var(--color-surface)] font-normal`}
+                        scope="colgroup"
+                        colSpan={anyOpen ? RUN_COLUMNS : 1}
+                        className="sticky left-0 z-10 bg-[var(--color-surface)] p-0 text-left"
                       >
-                        <span className="font-semibold">{run.bot}</span>
-                        <span className="mt-0.5 block text-[11px] text-[var(--color-text-muted)]">{run.note}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggle(row.name)}
+                          aria-expanded={open}
+                          aria-controls={id}
+                          className="flex w-full items-center gap-2 px-2 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
+                        >
+                          <ChevronRight
+                            aria-hidden="true"
+                            className={`h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+                          />
+                          <span className="text-[13px] font-semibold text-[var(--color-text)]">{row.name}</span>
+                          <span className="truncate text-[11.5px] text-[var(--color-text-muted)]">
+                            {botSummary(botRuns)}
+                          </span>
+                        </button>
                       </th>
-                      <td className={TD}>
-                        <StatusCell status={run.status} />
-                      </td>
-                      <td className={`${TD} whitespace-normal`}>{run.period}</td>
-                      <td className={`${TD} whitespace-normal`}>{run.venue}</td>
-                      <td className={`${TD} text-right`}>
-                        <span className="inline-flex items-center justify-end gap-1.5">
-                          <PnlCell run={run} />
-                          {good && <Badge tone="success">Ready</Badge>}
-                        </span>
-                      </td>
-                      <td className={`${TD} text-right tabular-nums`}>
-                        {run.maxDdPct === null ? "—" : `${run.maxDdPct.toFixed(1)}%`}
-                      </td>
-                      <td className={`${TD} text-right tabular-nums`}>
-                        {run.sharpe === null ? (
-                          <span className="text-[var(--color-text-muted)]">—</span>
-                        ) : (
-                          run.sharpe.toFixed(1)
-                        )}
-                      </td>
-                      <td className={`${TD} text-right tabular-nums`}>
-                        {run.trades === null ? "—" : run.trades.toLocaleString("en-US")}
-                      </td>
-                      <td className={`${TD} px-1 text-center`}>
-                        <span className="inline-flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => onOpenAt(row, "backtest")}
-                            aria-label={`Open ${run.bot} at the Backtest stage`}
-                            title="Open the Backtest stage"
-                            className={ICON_BUTTON}
-                          >
-                            <Play aria-hidden="true" className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => rerun(run)}
-                            aria-label={`Re-run the backtest for ${run.bot}`}
-                            title="Re-run"
-                            disabled={run.status === "running"}
-                            className={`${ICON_BUTTON} disabled:cursor-not-allowed disabled:opacity-40`}
-                          >
-                            <RotateCcw aria-hidden="true" className="h-4 w-4" />
-                          </button>
-                        </span>
-                      </td>
                     </tr>
-                  );
-                })}
-              </tbody>
+                    {open &&
+                      botRuns.map((run) => {
+                        const isBest = !!best && best.id === run.id && botRuns.length > 1 && (best.netPnl ?? 0) > 0;
+                        return (
+                          <tr
+                            key={run.id}
+                            data-run-row={run.id}
+                            className="border-b border-[var(--color-border)] align-top last:border-0"
+                          >
+                            <th
+                              scope="row"
+                              className={`${TD} sticky left-0 z-10 max-w-[260px] whitespace-normal bg-[var(--color-surface)] pl-7 font-normal`}
+                            >
+                              <span className="text-[12px] font-semibold text-[var(--color-text)]">Run {run.run}</span>
+                              {isBest && (
+                                <Badge tone="success" className="ml-1.5 align-middle">
+                                  best
+                                </Badge>
+                              )}
+                              <span className="mt-0.5 block text-[11px] text-[var(--color-text-muted)]">
+                                <span className="mr-1 font-semibold uppercase tracking-wide text-[10px]">
+                                  {run.tag}
+                                </span>
+                                {run.note}
+                              </span>
+                            </th>
+                            <td className={TD}>
+                              <StatusCell status={run.status} />
+                            </td>
+                            <td className={`${TD} whitespace-normal`}>{run.period}</td>
+                            <td className={`${TD} whitespace-normal`}>{run.venue}</td>
+                            <td className={`${TD} text-right`}>
+                              <PnlCell run={run} />
+                            </td>
+                            <td className={`${TD} text-right tabular-nums`}>
+                              {run.maxDdPct === null ? "—" : `${run.maxDdPct.toFixed(1)}%`}
+                            </td>
+                            <td className={`${TD} text-right tabular-nums`}>
+                              {run.sharpe === null ? (
+                                <span className="text-[var(--color-text-muted)]">—</span>
+                              ) : (
+                                run.sharpe.toFixed(1)
+                              )}
+                            </td>
+                            <td className={`${TD} text-right tabular-nums`}>
+                              {run.trades === null ? "—" : run.trades.toLocaleString("en-US")}
+                            </td>
+                            <td className={`${TD} px-1 text-center`}>
+                              <span className="inline-flex items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="soft"
+                                  onClick={() => {
+                                    toDryRun(run.bot, run.run);
+                                    onOpenAt(row, "dry-run");
+                                  }}
+                                  aria-label={`Send run ${run.run} of ${run.bot} to Dry Run`}
+                                  title="Send this run on to Dry Run"
+                                >
+                                  <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
+                                  Dry Run
+                                </Button>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenAt(row, "backtest")}
+                                  aria-label={`Open the Backtest stage for ${run.bot}`}
+                                  title="Open the Backtest stage"
+                                  className={ICON_BUTTON}
+                                >
+                                  <Play aria-hidden="true" className="h-4 w-4" />
+                                </button>
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                );
+              })}
             </table>
           </div>
 
-          {/* Below `sm` a run is a card: bot and status, the conditions, then
-              the two figures that decide whether to run it again. */}
+          {/* Below `sm` the table would need a sideways scroll for what matters,
+              so a bot is a card that opens into its runs. */}
           <ul className="mt-3 space-y-2 sm:hidden">
-            {shown.map((run) => {
-              const row = byName.get(run.bot)!;
-              const good = runIsGood(run);
+            {groups.map(({ row, runs: botRuns }) => {
+              const open = isOpen(row.name);
+              const id = `${groupId(row.name)}-cards`;
+              const best = bestRun(botRuns);
               return (
-                <li
-                  key={run.id}
-                  data-backtest-card={run.id}
-                  className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold text-[var(--color-text)]">{run.bot}</p>
-                      <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">{run.period}</p>
-                    </div>
-                    <StatusCell status={run.status} />
-                  </div>
-                  <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-                    {run.venue}
-                    <span className="mx-1" aria-hidden="true">
-                      ·
+                <li key={row.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
+                  <button
+                    type="button"
+                    onClick={() => toggle(row.name)}
+                    aria-expanded={open}
+                    aria-controls={id}
+                    className="flex w-full items-start gap-2 p-3 text-left focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
+                  >
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={`mt-0.5 h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] font-semibold text-[var(--color-text)]">
+                        {row.name}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-[var(--color-text-muted)]">
+                        {botSummary(botRuns)}
+                      </span>
                     </span>
-                    {run.note}
-                  </p>
-                  <div className="mt-2 flex items-end justify-between gap-2">
-                    <div>
-                      <PnlCell run={run} />
-                      <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                        {run.maxDdPct === null ? "no drawdown yet" : `${run.maxDdPct.toFixed(1)}% max DD`}
-                        {run.sharpe === null ? "" : ` · Sharpe ${run.sharpe.toFixed(1)}`}
-                        {run.trades === null ? "" : ` · ${run.trades.toLocaleString("en-US")} fills`}
-                      </p>
-                      {good && (
-                        <Badge tone="success" className="mt-1">
-                          Ready
-                        </Badge>
-                      )}
-                    </div>
-                    <span className="inline-flex shrink-0 items-center gap-1">
-                      <Button
-                        size="sm"
-                        variant="soft"
-                        onClick={() => onOpenAt(row, "backtest")}
-                        aria-label={`Open ${run.bot} at the Backtest stage`}
-                      >
-                        <Play aria-hidden="true" className="h-3.5 w-3.5" />
-                        Open
-                      </Button>
-                      <button
-                        type="button"
-                        onClick={() => rerun(run)}
-                        aria-label={`Re-run the backtest for ${run.bot}`}
-                        title="Re-run"
-                        disabled={run.status === "running"}
-                        className={`${ICON_BUTTON} disabled:cursor-not-allowed disabled:opacity-40`}
-                      >
-                        <RotateCcw aria-hidden="true" className="h-4 w-4" />
-                      </button>
-                    </span>
-                  </div>
+                  </button>
+                  {open && (
+                    <ul id={id} className="space-y-2 border-t border-[var(--color-border)] p-2">
+                      {botRuns.map((run) => {
+                        const isBest = !!best && best.id === run.id && botRuns.length > 1 && (best.netPnl ?? 0) > 0;
+                        return (
+                          <li
+                            key={run.id}
+                            data-run-card={run.id}
+                            className="rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] p-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                                  Run {run.run}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+                                  {run.period} · {run.venue}
+                                </p>
+                              </div>
+                              <StatusCell status={run.status} />
+                            </div>
+                            <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+                              <span className="mr-1 font-semibold uppercase tracking-wide text-[10px]">{run.tag}</span>
+                              {run.note}
+                            </p>
+                            <div className="mt-2 flex items-end justify-between gap-2">
+                              <div>
+                                <PnlCell run={run} align="start" />
+                                <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+                                  {run.maxDdPct === null ? "no drawdown yet" : `${run.maxDdPct.toFixed(1)}% max DD`}
+                                  {run.sharpe === null ? "" : ` · Sharpe ${run.sharpe.toFixed(1)}`}
+                                  {run.trades === null ? "" : ` · ${run.trades.toLocaleString("en-US")} fills`}
+                                </p>
+                                {isBest && (
+                                  <Badge tone="success" className="mt-1">
+                                    best
+                                  </Badge>
+                                )}
+                              </div>
+                              <span className="inline-flex shrink-0 items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="soft"
+                                  onClick={() => {
+                                    toDryRun(run.bot, run.run);
+                                    onOpenAt(row, "dry-run");
+                                  }}
+                                  aria-label={`Send run ${run.run} of ${run.bot} to Dry Run`}
+                                >
+                                  <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
+                                  Dry Run
+                                </Button>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenAt(row, "backtest")}
+                                  aria-label={`Open the Backtest stage for ${run.bot}`}
+                                  title="Open the Backtest stage"
+                                  className={ICON_BUTTON}
+                                >
+                                  <Play aria-hidden="true" className="h-4 w-4" />
+                                </button>
+                              </span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </li>
               );
             })}

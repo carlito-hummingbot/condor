@@ -1,9 +1,10 @@
 /**
- * Build > Bots: the Backtest table between Design and Dry Run.
+ * Build > Bots: the Backtest table, built like Dry Run's.
  *
- * Pinned here: one row per backtested bot with its conditions and figures,
- * status in words, the Ready hint only where it is earned, Open landing on the
- * Backtest stage, and Re-run marking the row as running (sample only).
+ * Pinned here: one row per bot that opens into its runs, only the Bot / run
+ * column while every bot is closed (the other headers leave the DOM), the full
+ * set back when any bot opens, figures and actions on the run rows rather than
+ * the bot row, and Dry Run carrying an accepted run on to the next stage.
  *
  * @vitest-environment jsdom
  */
@@ -15,13 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BacktestRuns } from "./BacktestRuns";
 import { emptyDraft } from "./draftStore";
 import { projectList } from "./projectModel";
-import {
-  BACKTEST_RUNS,
-  formatSignedPct,
-  formatSignedUsd,
-  runIsGood,
-  runsSummary,
-} from "./sample/backtestRuns";
+import { BACKTEST_RUNS, bestRun, formatSignedPct, formatSignedUsd } from "./sample/backtestRuns";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -39,15 +34,26 @@ function draw(onOpenAt = vi.fn()) {
   return onOpenAt;
 }
 
-const text = () => container.textContent ?? "";
+const headers = () => [...container.querySelectorAll("thead th")].map((th) => th.textContent?.trim());
+const botRow = (name: string) => container.querySelector(`tr[data-backtest-bot="${name}"]`) as HTMLElement | null;
+const botToggle = (name: string) => botRow(name)?.querySelector("button") as HTMLButtonElement;
+const runRow = (id: string) => container.querySelector(`tr[data-run-row="${id}"]`) as HTMLElement | null;
 const buttons = () => [...container.querySelectorAll("button")] as HTMLButtonElement[];
 const byLabel = (label: string) => buttons().find((b) => b.getAttribute("aria-label") === label);
-const rowOf = (id: string) => container.querySelector(`tr[data-backtest-row="${id}"]`) as HTMLElement | null;
+const text = () => container.textContent ?? "";
 
 async function click(el: Element | null | undefined) {
   await act(async () => {
     (el as HTMLElement).click();
   });
+}
+
+/** Close every bot that is open on load, so the table is in its one-column state. */
+async function closeAll() {
+  for (const row of rows) {
+    const toggle = botToggle(row.name);
+    if (toggle?.getAttribute("aria-expanded") === "true") await click(toggle);
+  }
 }
 
 beforeEach(() => {
@@ -64,76 +70,131 @@ afterEach(() => {
   container.remove();
 });
 
-describe("the backtest table", () => {
-  it("has its own heading, a sample label and a summary", () => {
+describe("the backtest accordion", () => {
+  it("has one row per backtested bot, not one per run", () => {
     draw();
-    expect(container.querySelector("h2#backtest-heading")?.textContent).toContain("Backtest");
-    expect(text()).toContain("Sample data");
-    expect(text()).toContain(runsSummary(BACKTEST_RUNS));
-    expect(container.querySelector("table caption")?.textContent).toContain("One backtest run per bot");
+    const bots = [...container.querySelectorAll("tr[data-backtest-bot]")].map((tr) => tr.getAttribute("data-backtest-bot"));
+    expect(bots).toEqual(["Stable Churn v1", "Funding Basis v2", "Range Grid v3", "Cross-Venue Arb v1"]);
+    // A bot row carries no action buttons, only its toggle.
+    const churn = botRow("Stable Churn v1")!;
+    expect(churn.querySelectorAll("button")).toHaveLength(1);
+    expect(churn.textContent).toContain("3 runs");
   });
 
-  it("shows one row per backtested bot with its conditions and figures", () => {
+  it("opens a bot into its several runs, newest last", async () => {
     draw();
-    const churn = rowOf("bt-churn")!;
-    expect(churn.textContent).toContain("Stable Churn v1");
-    expect(churn.textContent).toContain("Done");
-    expect(churn.textContent).toContain("90 days");
-    expect(churn.textContent).toContain("Binance · USDC-USDT");
-    expect(churn.textContent).toContain(formatSignedUsd(1240.5));
-    expect(churn.textContent).toContain(formatSignedPct(12.4));
-    expect(churn.textContent).toContain("1.8%");
-    expect(churn.textContent).toContain("2.1");
-    expect(churn.textContent).toContain("12,480");
-
-    // A running run has no Sharpe yet, and says so with a dash rather than a zero.
-    const basis = rowOf("bt-basis")!;
-    expect(basis.textContent).toContain("Running");
-    expect(basis.textContent).toContain("—");
-
-    // A failed run says why in its own line.
-    expect(rowOf("bt-arb")!.textContent).toContain("Failed");
-    expect(rowOf("bt-arb")!.textContent).toContain("three days of candles missing");
+    await click(botToggle("Stable Churn v1"));
+    expect(botToggle("Stable Churn v1").getAttribute("aria-expanded")).toBe("true");
+    const ids = [...container.querySelectorAll("tr[data-run-row]")].map((tr) => tr.getAttribute("data-run-row"));
+    // Funding Basis starts open because its run 2 is still going.
+    expect(ids).toContain("bt-churn-1");
+    expect(ids).toContain("bt-churn-2");
+    expect(ids).toContain("bt-churn-3");
+    const churnIds = ids.filter((id) => id?.startsWith("bt-churn"));
+    expect(churnIds).toEqual(["bt-churn-1", "bt-churn-2", "bt-churn-3"]);
   });
 
-  it("marks Ready only where the run is finished, in profit and inside the guardrail", () => {
+  it("keeps only the Bot / run column while every bot is closed", async () => {
     draw();
-    const ready = [...container.querySelectorAll("tr[data-backtest-row]")].map((tr) => ({
-      id: tr.getAttribute("data-backtest-row"),
-      ready: (tr.textContent ?? "").includes("Ready"),
-    }));
-    const expected = BACKTEST_RUNS.map((run) => ({ id: run.id, ready: runIsGood(run) }));
-    expect(ready).toEqual(expected);
-    // The grid run made the most money but drew down past 5%, so it is not Ready.
-    expect(runIsGood(BACKTEST_RUNS.find((run) => run.id === "bt-grid")!)).toBe(false);
+    await closeAll();
+    expect(headers()).toEqual(["Bot / run"]);
+    expect(container.querySelectorAll("tr[data-run-row]")).toHaveLength(0);
+    // Absent from the DOM, not merely hidden.
+    const head = container.querySelector("thead")!.textContent ?? "";
+    for (const gone of ["Status", "Period", "Venue", "Net P&L", "Max DD", "Sharpe", "Fills", "Actions"]) {
+      expect(head).not.toContain(gone);
+    }
+    const colspan = container.querySelector("tr[data-backtest-bot] th")!.getAttribute("colspan");
+    expect(colspan).toBe("1");
   });
 
-  it("opens a bot at the Backtest stage", async () => {
+  it("brings the full column set back when one bot opens, and again when the last closes", async () => {
+    draw();
+    await closeAll();
+    await click(botToggle("Range Grid v3"));
+    expect(headers()).toEqual([
+      "Bot / run",
+      "Status",
+      "Period",
+      "Venue",
+      "Net P&L",
+      "Max DD",
+      "Sharpe",
+      "Fills",
+      "Actions",
+    ]);
+    expect(container.querySelector("tr[data-backtest-bot] th")!.getAttribute("colspan")).toBe("9");
+    await click(botToggle("Range Grid v3"));
+    expect(headers()).toEqual(["Bot / run"]);
+  });
+
+  it("shows each run's own figures, including a dash where a running run has none", async () => {
+    draw();
+    // Only bots whose runs are showing carry run rows, so open the three bots.
+    await click(botToggle("Stable Churn v1"));
+    await click(botToggle("Cross-Venue Arb v1"));
+    const one = runRow("bt-churn-2")!;
+    expect(one.textContent).toContain("Run 2");
+    expect(one.textContent).toContain("Wider spread");
+    expect(one.textContent).toContain("90d");
+    expect(one.textContent).toContain("Binance · USDC-USDT");
+    expect(one.textContent).toContain(formatSignedUsd(1910.2));
+    expect(one.textContent).toContain(formatSignedPct(19.1));
+    expect(one.textContent).toContain("1.5%");
+    expect(one.textContent).toContain("2.4");
+    expect(one.textContent).toContain("9,140");
+
+    const running = runRow("bt-basis-2")!;
+    expect(running.textContent).toContain("Running");
+    // No Sharpe yet, and the note says the figures are partial.
+    expect(running.textContent).toContain("Half way through");
+
+    const failed = runRow("bt-arb-1")!;
+    expect(failed.textContent).toContain("Failed");
+    expect(failed.textContent).toContain("three days of candles missing");
+  });
+
+  it("marks the best run of a bot that has more than one", async () => {
+    draw();
+    await click(botToggle("Stable Churn v1"));
+    // Scope to this bot's own group: Funding Basis is open too, and its run 1
+    // is the best of its two.
+    const marked = [...container.querySelectorAll('#backtest-runs-stable-churn-v1 tr[data-run-row]')]
+      .filter((tr) => (tr.textContent ?? "").includes("best"))
+      .map((tr) => tr.getAttribute("data-run-row"));
+    // Run 3 made the most money; run 1 is the only other one and is not marked.
+    expect(marked).toEqual(["bt-churn-3"]);
+    expect(bestRun(BACKTEST_RUNS.filter((run) => run.bot === "Stable Churn v1"))!.id).toBe("bt-churn-3");
+  });
+
+  it("sends an accepted run to Dry Run, and offers no re-run on a run row", async () => {
     const onOpenAt = draw();
-    await click(byLabel("Open Stable Churn v1 at the Backtest stage"));
+    await click(botToggle("Range Grid v3"));
+    const send = byLabel("Send run 2 of Range Grid v3 to Dry Run")!;
+    expect(send.textContent).toContain("Dry Run");
+    await click(send);
+    expect(onOpenAt).toHaveBeenCalledWith(expect.objectContaining({ name: "Range Grid v3" }), "dry-run");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Run 2 of Range Grid v3 accepted, opening Dry Run",
+    );
+    // The old Re-run control is gone; Open is still there for the Backtest stage.
+    expect([...container.querySelectorAll("button")].some((b) => /re-run/i.test(b.getAttribute("aria-label") ?? ""))).toBe(false);
+    expect(byLabel("Open the Backtest stage for Range Grid v3")).toBeTruthy();
+  });
+
+  it("opens the Backtest stage for a run's bot", async () => {
+    const onOpenAt = draw();
+    await click(botToggle("Stable Churn v1"));
+    await click(byLabel("Open the Backtest stage for Stable Churn v1"));
     expect(onOpenAt).toHaveBeenCalledWith(expect.objectContaining({ name: "Stable Churn v1" }), "backtest");
   });
 
-  it("re-runs a finished backtest and refuses to re-run one already running", async () => {
-    draw();
-    const rerun = byLabel("Re-run the backtest for Stable Churn v1")!;
-    expect(rerun.disabled).toBe(false);
-    await click(rerun);
-    expect(rowOf("bt-churn")!.textContent).toContain("Running");
-    expect(rowOf("bt-churn")!.textContent).toContain("Re-run started");
-    expect(container.querySelector('[role="status"]')?.textContent).toContain(
-      "Re-running the backtest for Stable Churn v1",
-    );
-    // The button is off while the run is going, so it cannot be stacked twice.
-    expect(byLabel("Re-run the backtest for Stable Churn v1")!.disabled).toBe(true);
-  });
-
-  it("drops the rows of a bot that is no longer in the Design table", () => {
+  it("drops a bot's runs when the bot leaves the Design table", () => {
     act(() => {
       root.render(<BacktestRuns rows={rows.filter((row) => row.name !== "Range Grid v3")} onOpenAt={vi.fn()} />);
     });
-    expect(rowOf("bt-grid")).toBeNull();
-    expect(rowOf("bt-churn")).not.toBeNull();
+    expect(botRow("Range Grid v3")).toBeNull();
+    expect(text()).not.toContain("Deeper grid");
   });
 });
 
@@ -144,6 +205,6 @@ describe("the sample helpers", () => {
     expect(formatSignedUsd(0)).toBe("$0.00");
     expect(formatSignedPct(12.4)).toBe("+12.4%");
     expect(formatSignedPct(-2.1)).toBe("\u22122.1%");
-    expect(formatSignedPct(null)).toBe("—");
+    expect(formatSignedPct(null)).toBe("\u2014");
   });
 });
