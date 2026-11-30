@@ -389,7 +389,7 @@ function LiveBotsPanel() {
     <div className="pt-1">
       <SectionHead
         title="Live bots"
-        hint="Six sample bots running now: three agents and three strategies."
+        hint="These are long-term bots deployed by the Hummingbot team, running to keep testing and improving strategies and agents."
         aside={<SampleBadge />}
       />
       <section aria-label="Live bots" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
@@ -436,6 +436,9 @@ function LiveAgentCard({ item }: { item: LiveNowCard }) {
         </span>
       </div>
       <h3 className="mt-1 text-center text-[19px] font-bold tracking-tight">{item.name}</h3>
+      <p className="mt-0.5 text-center text-[11.5px] font-medium tabular-nums text-[var(--color-text-muted)]">
+        {item.version}
+      </p>
       <div className="mt-2.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pb-3 tabular-nums">
         <div>
           <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">P&amp;L</span>

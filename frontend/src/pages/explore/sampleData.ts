@@ -89,6 +89,8 @@ export interface LiveNowCard {
   volume: string;
   agentStarted: string;
   totalRuntime: string;
+  /** The build this bot runs, shown under its name: vMAJOR.MINOR.PATCH. */
+  version: string;
   /** Seven sample daily P&L dollars, 22–28 Nov, oldest first. A red day or two each. */
   pnlSeries: readonly number[];
 }
@@ -804,6 +806,7 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
     "volume": "$186,420",
     "agentStarted": "25-Nov-26 at 12:55 pm",
     "totalRuntime": "3D 2H 30Mins",
+    "version": "v0.4.0",
     "pnlSeries": [412, 320, 240, -45, 510, 380, 295]
   },
   {
@@ -819,6 +822,7 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
     "volume": "$842,950",
     "agentStarted": "26-Nov-26 at 9:40 am",
     "totalRuntime": "2D 5H 45Mins",
+    "version": "v0.3.2",
     "pnlSeries": [820, 640, -310, 950, 420, 610, -180]
   },
   {
@@ -834,6 +838,7 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
     "volume": "$24,310",
     "agentStarted": "28-Nov-26 at 12:55 pm",
     "totalRuntime": "2H 30Mins",
+    "version": "v0.2.0",
     "pnlSeries": [-60, 180, 240, -35, 310, 150, 280]
   },
   {
@@ -849,6 +854,7 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
     "volume": "$96,240",
     "agentStarted": "27-Nov-26 at 8:05 am",
     "totalRuntime": "1D 7H 20Mins",
+    "version": "v0.1.4",
     "pnlSeries": [228, 340, 290, 160, -70, 410, 260]
   },
   {
@@ -864,6 +870,7 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
     "volume": "$412,780",
     "agentStarted": "26-Nov-26 at 4:30 pm",
     "totalRuntime": "1D 22H 55Mins",
+    "version": "v0.1.1",
     "pnlSeries": [641, 480, 520, -240, 700, 380, -90]
   },
   {
@@ -879,6 +886,7 @@ export const LIVE_NOW: readonly LiveNowCard[] = [
     "volume": "$58,610",
     "agentStarted": "28-Nov-26 at 6:10 am",
     "totalRuntime": "9H 15Mins",
+    "version": "v0.0.1",
     "pnlSeries": [-45, 155, 210, 120, 300, 240, 180]
   }
 ];

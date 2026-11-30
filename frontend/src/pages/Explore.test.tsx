@@ -174,6 +174,34 @@ describe("Explore", () => {
     expect(panel().textContent).not.toContain("Improve");
   });
 
+  it("says the live bots are the team's long-term bots, not a sample of six", async () => {
+    renderAt("/explore?tab=live-bots");
+    await flush();
+    const hint = panel().textContent ?? "";
+    expect(hint).toContain(
+      "These are long-term bots deployed by the Hummingbot team, running to keep testing and improving strategies and agents.",
+    );
+    expect(hint).not.toContain("Six sample bots");
+    // The team reads an em dash as machine-written copy.
+    expect(hint).not.toContain("—");
+  });
+
+  it("shows a different version under each bot's name", async () => {
+    renderAt("/explore?tab=live-bots");
+    await flush();
+    const cards = [...panel().querySelectorAll('section[aria-label="Live bots"] article')] as HTMLElement[];
+    const shown = cards.map((card) => {
+      const name = card.querySelector("h3") as HTMLElement;
+      const version = name.nextElementSibling as HTMLElement;
+      expect(version.tagName).toBe("P");
+      expect(version.className).toContain("text-[var(--color-text-muted)]");
+      return version.textContent?.trim();
+    });
+    expect(shown).toEqual(LIVE_NOW.map((item) => item.version));
+    expect(new Set(shown).size).toBe(LIVE_NOW.length);
+    for (const version of shown) expect(version).toMatch(/^v\d+\.\d+\.\d+$/);
+  });
+
   it("draws green and red P&L bars with a zero line and the seven day labels", async () => {
     renderAt("/explore?tab=live-bots");
     await flush();
