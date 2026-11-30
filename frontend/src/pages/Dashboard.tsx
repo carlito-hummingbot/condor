@@ -177,8 +177,10 @@ export function Dashboard() {
   const tab: DashboardTab = DASHBOARD_TABS.some((t) => t.id === raw) ? (raw as DashboardTab) : "dashboard";
   const select = (id: string) => {
     // The edit panel belongs to the Dashboard tab, so choosing another tab
-    // closes it; leaving the page unmounts both.
+    // closes it and drops any layout it was previewing; leaving the page
+    // unmounts both.
     setEditing(false);
+    setPreviewStyle(null);
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("tab", id);
@@ -228,6 +230,16 @@ export function Dashboard() {
   const [editing, setEditing] = useState(false);
   const pencil = useRef<HTMLButtonElement>(null);
   const editPanelId = "dashboard-edit-panel";
+  // A layout the panel is showing before it is saved: the page draws it at once,
+  // nothing is written, and closing the panel without Save puts the saved one
+  // back. Only the layout previews; the other fields wait for Save.
+  const [previewStyle, setPreviewStyle] = useState<DashboardStyle | null>(null);
+  const shownStyle = previewStyle ?? style;
+  const closePanel = (discardPreview: boolean) => {
+    if (discardPreview) setPreviewStyle(null);
+    setEditing(false);
+    pencil.current?.focus();
+  };
   const shownTitle = header.title.trim() || heading;
   const shownName = header.name.trim() || name;
   const { funds, pnl, meter, btc } = SAMPLE;
@@ -282,8 +294,9 @@ export function Dashboard() {
         defaultName={name}
         onSave={saveDashboard}
         onReset={resetDashboard}
-        onClose={() => setEditing(false)}
-        returnFocusTo={pencil}
+        onPreview={setPreviewStyle}
+        onSaved={() => closePanel(false)}
+        onClose={() => closePanel(true)}
       />
     )}
 
@@ -292,7 +305,7 @@ export function Dashboard() {
         editing ? "flex-1 overflow-y-auto" : "mx-auto w-full max-w-[1400px]"
       }`}
     >
-      {style === "dashboard-2" ? (
+      {shownStyle === "dashboard-2" ? (
         /* Dashboard 2 centres the header: the circle with a picture and, to its
            right, the title and the welcome line centred under it. */
         <header data-layout="centered" className="mt-1 flex flex-col items-center gap-2">
@@ -325,7 +338,7 @@ export function Dashboard() {
       <div className="mt-4 flex items-center gap-2.5">
         {/* Dashboard 2 centres the tabs in the space they have; the time and the
             pencil stay at the row's right end in both layouts. */}
-        <div className={`min-w-0 flex-1 ${style === "dashboard-2" ? "flex justify-center" : ""}`}>
+        <div className={`min-w-0 flex-1 ${shownStyle === "dashboard-2" ? "flex justify-center" : ""}`}>
           <PageNav
             label="Dashboard sections"
             idPrefix="dashboard"
@@ -396,7 +409,7 @@ export function Dashboard() {
             Today <Money>{signed(pnl.today)}</Money> (+{pnl.todayPct.toFixed(1)}%)
           </div>
         </Card>
-        {style === "dashboard-1" && (
+        {shownStyle === "dashboard-1" && (
         <Card title="BTC Meter">
           <div className="-mt-1 flex flex-col items-center">
             <Gauge value={meter.value} />
@@ -408,7 +421,7 @@ export function Dashboard() {
           <SnapshotNote source={BTC_SNAPSHOT.meter.source} />
         </Card>
         )}
-        {style === "dashboard-1" && (
+        {shownStyle === "dashboard-1" && (
         <Card title="BTC Price Timeframes">
           <div className="text-[30px] font-bold leading-tight tracking-tight">{usd(btc.price)}</div>
           <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1.5">
@@ -431,7 +444,7 @@ export function Dashboard() {
 
         {/* Dashboard 2 puts the hourly bars where the BTC cards were, wide
             enough to read, and keeps the two P&L totals beside them. */}
-        {style === "dashboard-2" && (
+        {shownStyle === "dashboard-2" && (
           <Card title="Hourly P&L (Combined)" className="sm:col-span-2">
             <BarChart
               values={SAMPLE.hourly}
@@ -444,7 +457,7 @@ export function Dashboard() {
         )}
       </section>
 
-      {style === "dashboard-1" && (
+      {shownStyle === "dashboard-1" && (
       <>
       <section aria-label="P&L charts" className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
         <Card title="Daily P&L (Combined)">

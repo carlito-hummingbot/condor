@@ -279,35 +279,114 @@ describe("Dashboard", () => {
     expect(last.textContent).toContain("Sample only");
   });
 
-  it("saves the layout with the header, and drops the rest of Dashboard 1", async () => {
+  it("previews a layout on click, and only Save writes it and closes", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
     expect(container.textContent).toContain("BTC Meter");
-    expect(container.textContent).toContain("BTC Price Timeframes");
-    expect(container.textContent).toContain("Daily P&L (Combined)");
-    expect(container.textContent).toContain("BTC hourly");
     expect(container.textContent).toContain("Top News");
 
-    // Choosing a layout waits for Save: the click alone changes nothing.
-    await openPanel();
-    const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
-    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
-    expect(container.textContent).toContain("BTC Meter");
-    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+    const panel = await openPanel();
+    const styles = () =>
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')];
 
+    // Dashboard 2 shows at once, with nothing written.
+    await tap(styles()[1]);
     expect(container.textContent).not.toContain("BTC Meter");
-    expect(container.textContent).not.toContain("BTC Price Timeframes");
-    expect(container.textContent).not.toContain("Daily P&L (Combined)");
-    expect(container.textContent).not.toContain("BTC hourly");
-    expect(container.textContent).not.toContain("Top News");
-    const summary = container.querySelector('section[aria-label="Summary"]')!;
-    expect(summary.textContent).toContain("Hourly P&L (Combined)");
-    expect(summary.textContent).toContain("Combined Funds");
-    expect(summary.textContent).toContain("Combined P&L");
-    expect(container.textContent).toContain("Stable Churn");
-    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).not.toBeNull();
+    expect(container.querySelector("header[data-layout='centered']")).not.toBeNull();
+    expect(container.querySelector('section[aria-label="Summary"]')?.textContent).toContain(
+      "Hourly P&L (Combined)",
+    );
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBeNull();
+
+    // Back to Dashboard 1, then to 2 again: it switches as often as it is clicked.
+    await tap(styles()[0]);
+    expect(container.textContent).toContain("BTC Meter");
+    expect(container.querySelector("header[data-layout='left']")).not.toBeNull();
+    await tap(styles()[1]);
+    expect(container.textContent).not.toContain("BTC Meter");
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBeNull();
+
+    // Save keeps it and closes.
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
     expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-2");
+    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).toBeNull();
+    expect(container.textContent).not.toContain("BTC Meter");
+    expect(container.textContent).toContain("Stable Churn");
+    expect(document.activeElement).toBe(container.querySelector('button[aria-label="Edit dashboard"]'));
+  });
+
+  it("drops the preview on Cancel, on the X and on Escape, and writes nothing", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const preview = async () => {
+      const panel = await openPanel();
+      await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+      expect(container.textContent).not.toContain("BTC Meter");
+      return panel;
+    };
+    const press = async (label: string) => {
+      const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
+      await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === label));
+    };
+
+    // Cancel
+    await preview();
+    await press("Cancel");
+    expect(container.textContent).toContain("BTC Meter");
+    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).toBeNull();
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('button[aria-label="Edit dashboard"]'));
+
+    // the X
+    await preview();
+    await tap(container.querySelector('button[aria-label="Close edit panel"]'));
+    expect(container.textContent).toContain("BTC Meter");
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBeNull();
+
+    // Escape
+    await preview();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.textContent).toContain("BTC Meter");
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBeNull();
+  });
+
+  it("shows the saved layout after a preview-only session, and Reset returns the preview", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    // Preview Dashboard 2, then close without saving.
+    const panel = await openPanel();
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel"));
+    expect(container.textContent).toContain("BTC Meter");
+
+    // A fresh draw shows the saved Dashboard 1, not the preview.
+    await act(async () => {
+      root.unmount();
+      container.remove();
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect(container.querySelector("header[data-layout='left']")).not.toBeNull();
+    expect(container.textContent).toContain("BTC Meter");
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBeNull();
+
+    // Reset during a preview puts the preview back to Dashboard 1 and keeps the panel.
+    const again = await openPanel();
+    await tap([...again.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    expect(container.textContent).not.toContain("BTC Meter");
+    await tap([...again.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Reset"));
+    expect(container.textContent).toContain("BTC Meter");
+    expect(container.querySelector('aside[aria-label="Edit dashboard"]')).not.toBeNull();
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-1");
   });
 
   it("shows the same circle in both styles, left aligned in one and centred in the other", async () => {

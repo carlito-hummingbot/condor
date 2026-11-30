@@ -61,11 +61,13 @@ export function DashboardEditor({
   defaultName,
   onSave,
   onReset,
+  onPreview,
+  onSaved,
   onClose,
-  returnFocusTo,
 }: {
   /** The id the pencil's aria-controls points at. */
   id: string;
+  /** The layout the page is showing, preview included. */
   style: DashboardStyle;
   edits: HeaderEdits;
   hideBalances: boolean;
@@ -75,15 +77,17 @@ export function DashboardEditor({
   /** False when the browser refused to store it; the panel says so. */
   onSave: (next: DashboardDraft) => boolean;
   onReset: () => void;
+  /** Show a layout on the page before it is saved. */
+  onPreview: (style: DashboardStyle) => void;
+  /** Save worked: close the panel and keep what it wrote. */
+  onSaved: () => void;
+  /** Close and put the saved layout back. */
   onClose: () => void;
-  /** The pencil, to focus again when the panel closes. */
-  returnFocusTo: React.RefObject<HTMLButtonElement | null>;
 }) {
   const [draftStyle, setDraftStyle] = useState<DashboardStyle>(style);
   const [draft, setDraft] = useState<HeaderEdits>(edits);
   const [draftHidden, setDraftHidden] = useState(hideBalances);
   const [message, setMessage] = useState("");
-  const [saved, setSaved] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const accountId = useId();
@@ -100,10 +104,8 @@ export function DashboardEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const close = () => {
-    onClose();
-    returnFocusTo.current?.focus();
-  };
+  // Cancel, the X and Escape all mean the same: keep nothing, put the page back.
+  const close = () => onClose();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -118,7 +120,6 @@ export function DashboardEditor({
 
   const set = (patch: Partial<HeaderEdits>) => {
     setMessage("");
-    setSaved(false);
     setDraft((d) => ({ ...d, ...patch }));
   };
 
@@ -131,7 +132,6 @@ export function DashboardEditor({
     try {
       const image = await shrinkAvatar(file);
       setMessage("");
-      setSaved(false);
       setDraft((d) => ({ ...d, avatarImage: image, showAvatar: true }));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : AVATAR_READ_ERROR);
@@ -144,16 +144,21 @@ export function DashboardEditor({
       edits: { ...draft, title: draft.title.trim(), name: draft.name.trim() },
       hideBalances: draftHidden,
     });
-    setMessage(stored ? "" : "This browser would not store it. Try a smaller picture.");
-    setSaved(stored);
+    if (stored) {
+      onSaved();
+      return;
+    }
+    setMessage("This browser would not store it. Try a smaller picture.");
   };
 
+  // Reset puts the page back to its defaults, preview included, and leaves the
+  // privacy choice alone.
   const reset = () => {
     onReset();
     setDraftStyle("dashboard-1");
+    onPreview("dashboard-1");
     setDraft({ showAvatar: true, avatarImage: "", title: "", name: "" });
     setMessage("");
-    setSaved(false);
   };
 
   return (
@@ -291,10 +296,7 @@ export function DashboardEditor({
               role="switch"
               aria-checked={draftHidden}
               checked={draftHidden}
-              onChange={(event) => {
-                setDraftHidden(event.target.checked);
-                setSaved(false);
-              }}
+              onChange={(event) => setDraftHidden(event.target.checked)}
               className="h-4 w-4 shrink-0 accent-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none"
             />
             Hide balances
@@ -324,7 +326,7 @@ export function DashboardEditor({
                 aria-checked={option.id === draftStyle}
                 onClick={() => {
                   setDraftStyle(option.id);
-                  setSaved(false);
+                  onPreview(option.id);
                 }}
                 className={`${ROW} ${option.id === draftStyle ? "bg-[var(--color-primary)]/10" : ""}`}
               >
@@ -351,11 +353,13 @@ export function DashboardEditor({
             Reset
           </button>
           <span className="flex items-center gap-2">
-            {saved && (
-              <span role="status" className="text-[11.5px] text-[var(--color-green-strong)]">
-                Saved
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={close}
+              className={`${SMALL} text-[var(--color-text-muted)] hover:text-[var(--color-text)]`}
+            >
+              Cancel
+            </button>
             <button
               type="button"
               onClick={save}
