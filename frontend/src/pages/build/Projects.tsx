@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
+import { BacktestRuns } from "./BacktestRuns";
 import { DeleteBotDialog } from "./DeleteBotDialog";
 import { DryRunSessions } from "./DryRunSessions";
 import { isWorking, phaseOf, type Project } from "./projectModel";
@@ -255,8 +256,9 @@ export function Projects({
         {status}
       </p>
 
-      {/* Below the Bots table: the paper sessions for these bots, each one a
-          row you can open, analyse, or repeat as the next session. */}
+      {/* In stage order: the Design list, then what each bot did on past
+          candles, then its paper sessions on live data. */}
+      <BacktestRuns rows={rows} onOpenAt={onOpenAt} />
       <DryRunSessions rows={rows} onOpenAt={onOpenAt} />
 
       {confirming && (
