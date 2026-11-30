@@ -1108,20 +1108,58 @@ describe("Dashboard", () => {
     expect(page().classList.contains("dash2")).toBe(false);
     const keysBefore = Object.keys(localStorage).sort();
 
+    // Dashboard 1 keeps the app's own page block: capped at 1400 px, no ground.
+    expect(page().className).toContain("max-w-[1400px]");
+    expect(page().hasAttribute("data-dash-frame")).toBe(false);
+
     // Previewing Dashboard 2 from the panel repaints the page, before anything
-    // is saved: the wrapper is there and the style key still reads Dashboard 1.
+    // is saved: the block becomes the ground wrapper that fills the whole page
+    // area, and the style key still reads Dashboard 1.
     await openPanel();
     await tap(pickStyle(1));
     expect(page().classList.contains("dash2")).toBe(true);
+    expect(page().getAttribute("data-dash-frame")).toBe("scroll");
     expect(localStorage.getItem("condor.dashboard.style.v1")).toBeNull();
 
     // Back to Dashboard 1 in the preview, and the palette leaves with it.
     await tap(pickStyle(0));
     expect(page().classList.contains("dash2")).toBe(false);
+    expect(page().hasAttribute("data-dash-frame")).toBe(false);
 
     // Cancelling the panel writes nothing and no key was added for the look.
     await tap(document.querySelector('button[aria-label="Edit dashboard"]'));
     expect(Object.keys(localStorage).sort()).toEqual(keysBefore);
+  });
+
+  it("fills the whole page area with its ground, on a capped block for the content", async () => {
+    // The ground is the page block, not the capped content: on a wide monitor
+    // the block would otherwise stop at 1400 px and leave a strip each side.
+    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const block = container.querySelector("[data-dash-frame='bleed']") as HTMLElement;
+    expect(block).not.toBeNull();
+    expect(block.getAttribute("data-dashboard-style")).toBe("dashboard-2");
+    expect(block.classList.contains("dash2")).toBe(true);
+    // No 1400 px cap on the block itself: the cap lives in its inline padding.
+    expect(block.className).not.toContain("max-w-[1400px]");
+    // The header and the cards still sit inside the same block, one ground only.
+    expect(block.querySelector("header")).not.toBeNull();
+    expect(block.querySelector("[data-dash-card]")).not.toBeNull();
+    expect(container.querySelectorAll("[data-dash-frame]").length).toBe(1);
+
+    // With the panel open the block is the page's own scroller beside the panel,
+    // so it is the scrolling frame, still the only ground.
+    await openPanel();
+    const scroller = container.querySelector("[data-dash-frame='scroll']") as HTMLElement;
+    expect(scroller).not.toBeNull();
+    expect(scroller.className).toContain("overflow-y-auto");
+    expect(container.querySelectorAll("[data-dash-frame]").length).toBe(1);
+
+    // Back in the panel's preview, Dashboard 1 has no ground at all, only the
+    // app's page block.
+    await tap([...document.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][0]);
+    expect(container.querySelector("[data-dash-frame]")).toBeNull();
   });
 
   it("keeps Dashboard 2's look on every one of its tabs", async () => {

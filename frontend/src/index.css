@@ -480,35 +480,40 @@ body {
     linear-gradient(180deg, #0a1128 0%, #0b1730 55%, #0a1226 100%);
   --dash2-wash-size: auto, 48px 48px, 48px 48px, auto;
 
-  /* `flow-root` keeps a child's top margin inside the block, so the block's own
-     box starts where Dashboard 1's does and the ground has no seam at the top. */
-  display: flow-root;
-  position: relative;
-  isolation: isolate;
   color: var(--color-text);
 }
 
-/* The block keeps Dashboard 1's width, and the ground is drawn 24 px past it on
-   every side, so it fills the page's padding without the content moving a pixel.
-   `isolation` keeps that ground behind this page's own content. */
-[data-dash-frame="bleed"]::before {
-  content: "";
-  position: absolute;
-  inset: -24px;
-  z-index: -1;
-  pointer-events: none;
+/* The ground, on whichever block is the page area: it is the block's own
+   background, so it covers the block's whole box and grows with the content,
+   and it is drawn under the cards rather than behind a capped wrapper. */
+[data-dash-frame] {
   background-color: var(--dash2-ground);
   background-image: var(--dash2-wash);
   background-size: var(--dash2-wash-size);
 }
 
-/* Edit panel open: the block is the page's own scroller, already bleeding, and
-   it must not paint under the panel, so it carries the ground itself. */
-[data-dash-frame="scroll"] {
-  background-color: var(--dash2-ground);
-  background-image: var(--dash2-wash);
-  background-size: var(--dash2-wash-size);
+/* Panel closed: the block is the whole page area. It bleeds into the page's
+   24 px of padding on every side and puts that padding back inside, so on a wide
+   monitor the navy reaches the rail and the right edge of the window instead of
+   stopping at the capped content. `min-height` keeps it full height when the page
+   is shorter than the window. The inline padding is 24 px plus whatever centring
+   the capped content needs, which is the box Dashboard 1's content sits in. */
+[data-dash-frame="bleed"] {
+  margin: -24px;
+  padding: 24px;
+  padding-inline: calc(24px + max(0px, (100% - 1400px) / 2));
+  /* Full height when the page is shorter than the window, so a short tab or a
+     tall monitor leaves no app-coloured band under the content. A percentage
+     cannot do this: the block is a flex item, so it has no definite height to
+     measure against. The page area is the window less the 2.5rem top bar, and
+     the block's own border box already includes the padding it bleeds into. */
+  min-height: calc(100vh - 2.5rem);
+  min-height: calc(100dvh - 2.5rem);
 }
+
+/* Panel open: the block is the page's own scroller beside the panel, already
+   bleeding to the rail and the bottom, so it only needs the ground; it must not
+   paint under the panel. */
 
 /* Light mode is a sky at daylight, not a navy left behind: a soft blue ground,
    white cards, the same hairline in the deeper accent so it is still visible. */

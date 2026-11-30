@@ -551,20 +551,26 @@ export function Dashboard() {
 
     {/* Dashboard 2 has a look of its own: `dash2` swaps the custom properties
         the cards, the charts and the tab row already read, so every tab of the
-        page changes together. Only that class is added here, so the block keeps
-        Dashboard 1's exact width and nothing on the page can move; the navy
-        ground is drawn by the class itself, 24 px past the block so it reaches
-        the edges of the page's padding. With the panel open the block is the
-        page's own scroller and already bleeds, so it carries the ground. */}
+        page changes together.
+
+        Its ground is the page area, not the content: the block bleeds into the
+        page's 24 px of padding on every side and puts that padding back inside,
+        so the navy reaches the rail, the right edge and the bottom of the window
+        at any width, however wide the monitor. The content keeps the same 1400 px
+        cap and the same place, from the padding rule, so Dashboard 1 and
+        Dashboard 2 put their cards in exactly the same box. With the panel open
+        the block is the page's own scroller beside the panel and already bleeds,
+        so it carries the ground: it bleeds to the rail, the bottom and the
+        window's right edge, and stops at the panel's side. */}
     <div
       data-dashboard-style={shownStyle}
       data-dash-frame={shownStyle === "dashboard-2" ? (editing ? "scroll" : "bleed") : undefined}
       className={`min-w-0 text-[var(--color-text)] ${
-        editing ? "flex-1 overflow-y-auto" : "mx-auto w-full max-w-[1400px]"
+        editing ? "flex-1 overflow-y-auto" : shownStyle === "dashboard-2" ? "" : "mx-auto w-full max-w-[1400px]"
       } ${
         shownStyle === "dashboard-2"
           ? editing
-            ? "dash2 -mb-6 -ml-6 -mt-6 pb-6 pl-6 pt-6"
+            ? "dash2 -mb-6 -ml-6 -mr-6 -mt-6 pb-6 pl-6 pr-6 pt-6"
             : "dash2"
           : ""
       }`}
