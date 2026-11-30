@@ -315,7 +315,7 @@ export function Dashboard() {
   // the width it takes in the four column grid.
   const cardNodes: Record<string, { span: string; node: ReactNode }> = {
     funds: {
-      span: "xl:col-span-1",
+      span: "basis-full grow sm:basis-[calc(50%-0.4375rem)] xl:basis-[calc(25%-0.65625rem)]",
       node: (
         <Card title="Combined Funds">
           <div className="flex items-end justify-between gap-2">
@@ -339,7 +339,7 @@ export function Dashboard() {
       ),
     },
     pnl: {
-      span: "xl:col-span-1",
+      span: "basis-full grow sm:basis-[calc(50%-0.4375rem)] xl:basis-[calc(25%-0.65625rem)]",
       node: (
         <Card title="Combined P&L">
           <div className="flex items-end justify-between gap-2">
@@ -361,7 +361,7 @@ export function Dashboard() {
       ),
     },
     meter: {
-      span: "xl:col-span-1",
+      span: "basis-full grow sm:basis-[calc(50%-0.4375rem)] xl:basis-[calc(25%-0.65625rem)]",
       node: (
         <Card title="BTC Meter">
           <div className="-mt-1 flex flex-col items-center">
@@ -376,7 +376,7 @@ export function Dashboard() {
       ),
     },
     timeframes: {
-      span: "xl:col-span-1",
+      span: "basis-full grow sm:basis-[calc(50%-0.4375rem)] xl:basis-[calc(25%-0.65625rem)]",
       node: (
         <Card title="BTC Price Timeframes">
           <div className="text-[30px] font-bold leading-tight tracking-tight">{usd(btc.price)}</div>
@@ -399,7 +399,7 @@ export function Dashboard() {
       ),
     },
     daily: {
-      span: "xl:col-span-2",
+      span: "basis-full grow xl:basis-[calc(50%-0.4375rem)]",
       node: (
         <Card title="Daily P&L (Combined)">
           <BarChart
@@ -413,7 +413,7 @@ export function Dashboard() {
       ),
     },
     hourly: {
-      span: "xl:col-span-2",
+      span: "basis-full grow xl:basis-[calc(50%-0.4375rem)]",
       node: (
         <Card title="Hourly P&L (Combined)">
           <BarChart
@@ -427,7 +427,7 @@ export function Dashboard() {
       ),
     },
     "btc-hourly": {
-      span: "xl:col-span-2",
+      span: "basis-full grow xl:basis-[calc(50%-0.4375rem)]",
       node: (
         <Card title="BTC hourly">
           <PriceChart values={btc.hourly} labels={hourLabels(now, btc.hourly.length)} />
@@ -436,7 +436,7 @@ export function Dashboard() {
       ),
     },
     news: {
-      span: "xl:col-span-2",
+      span: "basis-full grow xl:basis-[calc(50%-0.4375rem)]",
       node: (
         <Card title="Top News">
           <ul className="m-0 list-none p-0">
@@ -470,7 +470,7 @@ export function Dashboard() {
       ),
     },
     "live-bots": {
-      span: "xl:col-span-4",
+      span: "basis-full",
       node: (
         <section aria-label="Live bots">
           <h2
@@ -587,7 +587,10 @@ export function Dashboard() {
       <>
       {/* One card map and one grid, so a layout can order the cards and leave
           some out. Each card keeps its own width; the order is the grid's flow. */}
-      <section aria-label="Dashboard cards" className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Flex rows rather than fixed columns: the cards keep their order, and
+          the last card of a row that is not full grows into the space, so hiding
+          or moving a card never leaves a hole. */}
+      <section aria-label="Dashboard cards" className="mt-3 flex flex-wrap items-stretch gap-3.5">
         {shownLayout.order
           .filter((id) => !shownLayout.hidden.includes(id))
           .map((id) => {

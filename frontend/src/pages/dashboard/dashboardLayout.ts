@@ -119,13 +119,17 @@ export function viewForStore(store: LayoutStore, style: DashboardStyle): LayoutV
 
 /** Why a layout name cannot be used, or null when it can. */
 export function nameProblem(
-  name: string,
+  name: unknown,
   style: DashboardStyle,
   store: LayoutStore,
   ignoreId?: string,
 ): string | null {
+  // Anything that is not a real string, and the words a scripted fill tends to
+  // leave behind, are refused as if the field were empty.
+  if (typeof name !== "string") return "Give the layout a name.";
   const trimmed = name.trim();
   if (!trimmed) return "Give the layout a name.";
+  if (trimmed === "undefined" || trimmed === "null") return "Give the layout a name.";
   if (trimmed.length > LAYOUT_NAME_MAX) return `Keep the name to ${LAYOUT_NAME_MAX} characters or fewer.`;
   if (trimmed.toLowerCase() === DEFAULT_LAYOUT_NAME.toLowerCase()) return "Default is already taken.";
   const clash = layoutsFor(store, style).some(

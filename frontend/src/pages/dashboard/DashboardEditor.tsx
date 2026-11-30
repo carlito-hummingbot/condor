@@ -200,6 +200,9 @@ export function DashboardEditor({
     onReset();
     setDraftStyle("dashboard-1");
     onPreview("dashboard-1");
+    // The page goes back to Default, so the label must say Default too.
+    setSelectedLayout(DEFAULT_LAYOUT_ID);
+    setCustomizing(false);
     setDraft({ showAvatar: true, avatarImage: "", title: "", name: "" });
     setMessage("");
   };
@@ -370,6 +373,9 @@ export function DashboardEditor({
                 onClick={() => {
                   setDraftStyle(option.id);
                   onPreview(option.id);
+                  // The list follows the style: its own layout, or Default.
+                  setSelectedLayout(activeLayout(layouts, option.id)?.id ?? DEFAULT_LAYOUT_ID);
+                  setCustomizing(false);
                 }}
                 className={`${ROW} ${option.id === draftStyle ? "bg-[var(--color-primary)]/10" : ""}`}
               >

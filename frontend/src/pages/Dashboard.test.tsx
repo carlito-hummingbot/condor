@@ -1029,7 +1029,17 @@ describe("Dashboard", () => {
     expect(container.textContent).toContain("Sample headlines; each opens its outlet's front page.");
     expect(localStorage.getItem("condor.dashboard.layouts.v1")).toContain("Focus");
 
+    // The list reads Default after Reset, matching the page.
+    expect((panel.querySelector("select") as HTMLSelectElement).value).toBe("default");
+
     // Delete asks once, then removes it.
+    const select = panel.querySelector("select") as HTMLSelectElement;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!;
+      set.call(select, "layout-1");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
     await choose(/^Delete layout$/);
     expect(panel.textContent).toContain("Delete this layout?");
     await choose(/^Delete$/);
@@ -1065,6 +1075,103 @@ describe("Dashboard", () => {
     expect(headings[1]).toBe("Combined Funds");
     expect(headings).toContain("Top News");
     expect(headings).toHaveLength(9);
+  });
+
+  it("packs the cards so hiding one of a pair leaves no hole", async () => {
+    renderAt("/?tab=dashboard", < Dashboard />);
+    await flush();
+
+    const cells = () =>
+      [...container.querySelectorAll('section[aria-label="Dashboard cards"] > div')] as HTMLElement[];
+    const widths = () => cells().map((cell) => cell.className);
+
+    // No fixed columns: every card is a basis that grows, so a row that is not
+    // full gives the space to its last card instead of leaving a hole.
+    expect(container.querySelector('section[aria-label="Dashboard cards"]')?.className).toContain("flex-wrap");
+    expect(widths().filter((c) => c.includes("grow")).length).toBeGreaterThan(0);
+    // A half-width card grows to the whole row when it is the only one left.
+    const wide = widths().filter((c) => c.includes("xl:basis-[calc(50%"));
+    expect(wide.length).toBeGreaterThan(0);
+    expect(wide.every((c) => c.includes("grow"))).toBe(true);
+    // Live Bots is always the full row.
+    const last = widths()[widths().length - 1];
+    expect(last).toContain("basis-full");
+    expect(last).not.toContain("grow");
+
+    // Hiding one of the pair leaves the other one as the row, still growing.
+    localStorage.setItem(
+      "condor.dashboard.layouts.v1",
+      JSON.stringify({
+        active: { "dashboard-1": "layout-1", "dashboard-2": "default" },
+        layouts: [
+          { id: "layout-1", name: "No news", style: "dashboard-1", order: [], hidden: ["news"] },
+        ],
+      }),
+    );
+    await act(async () => {
+      root.unmount();
+      container.remove();
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const left = cells();
+    expect(left.some((cell) => (cell.textContent ?? "").includes("Top News"))).toBe(false);
+    const hourly = left.find((cell) => (cell.textContent ?? "").includes("BTC hourly"))!;
+    expect(hourly.className).toContain("grow");
+    expect(left[left.length - 1].className).toContain("basis-full");
+  });
+
+  it("keeps the layout list in step with Reset and with a style switch", async () => {
+    localStorage.setItem(
+      "condor.dashboard.layouts.v1",
+      JSON.stringify({
+        active: { "dashboard-1": "layout-1", "dashboard-2": "default" },
+        layouts: [
+          { id: "layout-1", name: "Focus", style: "dashboard-1", order: ["live-bots"], hidden: ["news"] },
+        ],
+      }),
+    );
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const panel = await openPanel();
+    const select = () => panel.querySelector("select") as HTMLSelectElement;
+    expect(select().value).toBe("layout-1");
+
+    // Reset sends the page to Default, and the list says so.
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Reset"));
+    expect(select().value).toBe("default");
+    expect([...select().options].map((o) => o.textContent)).toEqual(["Default", "Focus"]);
+
+    // Switching style shows that style's own layout, here Default.
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    expect(select().value).toBe("default");
+    expect([...select().options].map((o) => o.textContent)).toEqual(["Default"]);
+  });
+
+  it("refuses the words a scripted fill leaves behind as a layout name", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    const panel = await openPanel();
+    const choose = (name: RegExp) =>
+      tap([...panel.querySelectorAll("button")].find((b) => name.test(b.textContent ?? "")));
+
+    await choose(/^Customize$/);
+    const field = panel.querySelector('input[maxlength="30"]') as HTMLInputElement;
+    for (const value of ["undefined", "  null  ", "   "]) {
+      await act(async () => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+        set.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      await choose(/^Save layout$/);
+      expect(panel.textContent).toContain("Give the layout a name.");
+      expect(localStorage.getItem("condor.dashboard.layouts.v1")).toBeNull();
+    }
   });
 
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
