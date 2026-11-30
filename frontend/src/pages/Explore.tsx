@@ -899,7 +899,9 @@ export function Explore() {
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab");
   const wanted = (raw && LEGACY_TABS[raw]) || raw;
-  const tab: TabId = TABS.some((t) => t.id === wanted) ? (wanted as TabId) : "overview";
+  // Live Bots is the landing: what the team is running right now. Get Started
+  // is still one `?tab=overview` away, and its id is unchanged for old links.
+  const tab: TabId = TABS.some((t) => t.id === wanted) ? (wanted as TabId) : "live-bots";
   useEffect(() => {
     if (raw && LEGACY_TABS[raw]) {
       setParams((prev) => {

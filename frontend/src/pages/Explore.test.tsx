@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 describe("Explore", () => {
-  it("renders four tabs — Live Bots, Bots, What's new, Get Started — and still lands on Get Started", async () => {
+  it("renders four tabs — Live Bots, Bots, What's new, Get Started — and lands on Live Bots", async () => {
     renderAt("/explore");
     await flush();
     expect(tabs().map((t) => t.textContent?.replace(/\d+/g, "").trim())).toEqual([
@@ -86,10 +86,12 @@ describe("Explore", () => {
     const names = tabs().map((t) => t.textContent?.replace(/\d+/g, "").trim());
     expect(names).not.toContain("Strategies");
     expect(names).not.toContain("Agents");
-    expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
+    expect(tabNamed("Live Bots").getAttribute("aria-selected")).toBe("true");
     // What's new counts every post, Botcamp included.
     expect(tabNamed("What's new").textContent).toContain(String(NEWS.length));
-    expect(panel().textContent).toContain("Get started");
+    // The landing is the live bots, so a bare /explore shows them, not the lessons.
+    expect(panel().textContent).toContain("Live bots");
+    expect(panel().textContent).not.toContain("Four short lessons");
     // The livestream card now lives on What's new, not here.
     expect(panel().textContent).not.toContain("Next livestream");
     // Live now and Browse left this tab.
@@ -129,21 +131,8 @@ describe("Explore", () => {
   it("moves tabs with the arrow, Home and End keys in the new order", async () => {
     renderAt("/explore");
     await flush();
-    // Get Started is last now: the row clamps rather than wrapping.
-    tabNamed("Get Started").focus();
-    await act(async () => {
-      tabNamed("Get Started").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-    });
-    await flush();
-    expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
-
-    // Home lands on the new first tab, Live Bots, and takes focus with it.
-    await act(async () => {
-      tabNamed("Get Started").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
-    });
-    await flush();
+    // A bare /explore opens on Live Bots, the first tab.
     expect(tabNamed("Live Bots").getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(tabNamed("Live Bots"));
 
     await act(async () => {
       tabNamed("Live Bots").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
@@ -152,12 +141,26 @@ describe("Explore", () => {
     expect(tabNamed("Bots").getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(tabNamed("Bots"));
 
-    // End reaches the last tab, which is Get Started again.
+    // End reaches the last tab, Get Started.
     await act(async () => {
       tabNamed("Bots").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
     });
     await flush();
     expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
+
+    // Get Started is last, so ArrowRight clamps rather than wrapping; Home returns.
+    await act(async () => {
+      tabNamed("Get Started").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    await flush();
+    expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
+
+    await act(async () => {
+      tabNamed("Get Started").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    });
+    await flush();
+    expect(tabNamed("Live Bots").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tabNamed("Live Bots"));
   });
 
   it("opens Live Bots from ?tab=live-bots and lists all six sample bots", async () => {
@@ -258,7 +261,7 @@ describe("Explore", () => {
   });
 
   it("shows the four lessons as rows: a plain title, no panel, no toggle", async () => {
-    renderAt("/explore");
+    renderAt("/explore?tab=overview");
     await flush();
     expect(panel().textContent).toContain("Four short lessons. Play the video on a row.");
     for (const lesson of LESSONS) {
@@ -284,7 +287,7 @@ describe("Explore", () => {
   });
 
   it("opens one lesson video in a dialog, and closes it on Escape", async () => {
-    renderAt("/explore");
+    renderAt("/explore?tab=overview");
     await flush();
     expect(container.querySelector('[role="dialog"]')).toBeNull();
 
@@ -534,7 +537,7 @@ describe("Explore", () => {
   it("marks sample text as sample, and leaves the real strategy list unmarked", async () => {
     renderAt("/explore");
     await flush();
-    // Get Started and its sample videos.
+    // The live bots and their sample numbers.
     expect(panel().textContent).toContain("Sample data");
 
     await click(tabNamed("Bots"));
