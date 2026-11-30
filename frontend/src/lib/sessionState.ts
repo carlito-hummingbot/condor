@@ -126,6 +126,16 @@ export const BUILD_HIDDEN_SAMPLES_KEY = "condor.build.hidden-samples.v1";
  */
 export const DASHBOARD_STOPPED_BOTS_KEY = "condor.dashboard.stopped-bots.v1";
 
+/**
+ * The Dashboard style the person picked: Dashboard 1 (the default) or
+ * Dashboard 2, the shorter layout this demo offers.
+ *
+ * KEPT, unlike the stopped bots: it says how this person likes their dashboard
+ * laid out, not what they did to one bot, so it survives a restart the way a
+ * theme does. Showcase only: it selects which sample cards draw.
+ */
+export const DASHBOARD_STYLE_KEY = "condor.dashboard.style.v1";
+
 // ── KEPT keys ──
 //
 // Declared here and deliberately absent from SESSION_KEYS below, each with the

@@ -14,6 +14,12 @@ import { NewsPanel } from "./dashboard/NewsPanel";
 import { HEADLINES, sourceOf } from "./dashboard/newsData";
 import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
+import { DashboardStylePicker } from "./dashboard/DashboardStylePicker";
+import {
+  readDashboardStyle,
+  writeDashboardStyle,
+  type DashboardStyle,
+} from "./dashboard/dashboardStyle";
 import { ALL_AGENTS, BTC_SNAPSHOT, SAMPLE, type AgentCard } from "./dashboard/sampleData";
 import {
   SEEDED_STOPPED_ID,
@@ -81,9 +87,22 @@ function LiveDot({ label = "Live" }: { label?: string }) {
   );
 }
 
-function Card({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+function Card({
+  title,
+  aside,
+  className = "",
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  /** A grid span, for the one card Dashboard 2 makes wider. */
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <article className="min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3.5">
+    <article
+      className={`min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3.5 ${className}`}
+    >
       <h2 className="mb-2 flex items-center justify-between text-[13px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
         {title}
         {aside}
@@ -138,6 +157,13 @@ export function Dashboard() {
   const heading = savedTitle === DEFAULT_DASHBOARD_TITLE ? "Condor Dashboard" : savedTitle;
   // Taken once on load: nothing on this page refreshes, so "Updated" says when it was drawn.
   const [now] = useState(() => new Date());
+  // Which sample layout this Dashboard draws, from the pencil at the end of the
+  // tab row. Dashboard 1 is the default; the choice survives a reload.
+  const [style, setStyle] = useState<DashboardStyle>(() => readDashboardStyle());
+  const pickStyle = (next: DashboardStyle) => {
+    setStyle(next);
+    writeDashboardStyle(next);
+  };
   const { funds, pnl, meter, btc } = SAMPLE;
 
   // Which bots the user has stopped, kept for the session. The two sections and
@@ -191,14 +217,19 @@ export function Dashboard() {
         </div>
       </header>
 
-      <div className="mt-4">
-        <PageNav
-          label="Dashboard sections"
-          idPrefix="dashboard"
-          current={tab}
-          onSelect={select}
-          items={DASHBOARD_TABS.map((t) => ({ id: t.id, label: t.label }))}
-        />
+      {/* The tab row and, at its right end, the pencil that picks a layout.
+          Only on the Dashboard tab: the styles change what that tab draws. */}
+      <div className="mt-4 flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <PageNav
+            label="Dashboard sections"
+            idPrefix="dashboard"
+            current={tab}
+            onSelect={select}
+            items={DASHBOARD_TABS.map((t) => ({ id: t.id, label: t.label }))}
+          />
+        </div>
+        {tab === "dashboard" && <DashboardStylePicker style={style} onPick={pickStyle} />}
       </div>
 
       <div role="tabpanel" id={`dashboard-panel-${tab}`} aria-labelledby={`dashboard-tab-${tab}`}>
@@ -235,6 +266,7 @@ export function Dashboard() {
             Today {signed(pnl.today)} (+{pnl.todayPct.toFixed(1)}%)
           </div>
         </Card>
+        {style === "dashboard-1" && (
         <Card title="BTC Meter">
           <div className="-mt-1 flex flex-col items-center">
             <Gauge value={meter.value} />
@@ -245,6 +277,8 @@ export function Dashboard() {
           </div>
           <SnapshotNote source={BTC_SNAPSHOT.meter.source} />
         </Card>
+        )}
+        {style === "dashboard-1" && (
         <Card title="BTC Price Timeframes">
           <div className="text-[30px] font-bold leading-tight tracking-tight">{usd(btc.price)}</div>
           <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1.5">
@@ -263,8 +297,19 @@ export function Dashboard() {
           </div>
           <SnapshotNote source={BTC_SNAPSHOT.source} />
         </Card>
+        )}
+
+        {/* Dashboard 2 puts the hourly bars where the BTC cards were, wide
+            enough to read, and keeps the two P&L totals beside them. */}
+        {style === "dashboard-2" && (
+          <Card title="Hourly P&L (Combined)" className="sm:col-span-2">
+            <BarChart values={SAMPLE.hourly} labels={hourLabels(now, SAMPLE.hourly.length)} labelEvery={6} ticks={[40, 80]} />
+          </Card>
+        )}
       </section>
 
+      {style === "dashboard-1" && (
+      <>
       <section aria-label="P&L charts" className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
         <Card title="Daily P&L (Combined)">
           <BarChart values={SAMPLE.daily} labels={dayLabels(now, SAMPLE.daily.length)} labelEvery={3} ticks={[500, 1000]} />
@@ -309,6 +354,8 @@ export function Dashboard() {
           </p>
         </Card>
       </section>
+      </>
+      )}
 
       <section aria-label="Live bots" className="mt-5">
         <h2

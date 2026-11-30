@@ -95,6 +95,7 @@ function renderAt(path: string, element: React.ReactNode) {
 beforeEach(() => {
   prefs.current = { profile: { display_name: "Algo Trader" } };
   sessionStorage.clear();
+  localStorage.removeItem("condor.dashboard.style.v1");
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -105,6 +106,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   sessionStorage.clear();
+  localStorage.removeItem("condor.dashboard.style.v1");
 });
 
 describe("Dashboard", () => {
@@ -186,6 +188,90 @@ describe("Dashboard", () => {
     expect(panel?.querySelector("table")).not.toBeNull();
     // The other panels are not mounted with it.
     expect(panel?.textContent).not.toContain("Coin heatmap");
+  });
+
+  it("puts a pencil at the end of the Dashboard's tab row, and only there", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const pencil = container.querySelector('button[aria-label="Edit dashboard style"]') ??
+      container.querySelector('button[title="Dashboard style"]')!;
+    expect(pencil).not.toBeNull();
+    expect(pencil.getAttribute("aria-expanded")).toBe("false");
+    // It sits on the same line as the tabs, after them.
+    const row = pencil.closest("div.flex")!.parentElement!;
+    expect(row.textContent).toContain("Dashboard");
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+
+    // Other pages have no pencil: the styles only change this tab.
+    const charts = [...container.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === "Charts");
+    await tap(charts);
+    expect(container.querySelector('button[title="Dashboard style"]')).toBeNull();
+  });
+
+  it("offers Dashboard 1 as the default and Dashboard 2 as the other", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    await tap(container.querySelector('button[title="Dashboard style"]'));
+    const dialog = container.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain("Dashboard 1");
+    expect(dialog.textContent).toContain("Dashboard 2");
+    const options = [...dialog.querySelectorAll('[role="radio"]')];
+    expect(options.map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(dialog.textContent).toContain("Nothing here saves to your account");
+  });
+
+  it("swaps the BTC cards for the hourly bars, and drops the rest, in Dashboard 2", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    // Dashboard 1 as it has always been.
+    expect(container.textContent).toContain("BTC Meter");
+    expect(container.textContent).toContain("BTC Price Timeframes");
+    expect(container.textContent).toContain("Daily P&L (Combined)");
+    expect(container.textContent).toContain("BTC hourly");
+    expect(container.textContent).toContain("Top News");
+
+    await tap(container.querySelector('button[title="Dashboard style"]'));
+    const options = [...container.querySelectorAll('[role="radio"]')];
+    await tap(options[1]);
+
+    // The two BTC cards are gone, and the hourly bars sit in that row.
+    expect(container.textContent).not.toContain("BTC Meter");
+    expect(container.textContent).not.toContain("BTC Price Timeframes");
+    expect(container.textContent).not.toContain("Daily P&L (Combined)");
+    expect(container.textContent).not.toContain("BTC hourly");
+    expect(container.textContent).not.toContain("Top News");
+    const summary = container.querySelector('section[aria-label="Summary"]')!;
+    expect(summary.textContent).toContain("Hourly P&L (Combined)");
+    expect(summary.textContent).toContain("Combined Funds");
+    expect(summary.textContent).toContain("Combined P&L");
+    // Live Bots still runs under the first row, with its cards.
+    expect(container.textContent).toContain("Live Bots");
+    expect(container.textContent).toContain("Stable Churn");
+    // The dialog closed, and the choice was written down.
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(localStorage.getItem("condor.dashboard.style.v1")).toBe("dashboard-2");
+  });
+
+  it("keeps the chosen style across a reload, and Escape closes the popover", async () => {
+    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    expect(container.textContent).not.toContain("BTC Meter");
+    expect(container.textContent).toContain("Hourly P&L (Combined)");
+
+    const trigger = container.querySelector('button[title="Dashboard style"]')!;
+    await tap(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
