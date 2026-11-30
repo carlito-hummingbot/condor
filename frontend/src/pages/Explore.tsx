@@ -57,9 +57,10 @@ import {
 type TabId = "overview" | "live-bots" | "bots" | "news";
 
 /**
- * The two tabs the Bots tab replaced. `?tab=strategies` and `?tab=agents` are in
- * old links, in the Design stage's "Looking for…" note and in bookmarks, so a
- * read maps them to Bots and the address is rewritten to `?tab=bots`.
+ * The two tabs the Bots Hub tab replaced. `?tab=strategies` and `?tab=agents`
+ * are in old links, in the Design stage's "Looking for…" note and in
+ * bookmarks, so a read maps them to Bots Hub and the address is rewritten to
+ * `?tab=bots`.
  */
 const LEGACY_TABS: Record<string, TabId> = { strategies: "bots", agents: "bots" };
 type NewsFilter = "all" | NewsItem["kind"];
@@ -71,7 +72,7 @@ type NewsFilter = "all" | NewsItem["kind"];
  */
 const TABS: readonly { id: TabId; label: string; count?: number }[] = [
   { id: "live-bots", label: "Live Bots", count: LIVE_NOW.length },
-  { id: "bots", label: "Bots", count: STRATEGIES.length + AVAILABLE_AGENTS.length + HACKATHON_AGENTS.length },
+  { id: "bots", label: "Bots Hub", count: STRATEGIES.length + AVAILABLE_AGENTS.length + HACKATHON_AGENTS.length },
   { id: "news", label: "What's new", count: NEWS.length },
   { id: "overview", label: "Get Started" },
 ];
@@ -119,34 +120,24 @@ function SectionHead({
 }
 
 /**
- * The two ways into Build from a catalogue item (showcase: continuity only).
+ * The one way into Build from a catalogue item (showcase: continuity only).
  *
  * "Use as starting point" opens the Design stage with the item's fields in the
- * draft; "Improve this" opens the same draft in Design with its chat already
- * asking how to improve it. Both name the item, so Build can prefill it and say
- * where it came from.
+ * draft and says where it came from. There is no "Improve this" on a catalogue
+ * card: Improve belongs after deploy, when the bot has live performance to work
+ * from, and the Build stage keeps it there.
  */
 function BuildFromItem({ id, name, className = "" }: { id: string; name: string; className?: string }) {
   const navigate = useNavigate();
-  const open = (intent: "use" | "improve") =>
-    navigate(`/build?stage=design&from=explore&intent=${intent}&item=${encodeURIComponent(id)}`);
   return (
     <div className={`flex flex-wrap gap-2 ${className}`}>
       <button
         type="button"
-        onClick={() => open("use")}
+        onClick={() => navigate(`/build?stage=design&from=explore&intent=use&item=${encodeURIComponent(id)}`)}
         aria-label={`Use ${name} as a starting point`}
         className="inline-flex h-8 items-center justify-center rounded-md bg-[var(--color-primary)] px-3 text-[13px] font-semibold text-[var(--on-primary)]"
       >
         Use as starting point
-      </button>
-      <button
-        type="button"
-        onClick={() => open("improve")}
-        aria-label={`Improve ${name}`}
-        className="inline-flex h-8 items-center justify-center rounded-md border border-[var(--color-border)] px-3 text-[13px] font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
-      >
-        Improve this
       </button>
     </div>
   );
@@ -601,8 +592,8 @@ interface BotRowData {
  * One agent, in the Strategy row's shell: video box left, text right.
  *
  * `locked` is the signed-out hackathon row: greyed, no hover, `aria-disabled`,
- * no buttons inside (so nothing to tab to). Unlocked rows carry the Agents
- * tab's own action — "Use as starting point" / "Improve this".
+ * no buttons inside (so nothing to tab to). An unlocked row carries the one
+ * action a catalogue item has: "Use as starting point".
  */
 function BotRow({ row, locked = false }: { row: BotRowData; locked?: boolean }) {
   return (
@@ -925,8 +916,8 @@ export function Explore() {
         <div>
           <h1 className="text-[26px] font-bold leading-tight tracking-tight">Learn</h1>
           <p className="mt-1 max-w-[75ch] text-[15px] text-[var(--color-text-muted)]">
-            Learn is where you find something to run: watch a 30-second video, read one line, then try it in Build or
-            import it.
+            This is where you discover and learn from interesting Agents and Strategies built by community members. You
+            then build on them, deploy, and improve.
           </p>
         </div>
         <div className="hidden whitespace-nowrap text-[13px] text-[var(--color-text-muted)] sm:block">

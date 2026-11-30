@@ -73,12 +73,12 @@ afterEach(() => {
 });
 
 describe("Explore", () => {
-  it("renders four tabs — Live Bots, Bots, What's new, Get Started — and lands on Live Bots", async () => {
+  it("renders four tabs — Live Bots, Bots Hub, What's new, Get Started — and lands on Live Bots", async () => {
     renderAt("/explore");
     await flush();
     expect(tabs().map((t) => t.textContent?.replace(/\d+/g, "").trim())).toEqual([
       "Live Bots",
-      "Bots",
+      "Bots Hub",
       "What's new",
       "Get Started",
     ]);
@@ -106,21 +106,21 @@ describe("Explore", () => {
     expect(panel().textContent).toContain("Four short lessons");
   });
 
-  it("puts the selected tab in ?tab= when Bots is clicked", async () => {
+  it("puts the selected tab in ?tab=bots when Bots Hub is clicked", async () => {
     renderAt("/explore");
     await flush();
-    await click(tabNamed("Bots"));
+    await click(tabNamed("Bots Hub"));
     expect(where()).toBe("/explore?tab=bots");
-    expect(tabNamed("Bots").getAttribute("aria-selected")).toBe("true");
+    expect(tabNamed("Bots Hub").getAttribute("aria-selected")).toBe("true");
     expect(panel().textContent).toContain("Rule-based: fixed rules decide when to quote, enter and exit.");
     for (const strategy of STRATEGIES) expect(panel().textContent).toContain(strategy.name);
   });
 
-  it("maps the old ?tab=strategies and ?tab=agents links onto Bots", async () => {
+  it("maps the old ?tab=strategies and ?tab=agents links onto Bots Hub", async () => {
     for (const legacy of ["strategies", "agents"]) {
       renderAt(`/explore?tab=${legacy}`);
       await flush();
-      expect(tabNamed("Bots").getAttribute("aria-selected")).toBe("true");
+      expect(tabNamed("Bots Hub").getAttribute("aria-selected")).toBe("true");
       // The address is rewritten, so the tab and the URL agree.
       expect(where()).toBe("/explore?tab=bots");
       act(() => root.unmount());
@@ -138,12 +138,12 @@ describe("Explore", () => {
       tabNamed("Live Bots").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     });
     await flush();
-    expect(tabNamed("Bots").getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(tabNamed("Bots"));
+    expect(tabNamed("Bots Hub").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tabNamed("Bots Hub"));
 
     // End reaches the last tab, Get Started.
     await act(async () => {
-      tabNamed("Bots").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+      tabNamed("Bots Hub").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
     });
     await flush();
     expect(tabNamed("Get Started").getAttribute("aria-selected")).toBe("true");
@@ -258,6 +258,38 @@ describe("Explore", () => {
     // The day labels the chart draws.
     expect(chart.textContent).toContain("22");
     expect(chart.textContent).toContain("28");
+  });
+
+  it("opens with the community intro and the Bots Hub tab", async () => {
+    renderAt("/explore?tab=bots");
+    await flush();
+    expect(container.textContent).toContain(
+      "This is where you discover and learn from interesting Agents and Strategies built by community members. You then build on them, deploy, and improve.",
+    );
+    // No em dash in the new copy: the team reads one as machine-written.
+    const lede = container.querySelector("h1")?.nextElementSibling?.textContent ?? "";
+    expect(lede).toContain("discover and learn from interesting Agents");
+    expect(lede).not.toContain("—");
+    expect(tabNamed("Bots Hub").getAttribute("aria-selected")).toBe("true");
+    // The id is still bots, so a ?tab=bots link keeps working.
+    expect(where()).toBe("/explore?tab=bots");
+  });
+
+  it("offers Use as starting point on hub cards and no Improve this", async () => {
+    renderAt("/explore?tab=bots");
+    await flush();
+    const starts = [...panel().querySelectorAll("button")].filter((b) =>
+      (b.getAttribute("aria-label") ?? "").startsWith("Use "),
+    );
+    expect(starts.length).toBeGreaterThan(0);
+    expect(starts.every((b) => b.textContent?.trim() === "Use as starting point")).toBe(true);
+    expect(panel().textContent).not.toContain("Improve this");
+    expect([...panel().querySelectorAll("button")].some((b) => (b.getAttribute("aria-label") ?? "").startsWith("Improve "))).toBe(false);
+
+    // The action still opens Build's Design stage with the item.
+    await click(starts[0]);
+    expect(where()).toContain("/build?stage=design");
+    expect(where()).toContain("intent=use");
   });
 
   it("shows the four lessons as rows: a plain title, no panel, no toggle", async () => {
@@ -416,7 +448,7 @@ describe("Explore", () => {
     await flush();
     const collect = () => [...container.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")!);
     const hrefs = collect();
-    await click(tabNamed("Bots"));
+    await click(tabNamed("Bots Hub"));
     hrefs.push(...collect());
     await click(tabNamed("What's new"));
     hrefs.push(...collect());
@@ -540,7 +572,7 @@ describe("Explore", () => {
     // The live bots and their sample numbers.
     expect(panel().textContent).toContain("Sample data");
 
-    await click(tabNamed("Bots"));
+    await click(tabNamed("Bots Hub"));
     const strategies = panel().querySelector('section[aria-label="Strategies"]') as HTMLElement;
     expect(strategies.textContent).not.toContain("Sample data");
 
