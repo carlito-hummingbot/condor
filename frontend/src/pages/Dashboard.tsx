@@ -250,6 +250,12 @@ export function Dashboard() {
   // The edit panel, docked beside the page, and the pencil that opens it.
   const [editing, setEditing] = useState(false);
   const pencil = useRef<HTMLButtonElement>(null);
+  const navRow = useRef<HTMLDivElement>(null);
+  const navCell = useRef<HTMLDivElement>(null);
+  const navRight = useRef<HTMLDivElement>(null);
+  // The tabs may sit on the title's centre only while that clears the time and
+  // the pencil. Measured, because the panel narrows the page.
+  const [navCanShift, setNavCanShift] = useState(true);
   const editPanelId = "dashboard-edit-panel";
   // A layout the panel is showing before it is saved: the page draws it at once,
   // nothing is written, and closing the panel without Save puts the saved one
@@ -270,6 +276,31 @@ export function Dashboard() {
     setEditing(false);
     pencil.current?.focus();
   };
+  useEffect(() => {
+    if (shownStyle !== "dashboard-2") return;
+    const check = () => {
+      const row = navRow.current;
+      const cell = navCell.current;
+      const right = navRight.current;
+      if (!row || !cell || !right) return;
+      const nav = cell.querySelector<HTMLElement>('[role="tablist"]');
+      if (!nav) return;
+      const shift = header.showAvatar ? 35 : 0;
+      const room = row.clientWidth / 2 - right.offsetWidth - 8;
+      setNavCanShift(nav.scrollWidth / 2 + shift <= room);
+    };
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(check);
+    const row = navRow.current;
+    const cell = navCell.current;
+    const right = navRight.current;
+    if (row) watch.observe(row);
+    if (cell) watch.observe(cell);
+    if (right) watch.observe(right);
+    return () => watch.disconnect();
+    // Re-measures when the panel opens, the style changes or the avatar goes.
+  }, [shownStyle, header.showAvatar, editing]);
   const shownTitle = header.title.trim() || heading;
   const shownName = header.name.trim() || name;
   const { funds, pnl, meter, btc } = SAMPLE;
@@ -550,12 +581,30 @@ export function Dashboard() {
         </header>
       )}
 
-      {/* The tab row, with the time this page was drawn and the pencil at its
-          right end in both layouts. The pencil opens the one editor. */}
-      <div className="mt-4 flex items-center gap-2.5">
-        {/* Dashboard 2 centres the tabs in the space they have; the time and the
-            pencil stay at the row's right end in both layouts. */}
-        <div className={`min-w-0 flex-1 ${shownStyle === "dashboard-2" ? "flex justify-center" : ""}`}>
+      {/* The tab row. Dashboard 1 keeps the tabs at the left and the time and the
+          pencil in their own column at the right. Dashboard 2 centres the tabs on
+          the title: the right-hand group is taken out of the flow so the tabs can
+          use the whole width, and the avatar and its gap are added to the centre
+          so the tabs line up under the title words. A phone keeps a reserve for
+          the pencil and lets the tabs scroll. */}
+      <div
+        ref={navRow}
+        className={
+          shownStyle === "dashboard-2"
+            ? "relative mt-4 flex items-center gap-2.5"
+            : "mt-4 flex items-center gap-2.5"
+        }
+      >
+        <div
+          ref={navCell}
+          className={`min-w-0 flex-1 ${
+            shownStyle === "dashboard-2"
+              ? `flex justify-center pr-[44px] md:pr-0 ${
+                  navCanShift && header.showAvatar ? "md:translate-x-[35px]" : ""
+                }`
+              : ""
+          }`}
+        >
           <PageNav
             label="Dashboard sections"
             idPrefix="dashboard"
@@ -564,25 +613,34 @@ export function Dashboard() {
             items={DASHBOARD_TABS.map((t) => ({ id: t.id, label: t.label }))}
           />
         </div>
-        <span className="hidden shrink-0 whitespace-nowrap text-[12px] text-[var(--color-text-muted)] sm:inline sm:text-[12.5px]">
-          Updated {formatDateTime(now.getTime())}
-        </span>
-        {tab === "dashboard" && (
-          <button
-            ref={pencil}
-            type="button"
-            aria-expanded={editing}
-            aria-controls={editing ? editPanelId : undefined}
-            aria-label="Edit dashboard"
-            title="Edit dashboard"
-            onClick={() => setEditing((value) => !value)}
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none ${
-              editing ? "bg-[var(--color-surface-hover)] text-[var(--color-text)]" : ""
-            }`}
-          >
-            <Pencil aria-hidden="true" className="h-4 w-4" />
-          </button>
-        )}
+        <div
+          ref={navRight}
+          className={
+            shownStyle === "dashboard-2"
+              ? "absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-2.5"
+              : "flex items-center gap-2.5"
+          }
+        >
+          <span className="hidden shrink-0 whitespace-nowrap text-[12px] text-[var(--color-text-muted)] sm:inline sm:text-[12.5px]">
+            Updated {formatDateTime(now.getTime())}
+          </span>
+          {tab === "dashboard" && (
+            <button
+              ref={pencil}
+              type="button"
+              aria-expanded={editing}
+              aria-controls={editing ? editPanelId : undefined}
+              aria-label="Edit dashboard"
+              title="Edit dashboard"
+              onClick={() => setEditing((value) => !value)}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none ${
+                editing ? "bg-[var(--color-surface-hover)] text-[var(--color-text)]" : ""
+              }`}
+            >
+              <Pencil aria-hidden="true" className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       <BalancesProvider hidden={maskBalances}>

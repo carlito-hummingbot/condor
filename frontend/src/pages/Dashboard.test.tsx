@@ -1067,6 +1067,33 @@ describe("Dashboard", () => {
     expect(container.textContent).toContain("$128,204");
   });
 
+  it("centres the tab row on the title in Dashboard 2, and leaves Dashboard 1 alone", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    // Dashboard 1: the tabs keep their own flow space and the right group stays
+    // in the row.
+    const rowOf = () => document.querySelector('[role="tablist"]')!.closest(".mt-4") as HTMLElement;
+    const rightOf = () =>
+      [...rowOf().children].find((child) => (child.textContent ?? "").includes("Updated")) as HTMLElement;
+    expect(rowOf().className).toContain("flex");
+    expect(rowOf().className).not.toContain("relative");
+    expect(rightOf().className).not.toContain("absolute");
+
+    // Dashboard 2: the right group leaves the flow, so the tabs can use the
+    // whole width and sit on the title's centre.
+    const panel = await openPanel();
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(rowOf().className).toContain("relative");
+    expect(rightOf().className).toContain("absolute");
+    // The pencil stays the one pencil, still in that right group.
+    expect(rightOf().querySelector('button[aria-label="Edit dashboard"]')).not.toBeNull();
+    expect(container.querySelectorAll('button[aria-label="Edit dashboard"]').length).toBe(1);
+  });
+
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
     renderAt("/?tab=live-bots", <Dashboard />);
     await flush();
