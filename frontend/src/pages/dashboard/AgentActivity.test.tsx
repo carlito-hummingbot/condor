@@ -79,7 +79,7 @@ describe("the activity feed", () => {
       // Every line is short enough to read at a glance.
       expect((bullet.textContent ?? "").length).toBeLessThan(90);
     }
-    expect(text()).toContain("Bought 0.4 ETH-USDT at 2,310");
+    expect(text()).toContain("Bought 0.04 ETH-USDT at 2,310");
     expect(text()).toContain("Two partial fills in the last hour");
   });
 

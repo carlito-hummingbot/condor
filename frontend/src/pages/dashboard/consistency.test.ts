@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 
 import { LIVE_NOW } from "../explore/sampleData";
 import { summarise, candlesFor, PRICE_ANCHORS } from "./marketData";
-import { HOLDINGS, EXCHANGES, PERPS_VALUE, PORTFOLIO_TOTAL, SPOT_VALUE } from "./portfolioData";
+import { EXCHANGES, HOLDINGS, PERPS_VALUE, PORTFOLIO_TOTAL, SPOT_VALUE, allocationPct } from "./portfolioData";
 import { BTC_SNAPSHOT, SAMPLE } from "./sampleData";
 import { HEATMAP } from "./sentimentData";
 
@@ -30,6 +30,38 @@ describe("sample data agrees across pages", () => {
     // One account per venue the Portfolio names, and one bot per live bot.
     expect(SAMPLE.funds.accounts).toBe(EXCHANGES.length);
     expect(SAMPLE.funds.botsRunning).toBe(SAMPLE.agents.length);
+  });
+
+  it("reads $2,730 and keeps the account's own arithmetic", () => {
+    expect(PORTFOLIO_TOTAL).toBe(2_730);
+    expect(SAMPLE.funds.total).toBe(2_730);
+    expect(SPOT_VALUE).toBe(1_911);
+    expect(PERPS_VALUE).toBe(819);
+    expect(SPOT_VALUE + PERPS_VALUE).toBe(2_730);
+
+    // The P&L and the percent since start agree with the money they came from:
+    // $273 on a $2,457 account is 11.1%, and realized plus unrealized is the
+    // same $273.
+    expect(SAMPLE.pnl.realized + SAMPLE.pnl.unrealized).toBeCloseTo(SAMPLE.pnl.total, 6);
+    const startingCapital = 2_730 - SAMPLE.pnl.total;
+    expect(Math.round((SAMPLE.pnl.total / startingCapital) * 1000) / 10).toBe(SAMPLE.pnl.sincePct);
+    // Today keeps its percent of the account, on both cards that show it.
+    expect(Math.round((SAMPLE.pnl.today / 2_730) * 1000) / 10).toBe(SAMPLE.pnl.todayPct);
+    expect(SAMPLE.funds.today).toBe(SAMPLE.pnl.today);
+  });
+
+  it("sums the holdings, the shares and the venues to the same $2,730", () => {
+    expect(HOLDINGS.reduce((sum, h) => sum + h.value, 0)).toBe(2_730);
+    const shares = HOLDINGS.reduce((sum, h) => sum + allocationPct(h.value), 0);
+    expect(Math.round(shares * 10) / 10).toBe(100);
+    // Units are the value divided by the market price, so the three agree.
+    for (const h of HOLDINGS) {
+      expect(Math.abs(h.qty * h.price - h.value), `${h.symbol} units`).toBeLessThanOrEqual(1);
+    }
+    expect(EXCHANGES.reduce((sum, v) => sum + v.total, 0)).toBe(2_730);
+    for (const venue of EXCHANGES) {
+      expect(venue.slices.reduce((sum, s) => sum + s.value, 0)).toBe(venue.total);
+    }
   });
 
   it("gives BTC one price and one 24h change everywhere", () => {

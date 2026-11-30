@@ -440,7 +440,7 @@ export function Dashboard() {
             values={SAMPLE.daily}
             labels={dayLabels(now, SAMPLE.daily.length)}
             labelEvery={3}
-            ticks={[500, 1000]}
+            ticks={[10, 20]}
             hideMoney={shownHidden}
           />
           </div>
@@ -456,7 +456,7 @@ export function Dashboard() {
             values={SAMPLE.hourly}
             labels={hourLabels(now, SAMPLE.hourly.length)}
             labelEvery={6}
-            ticks={[40, 80]}
+            ticks={[1, 2]}
             hideMoney={shownHidden}
           />
           </div>

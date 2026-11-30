@@ -87,7 +87,7 @@ const within = (root: Element, name: RegExp) =>
 /** The two figures a stop must not change. */
 const fundsAndPnl = () => {
   const text = container.textContent ?? "";
-  return [text.includes("$128,450"), text.includes("+$12,840")];
+  return [text.includes("$2,730"), text.includes("+$273")];
 };
 
 function Where() {
@@ -629,7 +629,7 @@ describe("Dashboard", () => {
     expect(privacy.textContent).toContain("Hides amounts on Dashboard and Portfolio.");
     expect(toggle.getAttribute("role")).toBe("switch");
     // Nothing is hidden until Save.
-    expect(container.textContent).toContain("$128,204");
+    expect(container.textContent).toContain("$2,730");
 
     await act(async () => {
       toggle.click();
@@ -640,7 +640,7 @@ describe("Dashboard", () => {
 
     const text = container.textContent ?? "";
     expect(text).toContain("$ ••••••");
-    expect(text).not.toContain("$128,204");
+    expect(text).not.toContain("$2,730");
     // BTC's price, Fear and Greed and the percentages stay readable.
     expect(text).toContain("$58,716");
     expect(text).toContain("Extreme Fear");
@@ -656,7 +656,7 @@ describe("Dashboard", () => {
     const text = container.textContent ?? "";
     // Value, holdings and totals are masked.
     expect(text).toContain("$ ••••••");
-    expect(text).not.toContain("$128,204");
+    expect(text).not.toContain("$2,730");
     // Unit prices and allocation shares are not balances.
     expect(text).toContain("$58,716");
     expect(text).toMatch(/\d+\.\d%/);
@@ -728,7 +728,7 @@ describe("Dashboard", () => {
 
     const text = container.textContent ?? "";
     expect(text).toContain("$ ••••••");
-    expect(text).not.toContain("$186,420");
+    expect(text).not.toContain("$18,640");
     // The pair, the exchange and the percentage stay.
     expect(text).toContain("USDC-USDT");
     expect(text).toContain("(+2.1%)");
@@ -913,7 +913,7 @@ describe("Dashboard", () => {
   it("masks the page as soon as Hide balances is switched, and writes nothing", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
-    expect(container.textContent).toContain("$128,204");
+    expect(container.textContent).toContain("$2,730");
 
     const panel = await openPanel();
     const switchInput = [...panel.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
@@ -924,7 +924,7 @@ describe("Dashboard", () => {
     });
     // Masked at once, storage untouched.
     expect(container.textContent).toContain("$ ••••••");
-    expect(container.textContent).not.toContain("$128,204");
+    expect(container.textContent).not.toContain("$2,730");
     expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBeNull();
     expect(switchInput.checked).toBe(true);
     // The drawing says its amounts are hidden, so a reader is not read them.
@@ -936,7 +936,7 @@ describe("Dashboard", () => {
       switchInput.click();
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(container.textContent).toContain("$128,204");
+    expect(container.textContent).toContain("$2,730");
     expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBeNull();
   });
 
@@ -965,7 +965,7 @@ describe("Dashboard", () => {
     root = createRoot(container);
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
-    expect(container.textContent).not.toContain("$128,204");
+    expect(container.textContent).not.toContain("$2,730");
   });
 
   it("drops a Hide balances preview on Cancel, the X and Escape, both directions", async () => {
@@ -984,15 +984,15 @@ describe("Dashboard", () => {
 
     // Saved off, preview on: Cancel puts the amounts back.
     await flip();
-    expect(container.textContent).not.toContain("$128,204");
+    expect(container.textContent).not.toContain("$2,730");
     await tap([...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Cancel"));
-    expect(container.textContent).toContain("$128,204");
+    expect(container.textContent).toContain("$2,730");
     expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBeNull();
 
     // The X does the same.
     await flip();
     await tap(container.querySelector('button[aria-label="Close edit panel"]'));
-    expect(container.textContent).toContain("$128,204");
+    expect(container.textContent).toContain("$2,730");
 
     // Escape too.
     await flip();
@@ -1000,14 +1000,14 @@ describe("Dashboard", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(container.textContent).toContain("$128,204");
+    expect(container.textContent).toContain("$2,730");
   });
 
   it("drops a preview that unmasks when the saved value is on", async () => {
     localStorage.setItem("condor.dashboard.hideBalances.v1", "true");
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
-    expect(container.textContent).not.toContain("$128,204");
+    expect(container.textContent).not.toContain("$2,730");
 
     const panel = await openPanel();
     const input = [...panel.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
@@ -1016,10 +1016,10 @@ describe("Dashboard", () => {
       input.click();
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(container.textContent).toContain("$128,204");
+    expect(container.textContent).toContain("$2,730");
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel"));
     // Back to masked, because that is what was saved.
-    expect(container.textContent).not.toContain("$128,204");
+    expect(container.textContent).not.toContain("$2,730");
     expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBe("true");
   });
 
@@ -1064,7 +1064,7 @@ describe("Dashboard", () => {
     // Cancel drops both.
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel"));
     expect(container.querySelector("header[data-layout='left']")).not.toBeNull();
-    expect(container.textContent).toContain("$128,204");
+    expect(container.textContent).toContain("$2,730");
   });
 
   it("centres the tab row on the title in Dashboard 2, and leaves Dashboard 1 alone", async () => {

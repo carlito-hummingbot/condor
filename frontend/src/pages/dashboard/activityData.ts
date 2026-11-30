@@ -31,11 +31,11 @@ export interface ActivityEntry {
  */
 export const ACTIVITY: Record<string, readonly ActivityEntry[]> = {
   "stable-churn": [
-    { tag: "Fill", text: "Bought 0.4 ETH-USDT at 2,310", minutesAgo: 12 },
+    { tag: "Fill", text: "Bought 0.04 ETH-USDT at 2,310", minutesAgo: 12 },
     { tag: "Issue", text: "Two partial fills in the last hour", minutesAgo: 38 },
     { tag: "Tip", text: "Widen the spread when volatility is high", minutesAgo: 95 },
     { tag: "Insight", text: "Most of this week's profit came from quiet hours", minutesAgo: 260 },
-    { tag: "Fill", text: "Sold 0.2 ETH-USDT at 2,322", minutesAgo: 420 },
+    { tag: "Fill", text: "Sold 0.02 ETH-USDT at 2,322", minutesAgo: 420 },
     { tag: "Error", text: "Rejected order: not enough USDT", minutesAgo: 1_410, earlier: true },
     { tag: "Issue", text: "Quotes pulled for 4 minutes during a price spike", minutesAgo: 1_760, earlier: true },
     { tag: "Insight", text: "Best hour so far was 03:00–04:00, when the book is quiet", minutesAgo: 2_880, earlier: true },
@@ -50,11 +50,11 @@ export const ACTIVITY: Record<string, readonly ActivityEntry[]> = {
     { tag: "Error", text: "Gateway timeout, retried and filled", minutesAgo: 1_980, earlier: true },
   ],
   "range-grid-v3": [
-    { tag: "Fill", text: "Bought 1.8 SOL-USDT at the lower band", minutesAgo: 1_080 },
+    { tag: "Fill", text: "Bought 0.5 SOL-USDT at the lower band", minutesAgo: 1_080 },
     { tag: "Issue", text: "Grid sat out of range for 40 minutes", minutesAgo: 1_320 },
     { tag: "Insight", text: "Paid best when the price crossed the middle band", minutesAgo: 1_500 },
     { tag: "Tip", text: "Add one more band on each side before restarting", minutesAgo: 1_740 },
-    { tag: "Fill", text: "Sold 1.2 SOL-USDT at the upper band", minutesAgo: 1_980 },
+    { tag: "Fill", text: "Sold 0.4 SOL-USDT at the upper band", minutesAgo: 1_980 },
     { tag: "Error", text: "Rejected order: not enough SOL", minutesAgo: 2_400, earlier: true },
   ],
   jev: [

@@ -27,13 +27,13 @@ export interface Asset extends Holding {
 }
 
 const RAW: readonly Holding[] = [
-  { symbol: "BTC", name: "Bitcoin", qty: 0.6199, price: 58_716, change24h: -1.4, color: "hsl(45 93% 47%)" },
-  { symbol: "ETH", name: "Ethereum", qty: 8.2, price: 3_020, change24h: -2.1, color: "#56b4e9" },
-  { symbol: "USDT", name: "Tether", qty: 20_150, price: 1, change24h: 0.0, color: "#4fd1c5" },
-  { symbol: "SOL", name: "Solana", qty: 210, price: 88.4, change24h: 7.4, color: "#b48ee8" },
-  { symbol: "HYPE", name: "Hyperliquid", qty: 3_150, price: 4, change24h: 3.2, color: "#f472b6" },
-  { symbol: "XLM", name: "Stellar", qty: 24_000, price: 0.372, change24h: -3.6, color: "#94a3b8" },
-  { symbol: "XRP", name: "XRP", qty: 3_400, price: 2, change24h: 1.1, color: "#f59e0b" },
+  { symbol: "BTC", name: "Bitcoin", qty: 0.0132, price: 58_716, change24h: -1.4, color: "hsl(45 93% 47%)" },
+  { symbol: "ETH", name: "Ethereum", qty: 0.1745, price: 3_020, change24h: -2.1, color: "#56b4e9" },
+  { symbol: "USDT", name: "Tether", qty: 428, price: 1, change24h: 0.0, color: "#4fd1c5" },
+  { symbol: "SOL", name: "Solana", qty: 4.48, price: 88.4, change24h: 7.4, color: "#b48ee8" },
+  { symbol: "HYPE", name: "Hyperliquid", qty: 66.75, price: 4, change24h: 3.2, color: "#f472b6" },
+  { symbol: "XLM", name: "Stellar", qty: 513.44, price: 0.372, change24h: -3.6, color: "#94a3b8" },
+  { symbol: "XRP", name: "XRP", qty: 73, price: 2, change24h: 1.1, color: "#f59e0b" },
 ];
 
 /** Units x price, rounded to the dollar the table shows, largest first. */
@@ -51,7 +51,7 @@ export function allocationPct(value: number): number {
 
 /** The sample split between spot and perps; perps takes the remainder so the
  *  two always add up to the total. */
-export const VENUE_SPLIT = { spot: 0.71 } as const;
+export const VENUE_SPLIT = { spot: 0.7 } as const;
 export const SPOT_VALUE = Math.round(PORTFOLIO_TOTAL * VENUE_SPLIT.spot);
 export const PERPS_VALUE = PORTFOLIO_TOTAL - SPOT_VALUE;
 
