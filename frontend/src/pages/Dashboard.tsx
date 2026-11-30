@@ -128,10 +128,15 @@ function Card({
 
 /** The header's circle: the Hummingbird logo, 56 px in both layouts, so the two
  *  headers are only different in how they align. */
-function Avatar() {
+function Avatar({ image }: { image: string }) {
   return (
     <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-primary)]/10">
-      <img src={AVATAR_SRC} alt="" className="h-9 w-9 object-contain" />
+      {image ? (
+        // The person's own picture fills the circle, cropped square and centred.
+        <img src={image} alt="Your avatar" className="h-full w-full object-cover" />
+      ) : (
+        <img src={AVATAR_SRC} alt="" className="h-9 w-9 object-contain" />
+      )}
     </span>
   );
 }
@@ -189,14 +194,17 @@ export function Dashboard() {
   // The one Dashboard editor writes both: the layout, and the header's picture,
   // title and welcome name. Both keys are the ones already in use.
   const [header, setHeader] = useState<HeaderEdits>(() => readHeaderEdits());
-  const saveDashboard = (next: { style: DashboardStyle; edits: HeaderEdits }) => {
+  const saveDashboard = (next: { style: DashboardStyle; edits: HeaderEdits }): boolean => {
     setStyle(next.style);
     writeDashboardStyle(next.style);
-    setHeader(next.edits);
-    writeHeaderEdits(next.edits);
+    // If the browser refuses to store it (a picture can fill the quota), the
+    // page keeps what it had and the panel says so.
+    const stored = writeHeaderEdits(next.edits);
+    if (stored) setHeader(next.edits);
+    return stored;
   };
   const resetDashboard = () =>
-    saveDashboard({ style: "dashboard-1", edits: { showAvatar: true, title: "", name: "" } });
+    saveDashboard({ style: "dashboard-1", edits: { showAvatar: true, avatarImage: "", title: "", name: "" } });
   // Hide balances: one switch for every amount on these tabs, kept in storage.
   const [hideBalances, setHideBalances] = useState(() => readHideBalances());
   const toggleBalances = () => {
@@ -254,7 +262,7 @@ export function Dashboard() {
            right, the title and the welcome line centred under it. */
         <header data-layout="centered" className="mt-1 flex flex-col items-center gap-2">
           <div className="flex items-center gap-3.5">
-            {header.showAvatar && <Avatar />}
+            {header.showAvatar && <Avatar image={header.avatarImage} />}
             <div className="min-w-0">
               <h1 className="text-center text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
               <p className="mt-1 text-center text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>
@@ -267,7 +275,7 @@ export function Dashboard() {
            title and the welcome line, the words left aligned, the badge right. */
         <header data-layout="left" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-3.5">
-            {header.showAvatar && <Avatar />}
+            {header.showAvatar && <Avatar image={header.avatarImage} />}
             <div>
               <h1 className="text-[26px] font-bold leading-tight tracking-tight">{shownTitle}</h1>
               <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">Welcome back, {shownName}.</p>

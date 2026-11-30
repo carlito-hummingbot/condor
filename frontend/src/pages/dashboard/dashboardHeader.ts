@@ -20,13 +20,15 @@ export const AVATAR_SRC = "/hummingbot-logo.png";
 export interface HeaderEdits {
   /** False hides the circle in both layouts. */
   showAvatar: boolean;
+  /** The person's own picture, as a small data URL, or empty for the logo. */
+  avatarImage: string;
   /** Empty: keep the account's Dashboard title. */
   title: string;
   /** Empty: keep the account's display name. */
   name: string;
 }
 
-export const DEFAULT_HEADER: HeaderEdits = { showAvatar: true, title: "", name: "" };
+export const DEFAULT_HEADER: HeaderEdits = { showAvatar: true, avatarImage: "", title: "", name: "" };
 
 /** The longest title and name the header will hold, in characters. */
 export const HEADER_MAX = 40;
@@ -41,6 +43,11 @@ export function readHeaderEdits(): HeaderEdits {
       // Only an explicit false hides it: an older record's `avatar` id, and any
       // value that is not a boolean, read as shown.
       showAvatar: row.showAvatar !== false,
+      // Only a picture this panel wrote is used: an image data URL, nothing else.
+      avatarImage:
+        typeof row.avatarImage === "string" && row.avatarImage.startsWith("data:image/")
+          ? row.avatarImage
+          : "",
       title: typeof row.title === "string" ? row.title.slice(0, HEADER_MAX) : "",
       name: typeof row.name === "string" ? row.name.slice(0, HEADER_MAX) : "",
     };
@@ -49,10 +56,13 @@ export function readHeaderEdits(): HeaderEdits {
   }
 }
 
-export function writeHeaderEdits(edits: HeaderEdits): void {
+/** Writes the record. False when the browser refused it, which an uploaded
+ *  picture can cause by filling the storage, so the panel can say so. */
+export function writeHeaderEdits(edits: HeaderEdits): boolean {
   try {
     globalThis.localStorage?.setItem(DASHBOARD_HEADER_KEY, JSON.stringify(edits));
+    return true;
   } catch {
-    // A browser with storage off keeps the header for this visit only.
+    return false;
   }
 }

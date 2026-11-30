@@ -17,6 +17,18 @@ const prefs = vi.hoisted(() => ({
 vi.mock("@/lib/api", () => ({
   api: { getPreferences: async () => prefs.current },
 }));
+const shrink = vi.hoisted(() => ({
+  /** Resolves the picture for a File, or throws the message the panel shows. */
+  run: vi.fn(async (file: File) => {
+    void file;
+    return "data:image/jpeg;base64,UPLOADED";
+  }),
+}));
+vi.mock("./dashboard/avatarImage", async (original) => {
+  const real = await original<typeof import("./dashboard/avatarImage")>();
+  return { ...real, shrinkAvatar: shrink.run };
+});
+
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ token: "t", user: { id: 1, username: "local", first_name: "Local", role: "admin" } }),
 }));
@@ -240,7 +252,9 @@ describe("Dashboard", () => {
     expect(toggle.checked).toBe(true);
     expect(account.textContent).toContain("Show avatar");
     expect(account.querySelectorAll("img").length).toBe(1);
-    const fields = [...account.querySelectorAll("input")].filter((i) => i.type !== "checkbox");
+    const fields = [...account.querySelectorAll("input")].filter(
+      (i) => i.type !== "checkbox" && i.type !== "file",
+    );
     expect(fields.map((i) => i.placeholder)).toEqual(["Hummingbot Dashboard", "Algo Trader"]);
     // The layout lives in the second group, and nowhere in Account.
     const styleRadios = styleGroup.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]');
@@ -249,7 +263,9 @@ describe("Dashboard", () => {
     expect(styleGroup.querySelector("input")).toBeNull();
 
     // Save and Reset sit below both groups, and the note is at the bottom.
-    expect([...panel.querySelectorAll("input")].filter((i) => i.type !== "checkbox").length).toBe(2);
+    expect(
+      [...panel.querySelectorAll("input")].filter((i) => i.type !== "checkbox" && i.type !== "file").length,
+    ).toBe(2);
     expect(panel.textContent).toContain("Sample only. Saved in this browser, not in your account.");
     const last = panel.lastElementChild!;
     expect(last.textContent).toContain("Sample only");
@@ -334,7 +350,7 @@ describe("Dashboard", () => {
     await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
     const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
     const [titleField, nameField] = [...panel.querySelectorAll("input")].filter(
-      (i) => i.type !== "checkbox",
+      (i) => i.type !== "checkbox" && i.type !== "file",
     ) as HTMLInputElement[];
     expect(titleField.placeholder).toBe("Hummingbot Dashboard");
     expect(nameField.placeholder).toBe("Algo Trader");
@@ -357,6 +373,7 @@ describe("Dashboard", () => {
     );
     expect(JSON.parse(localStorage.getItem("condor.dashboard.header.v1")!)).toEqual({
       showAvatar: true,
+      avatarImage: "",
       title: "My Trading Desk",
       name: "Charlie",
     });
@@ -580,6 +597,145 @@ describe("Dashboard", () => {
     // The mini chart's description carries no amount either.
     const mini = container.querySelector('svg[role="img"][aria-label$="amounts hidden"]');
     expect(mini).not.toBeNull();
+  });
+
+  it("uploads a picture beside Show avatar, and shows it in both styles", async () => {
+    shrink.run.mockClear();
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    const upload = panel.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(upload.getAttribute("aria-label")).toBe("Upload avatar image");
+    expect(upload.accept).toContain("image/png");
+    expect(upload.accept).not.toContain("svg");
+    expect([...panel.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Upload")).toBe(true);
+    expect(panel.textContent).toContain("Stays in this browser, not uploaded.");
+
+    // A PNG is read, and the panel preview shows it at once.
+    const png = new File([new Uint8Array([1, 2, 3])], "me.png", { type: "image/png" });
+    Object.defineProperty(upload, "files", { value: [png], configurable: true });
+    await act(async () => {
+      upload.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(shrink.run).toHaveBeenCalledWith(png);
+    expect(
+      (panel.querySelector('img[alt="Your avatar"]') as HTMLImageElement).getAttribute("src"),
+    ).toBe("data:image/jpeg;base64,UPLOADED");
+
+    // Nothing is kept until Save; then both styles draw it.
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+    expect(
+      (container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src"),
+    ).toBe("data:image/jpeg;base64,UPLOADED");
+    expect(JSON.parse(localStorage.getItem("condor.dashboard.header.v1")!).avatarImage).toBe(
+      "data:image/jpeg;base64,UPLOADED",
+    );
+
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await tap(
+      [...container.querySelectorAll('[role="dialog"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
+    );
+    await tap([...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Save"));
+    await flush();
+    expect(
+      (container.querySelector("header[data-layout='centered'] img") as HTMLImageElement).getAttribute("src"),
+    ).toBe("data:image/jpeg;base64,UPLOADED");
+  });
+
+  it("refuses a wrong type and an oversized file without changing anything", async () => {
+    shrink.run.mockClear();
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    const upload = panel.querySelector('input[type="file"]') as HTMLInputElement;
+
+    // The reader refuses both, with its own short message.
+    shrink.run.mockRejectedValueOnce(new Error("That file type is not supported. Use a PNG, JPEG or WebP image."));
+    const svg = new File(["<svg/>"], "x.svg", { type: "image/svg+xml" });
+    Object.defineProperty(upload, "files", { value: [svg], configurable: true });
+    await act(async () => {
+      upload.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const status = panel.querySelector('[role="status"]')!;
+    expect(status.textContent).toContain("not supported");
+    expect(panel.querySelector('img[alt="Your avatar"]')).toBeNull();
+
+    shrink.run.mockRejectedValueOnce(new Error("That image is over 5 MB. Choose a smaller file."));
+    const big = new File([new Uint8Array([1])], "big.png", { type: "image/png" });
+    Object.defineProperty(upload, "files", { value: [big], configurable: true });
+    await act(async () => {
+      upload.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(panel.querySelector('[role="status"]')?.textContent).toContain("over 5 MB");
+    // Saved with nothing changed, the header still shows the logo.
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+    expect(
+      (container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src"),
+    ).toBe("/hummingbot-logo.png");
+  });
+
+  it("goes back to the logo on Use Hummingbot logo and on Reset, and hides an uploaded one", async () => {
+    localStorage.setItem(
+      "condor.dashboard.header.v1",
+      JSON.stringify({ showAvatar: true, avatarImage: "data:image/jpeg;base64,OLD", title: "", name: "" }),
+    );
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect(
+      (container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src"),
+    ).toBe("data:image/jpeg;base64,OLD");
+
+    // Show avatar off hides the uploaded picture too.
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await act(async () => {
+      (panel.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+    expect(container.querySelector("header[data-layout='left'] img")).toBeNull();
+
+    // Back on, then "Use Hummingbot logo" puts the logo back.
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    const again = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
+    await act(async () => {
+      (again.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await tap([...again.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Use Hummingbot logo"));
+    expect(again.querySelector('img[alt="Your avatar"]')).toBeNull();
+    await tap([...again.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
+    expect(
+      (container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src"),
+    ).toBe("/hummingbot-logo.png");
+
+    // Reset clears it as well.
+    localStorage.setItem(
+      "condor.dashboard.header.v1",
+      JSON.stringify({ showAvatar: true, avatarImage: "data:image/jpeg;base64,OLD", title: "", name: "" }),
+    );
+    await act(async () => {
+      root.unmount();
+      container.remove();
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
+    await tap(
+      [...container.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Reset"),
+    );
+    expect(
+      (container.querySelector("header[data-layout='left'] img") as HTMLImageElement).getAttribute("src"),
+    ).toBe("/hummingbot-logo.png");
   });
 
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {
