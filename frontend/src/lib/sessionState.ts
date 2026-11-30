@@ -146,6 +146,13 @@ export const DASHBOARD_STYLE_KEY = "condor.dashboard.style.v1";
  */
 export const DASHBOARD_HEADER_KEY = "condor.dashboard.header.v1";
 
+/**
+ * Whether the Dashboard hides its money amounts, for a screen share or a
+ * demo. KEPT, like the style: it is how this person likes to look at the page,
+ * not what they did to a bot. Off unless it says true.
+ */
+export const DASHBOARD_HIDE_BALANCES_KEY = "condor.dashboard.hideBalances.v1";
+
 // ── KEPT keys ──
 //
 // Declared here and deliberately absent from SESSION_KEYS below, each with the

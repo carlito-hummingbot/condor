@@ -7,6 +7,9 @@
  */
 import { useState, type ReactNode } from "react";
 
+import { balanceText, useHideBalances } from "./balances";
+import { Money } from "./Money";
+
 import {
   EXCHANGES,
   HOLDINGS,
@@ -53,6 +56,9 @@ function Card({
 }
 
 export function PortfolioPanel() {
+  // Holdings, values and totals are balances; unit prices and percentages are
+  // not, so they stay readable while the rest is masked.
+  const hideBalances = useHideBalances();
   const [periodId, setPeriodId] = useState<PeriodId>("7D");
   const period = PERIODS.find((p) => p.id === periodId) ?? PERIODS[0];
   const values = series(period);
@@ -70,10 +76,14 @@ export function PortfolioPanel() {
       >
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <div className="text-[34px] font-bold leading-none tracking-tight">{usd(PORTFOLIO_TOTAL)}</div>
+            <div className="text-[34px] font-bold leading-none tracking-tight">
+              <Money>{usd(PORTFOLIO_TOTAL)}</Money>
+            </div>
             <div className={`mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[13px] font-semibold ${change.usd >= 0 ? UP : DOWN}`}>
               <span aria-hidden="true">{change.usd >= 0 ? "▲" : "▼"}</span>
-              <span>{usd(Math.abs(change.usd))}</span>
+              <span>
+                <Money>{usd(Math.abs(change.usd))}</Money>
+              </span>
               <span>{signedPct(change.pct)}</span>
               <span className="font-normal text-[var(--color-text-muted)]">
                 over {period.id.toLowerCase()}
@@ -99,19 +109,31 @@ export function PortfolioPanel() {
           </div>
         </div>
 
-        <ValueChart values={values} start={period.start} end={period.end} period={period.id} />
+        <ValueChart
+          values={values}
+          start={period.start}
+          end={period.end}
+          period={period.id}
+          hideMoney={hideBalances}
+        />
         <p className="sr-only">
-          Portfolio value over {period.id}: from {usd(values[0])} to {usd(values[values.length - 1])}, a change of{" "}
-          {signedPct(change.pct)}.
+          Portfolio value over {period.id}: from {balanceText(usd(values[0]), hideBalances)} to{" "}
+          {balanceText(usd(values[values.length - 1]), hideBalances)}, a change of {signedPct(change.pct)}.
         </p>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--color-text-muted)]">
           <span>
-            <span className="font-semibold text-[var(--color-text)]">{usd(SPOT_VALUE)}</span> spot
+            <span className="font-semibold text-[var(--color-text)]">
+              <Money>{usd(SPOT_VALUE)}</Money>
+            </span>{" "}
+            spot
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            <span className="font-semibold text-[var(--color-text)]">{usd(PERPS_VALUE)}</span> perps
+            <span className="font-semibold text-[var(--color-text)]">
+              <Money>{usd(PERPS_VALUE)}</Money>
+            </span>{" "}
+            perps
           </span>
           <span aria-hidden="true">·</span>
           <span>{HOLDINGS.length} assets</span>
@@ -142,7 +164,7 @@ export function PortfolioPanel() {
           </ul>
         </div>
         <p className="mt-2 text-[11.5px] leading-snug text-[var(--color-text-muted)]">
-          Share of the {usd(PORTFOLIO_TOTAL)} total by value, largest first.
+          Share of the {balanceText(usd(PORTFOLIO_TOTAL), hideBalances)} total by value, largest first.
         </p>
         <dl className="mt-2 space-y-1 border-t border-[var(--color-border)] pt-2 text-[12px]">
           <div className="flex items-baseline justify-between gap-2">
@@ -217,7 +239,7 @@ export function PortfolioPanel() {
                     {h.qty.toLocaleString("en-US", { maximumFractionDigits: 4 })}
                   </td>
                   <td className="whitespace-nowrap px-1.5 py-2 text-right text-[12.5px] tabular-nums text-[var(--color-text)] sm:px-2">
-                    {usd(h.value)}
+                    <Money>{usd(h.value)}</Money>
                   </td>
                   <td className="hidden px-1.5 py-2 sm:table-cell sm:px-2">
                     <span className="flex items-center justify-end gap-2">
@@ -281,8 +303,8 @@ export function PortfolioPanel() {
             </ul>
           </div>
           <p className="mt-2 text-[11.5px] leading-snug text-[var(--color-text-muted)]">
-            {usd(venue.total)} on {venue.name}, {((venue.total / PORTFOLIO_TOTAL) * 100).toFixed(1)}% of the
-            portfolio.
+            {balanceText(usd(venue.total), hideBalances)} on {venue.name},{" "}
+            {((venue.total / PORTFOLIO_TOTAL) * 100).toFixed(1)}% of the portfolio.
           </p>
         </Card>
       ))}
@@ -296,11 +318,14 @@ function ValueChart({
   start,
   end,
   period,
+  hideMoney = false,
 }: {
   values: readonly number[];
   start: string;
   end: string;
   period: string;
+  /** Balances are hidden: the value axis reads the mask, not the dollars. */
+  hideMoney?: boolean;
 }) {
   const W = 620;
   const H = 176;
@@ -321,7 +346,9 @@ function ValueChart({
       viewBox={`0 0 ${W} ${H}`}
       className="mt-3 h-auto w-full"
       role="img"
-      aria-label={`Portfolio value over ${period} (sample data)`}
+      aria-label={
+        hideMoney ? `Portfolio value over ${period}, amounts hidden` : `Portfolio value over ${period}`
+      }
     >
       <defs>
         <linearGradient id="portfolio-area" x1="0" y1="0" x2="0" y2="1">
@@ -339,7 +366,7 @@ function ValueChart({
             fill="var(--color-text-muted)"
             className="hidden sm:block"
           >
-            {usd(t)}
+            {hideMoney ? "$ ••••" : usd(t)}
           </text>
         </g>
       ))}
@@ -416,7 +443,7 @@ function Donut({
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className={`font-bold leading-none tracking-tight ${size === "sm" ? "text-[12.5px]" : "text-[15px]"}`}>
-          {usd(total)}
+          <Money>{usd(total)}</Money>
         </span>
         <span className="mt-0.5 max-w-[92px] truncate text-[9.5px] uppercase tracking-wider text-[var(--color-text-muted)]">
           {caption}

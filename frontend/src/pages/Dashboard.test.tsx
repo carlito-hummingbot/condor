@@ -97,6 +97,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.removeItem("condor.dashboard.style.v1");
   localStorage.removeItem("condor.dashboard.header.v1");
+  localStorage.removeItem("condor.dashboard.hideBalances.v1");
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -109,6 +110,7 @@ afterEach(() => {
   sessionStorage.clear();
   localStorage.removeItem("condor.dashboard.style.v1");
   localStorage.removeItem("condor.dashboard.header.v1");
+  localStorage.removeItem("condor.dashboard.hideBalances.v1");
 });
 
 describe("Dashboard", () => {
@@ -501,6 +503,81 @@ describe("Dashboard", () => {
     });
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("hides the money with one eye button, and leaves prices and percentages alone", async () => {
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    // Shown to start with, the eye says what pressing it will do.
+    expect(container.textContent).toContain("$128,204");
+    const eye = container.querySelector('button[aria-label="Hide balances"]')!;
+    expect(eye.getAttribute("aria-pressed")).toBe("false");
+
+    await tap(eye);
+
+    // Every amount on the first tab reads the mask.
+    const text = container.textContent ?? "";
+    expect(text).toContain("$ ••••••");
+    expect(text).not.toContain("$128,204");
+    expect(text).not.toContain("$91,025");
+    expect(text).not.toContain("+$12,840");
+    // BTC's market price, Fear and Greed and the percentages stay readable.
+    expect(text).toContain("$58,716");
+    expect(text).toContain("Extreme Fear");
+    expect(text).toMatch(/\(\+\d+\.\d%\)/);
+    // The button now offers the way back, and the choice is written down.
+    expect(container.querySelector('button[aria-label="Show balances"]')?.getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(localStorage.getItem("condor.dashboard.hideBalances.v1")).toBe("true");
+
+    // A fresh draw starts hidden, and the mask keeps its width.
+    await act(async () => {
+      root.unmount();
+      container.remove();
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+    expect(container.textContent).not.toContain("$128,204");
+    expect(container.textContent).toContain("$ ••••••");
+  });
+
+  it("masks Portfolio values and holdings but keeps unit prices and shares", async () => {
+    localStorage.setItem("condor.dashboard.hideBalances.v1", "true");
+    renderAt("/?tab=portfolio", <Dashboard />);
+    await flush();
+
+    const text = container.textContent ?? "";
+    // Value, holdings and totals are masked.
+    expect(text).toContain("$ ••••••");
+    expect(text).not.toContain("$128,204");
+    // Unit prices and allocation shares are not balances.
+    expect(text).toContain("$58,716");
+    expect(text).toMatch(/\d+\.\d%/);
+    // The drawing says its amounts are hidden rather than reading them out.
+    const chart = container.querySelector('svg[role="img"][aria-label^="Portfolio value over"]')!;
+    expect(chart.getAttribute("aria-label")).toContain("amounts hidden");
+    expect(chart.getAttribute("aria-label")).not.toContain("$");
+  });
+
+  it("masks the bot cards' money but not their pairs, times or percentages", async () => {
+    localStorage.setItem("condor.dashboard.hideBalances.v1", "true");
+    renderAt("/?tab=dashboard", <Dashboard />);
+    await flush();
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("$ ••••••");
+    expect(text).not.toContain("$186,420");
+    // The pair, the exchange and the percentage stay.
+    expect(text).toContain("USDC-USDT");
+    expect(text).toContain("(+2.1%)");
+    // The mini chart's description carries no amount either.
+    const mini = container.querySelector('svg[role="img"][aria-label$="amounts hidden"]');
+    expect(mini).not.toBeNull();
   });
 
   it("gives the Live Bots cards a feed of what happened, not the Dashboard's numbers", async () => {

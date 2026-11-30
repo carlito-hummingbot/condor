@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -15,6 +16,8 @@ import { HEADLINES, sourceOf } from "./dashboard/newsData";
 import { PortfolioPanel } from "./dashboard/PortfolioPanel";
 import { SentimentsPanel } from "./dashboard/SentimentsPanel";
 import { DashboardEditor } from "./dashboard/DashboardEditor";
+import { readHideBalances, writeHideBalances } from "./dashboard/balances";
+import { BalancesProvider, Money } from "./dashboard/Money";
 import {
   AVATAR_SRC,
   readHeaderEdits,
@@ -189,6 +192,14 @@ export function Dashboard() {
   };
   const resetDashboard = () =>
     saveDashboard({ style: "dashboard-1", edits: { showAvatar: true, title: "", name: "" } });
+  // Hide balances: one switch for every amount on these tabs, kept in storage.
+  const [hideBalances, setHideBalances] = useState(() => readHideBalances());
+  const toggleBalances = () => {
+    setHideBalances((value) => {
+      writeHideBalances(!value);
+      return !value;
+    });
+  };
   const shownTitle = header.title.trim() || heading;
   const shownName = header.name.trim() || name;
   const { funds, pnl, meter, btc } = SAMPLE;
@@ -275,7 +286,23 @@ export function Dashboard() {
             items={DASHBOARD_TABS.map((t) => ({ id: t.id, label: t.label }))}
           />
         </div>
-        <span className="shrink-0 whitespace-nowrap text-[12px] text-[var(--color-text-muted)] sm:text-[12.5px]">
+        <button
+          type="button"
+          aria-pressed={hideBalances}
+          aria-label={hideBalances ? "Show balances" : "Hide balances"}
+          title={hideBalances ? "Show balances" : "Hide balances"}
+          onClick={toggleBalances}
+          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none ${
+            hideBalances ? "bg-[var(--color-surface-hover)] text-[var(--color-text)]" : ""
+          }`}
+        >
+          {hideBalances ? (
+            <EyeOff aria-hidden="true" className="h-4 w-4" />
+          ) : (
+            <Eye aria-hidden="true" className="h-4 w-4" />
+          )}
+        </button>
+        <span className="hidden shrink-0 whitespace-nowrap text-[12px] text-[var(--color-text-muted)] sm:inline sm:text-[12.5px]">
           Updated {formatDateTime(now.getTime())}
         </span>
         {tab === "dashboard" && (
@@ -290,6 +317,7 @@ export function Dashboard() {
         )}
       </div>
 
+      <BalancesProvider hidden={hideBalances}>
       <div role="tabpanel" id={`dashboard-panel-${tab}`} aria-labelledby={`dashboard-tab-${tab}`}>
       {tab === "dashboard" && (
       <>
@@ -297,13 +325,17 @@ export function Dashboard() {
         <Card title="Combined Funds">
           <div className="flex items-end justify-between gap-2">
             <div>
-              <div className="text-[30px] font-bold leading-tight tracking-tight">{usd(funds.total)}</div>
-              <div className={`mt-1 text-sm ${UP}`}>{signed(funds.today)} today</div>
+              <div className="text-[30px] font-bold leading-tight tracking-tight">
+                <Money>{usd(funds.total)}</Money>
+              </div>
+              <div className={`mt-1 text-sm ${UP}`}>
+                <Money>{signed(funds.today)}</Money> today
+              </div>
             </div>
             <Sparkline values={funds.spark} />
           </div>
           <div className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Spot {usd(funds.spot)} · Perps {usd(funds.perps)}
+            Spot <Money>{usd(funds.spot)}</Money> · Perps <Money>{usd(funds.perps)}</Money>
           </div>
           <div className="mt-1 text-sm text-[var(--color-text-muted)]">
             {funds.accounts} accounts, {funds.botsRunning} bots running
@@ -312,16 +344,18 @@ export function Dashboard() {
         <Card title="Combined P&L">
           <div className="flex items-end justify-between gap-2">
             <div>
-              <div className={`text-[30px] font-bold leading-tight tracking-tight ${tone(pnl.total)}`}>{signed(pnl.total)}</div>
+              <div className={`text-[30px] font-bold leading-tight tracking-tight ${tone(pnl.total)}`}>
+                <Money>{signed(pnl.total)}</Money>
+              </div>
               <div className={`mt-1 text-sm ${tone(pnl.total)}`}>+{pnl.sincePct}% since start</div>
             </div>
             <Sparkline values={pnl.spark} />
           </div>
           <div className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Realized {signed(pnl.realized)} · Unrealized {signed(pnl.unrealized)}
+            Realized <Money>{signed(pnl.realized)}</Money> · Unrealized <Money>{signed(pnl.unrealized)}</Money>
           </div>
           <div className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Today {signed(pnl.today)} (+{pnl.todayPct.toFixed(1)}%)
+            Today <Money>{signed(pnl.today)}</Money> (+{pnl.todayPct.toFixed(1)}%)
           </div>
         </Card>
         {style === "dashboard-1" && (
@@ -361,7 +395,13 @@ export function Dashboard() {
             enough to read, and keeps the two P&L totals beside them. */}
         {style === "dashboard-2" && (
           <Card title="Hourly P&L (Combined)" className="sm:col-span-2">
-            <BarChart values={SAMPLE.hourly} labels={hourLabels(now, SAMPLE.hourly.length)} labelEvery={6} ticks={[40, 80]} />
+            <BarChart
+              values={SAMPLE.hourly}
+              labels={hourLabels(now, SAMPLE.hourly.length)}
+              labelEvery={6}
+              ticks={[40, 80]}
+              hideMoney={hideBalances}
+            />
           </Card>
         )}
       </section>
@@ -370,7 +410,13 @@ export function Dashboard() {
       <>
       <section aria-label="P&L charts" className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
         <Card title="Daily P&L (Combined)">
-          <BarChart values={SAMPLE.daily} labels={dayLabels(now, SAMPLE.daily.length)} labelEvery={3} ticks={[500, 1000]} />
+          <BarChart
+            values={SAMPLE.daily}
+            labels={dayLabels(now, SAMPLE.daily.length)}
+            labelEvery={3}
+            ticks={[500, 1000]}
+            hideMoney={hideBalances}
+          />
         </Card>
         <Card title="Hourly P&L (Combined)">
           <BarChart values={SAMPLE.hourly} labels={hourLabels(now, SAMPLE.hourly.length)} labelEvery={6} ticks={[40, 80]} />
@@ -530,6 +576,7 @@ export function Dashboard() {
         </section>
       )}
       </div>
+      </BalancesProvider>
     </div>
   );
 }

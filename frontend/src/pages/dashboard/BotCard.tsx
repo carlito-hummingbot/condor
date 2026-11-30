@@ -17,7 +17,9 @@ import { Link } from "react-router-dom";
 
 import type { AgentCard } from "./sampleData";
 import { AgentActivity } from "./AgentActivity";
+import { useHideBalances } from "./balances";
 import { MiniPriceChart } from "./charts";
+import { Money } from "./Money";
 import { PRICE_DAYS } from "./sampleData";
 import { cardId, stoppedLabel } from "./stoppedBots";
 
@@ -56,6 +58,7 @@ export function BotCard({
   onStop?: (agent: AgentCard) => void;
 }) {
   const stopped = stoppedAt !== undefined;
+  const hideBalances = useHideBalances();
   const now = new Date();
 
   return (
@@ -158,7 +161,7 @@ export function BotCard({
             <div>
               <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">P&amp;L</span>
               <b className={`whitespace-nowrap text-[15px] ${toned(agent.pnl)}`}>
-                {signed(agent.pnl)} ({agent.pnlPct >= 0 ? "+" : ""}
+                <Money>{signed(agent.pnl)}</Money> ({agent.pnlPct >= 0 ? "+" : ""}
                 {agent.pnlPct.toFixed(1)}%)
               </b>
             </div>
@@ -167,31 +170,45 @@ export function BotCard({
                 Realized / Unrealized
               </span>
               <b className="whitespace-nowrap text-[15px]">
-                <span className={toned(agent.realized)}>{signed(agent.realized)}</span> /{" "}
-                <span className={toned(agent.unrealized)}>{signed(agent.unrealized)}</span>
+                <span className={toned(agent.realized)}>
+                  <Money>{signed(agent.realized)}</Money>
+                </span>{" "}
+                /{" "}
+                <span className={toned(agent.unrealized)}>
+                  <Money>{signed(agent.unrealized)}</Money>
+                </span>
               </b>
             </div>
           </div>
           <div className="border-t border-[var(--color-border)] pt-2">
-            <MiniPriceChart values={agent.pnlSeries} labels={PRICE_DAYS} pair={agent.pair} />
+            <MiniPriceChart
+              values={agent.pnlSeries}
+              labels={PRICE_DAYS}
+              pair={agent.pair}
+              hideMoney={hideBalances}
+            />
           </div>
           <dl className="m-0 tabular-nums">
             {(
               [
-                ["Exchange", agent.subtitle],
-                ["Pair", agent.pair],
-                ["Filled Orders Qty", agent.filledOrders.toLocaleString("en-US")],
-                ["Volume", usd(agent.volume)],
-                ["Agent Started", agent.agentStarted],
-                ["Total Runtime", agent.totalRuntime],
+                ["Exchange", agent.subtitle, false],
+                ["Pair", agent.pair, false],
+                ["Filled Orders Qty", agent.filledOrders.toLocaleString("en-US"), false],
+                // Volume is money, so it is masked with the rest; the other rows
+                // (exchange, pair, quantity, times) are not balances.
+                ["Volume", usd(agent.volume), true],
+                ["Agent Started", agent.agentStarted, false],
+                ["Total Runtime", agent.totalRuntime, false],
               ] as const
-            ).map(([label, value]) => (
+            ).map(([label, value, money]) => (
               <div
                 key={label}
                 className="flex items-baseline justify-between gap-3 border-t border-[var(--color-border)] py-2.5 text-[14.5px]"
               >
                 <dt className="shrink-0 text-[var(--color-text-muted)]">{label}</dt>
-                <dd className="m-0 min-w-0 text-right font-semibold">{value}</dd>
+                <dd className="m-0 min-w-0 text-right font-semibold">
+                  {money ? <Money>{value}</Money> : value}
+                </dd>
               </div>
             ))}
           </dl>

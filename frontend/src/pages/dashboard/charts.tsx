@@ -38,11 +38,14 @@ export function BarChart({
   labels,
   labelEvery,
   ticks,
+  hideMoney = false,
 }: {
   values: readonly number[];
   labels: readonly string[];
   labelEvery: number;
   ticks: readonly number[];
+  /** Balances are hidden: the value axis reads the mask, not the dollars. */
+  hideMoney?: boolean;
 }) {
   const W = 560;
   const H = 190;
@@ -57,18 +60,23 @@ export function BarChart({
   const slot = (W - left - right) / values.length;
   const bw = slot * 0.62;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Bar chart (sample data)">
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="h-auto w-full"
+      role="img"
+      aria-label={hideMoney ? "Bar chart, amounts hidden" : "Bar chart, dollars"}
+    >
       {ticks.map((t) => (
         <g key={t}>
           <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} stroke={GRID} strokeWidth="1" />
           <text x={left - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill={MUTED}>
-            {money(t)}
+            {hideMoney ? "$ ••••" : money(t)}
           </text>
         </g>
       ))}
       <line x1={left} x2={W - right} y1={y(0)} y2={y(0)} stroke={MUTED} strokeWidth="1" opacity="0.6" />
       <text x={left - 6} y={y(0) + 4} textAnchor="end" fontSize="12" fill={MUTED}>
-        $0
+        {hideMoney ? "$ ••••" : "$0"}
       </text>
       {values.map((v, i) => {
         const x = left + i * slot + (slot - bw) / 2;
@@ -193,10 +201,13 @@ export function MiniPriceChart({
   values,
   labels,
   pair,
+  hideMoney = false,
 }: {
   values: readonly number[];
   labels: readonly string[];
   pair: string;
+  /** Balances are hidden: the two guide labels show the mask. */
+  hideMoney?: boolean;
 }) {
   const W = 300;
   const H = 88;
@@ -212,17 +223,24 @@ export function MiniPriceChart({
   const slot = (W - left - right) / values.length;
   const bw = slot * 0.58;
   // Just two guide labels, top and bottom, so the dollars fit a mini card.
-  const guides = [
-    { v: hi, text: `+${money(hi)}` },
-    { v: lo, text: lo < 0 ? `-${money(Math.abs(lo))}` : money(0) },
-  ];
+  const guides = hideMoney
+    ? [
+        { v: hi, text: "$ •••" },
+        { v: lo, text: "$ •••" },
+      ]
+    : [
+        { v: hi, text: `+${money(hi)}` },
+        { v: lo, text: lo < 0 ? `-${money(Math.abs(lo))}` : money(0) },
+      ];
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="h-[88px] w-full"
       role="img"
-      aria-label={`${pair} daily P&L, last 7 days, sample data`}
+      aria-label={
+        hideMoney ? `${pair} daily P&L, last 7 days, amounts hidden` : `${pair} daily P&L, last 7 days`
+      }
     >
       {guides.map((g) => (
         <text key={g.text} x={left - 4} y={y(g.v) + 3} textAnchor="end" fontSize="7.5" fill={MUTED} className="tabular-nums">
