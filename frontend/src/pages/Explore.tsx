@@ -98,6 +98,8 @@ const RISK_STYLE: Record<Strategy["risk"], string> = {
 };
 
 const CARD = "min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]";
+/** A card inside a group box: one step quieter than the box it sits in. */
+const INNER_CARD = "min-w-0 rounded-lg border border-[var(--color-border)]/70 bg-[var(--color-bg)] flex flex-col p-3.5";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -763,7 +765,7 @@ const SAMPLE_CHIP =
 /** A livestream, X post, Discord announcement or Botcamp item: one dated card. */
 function UpdateCard({ item }: { item: NewsItem }) {
   return (
-    <article className={`${CARD} flex min-w-0 flex-col p-3.5`}>
+    <article className={INNER_CARD}>
       <div className="flex flex-wrap items-center gap-2">
         <NewsKind kind={item.kind} />
         <span className="ml-auto text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
@@ -789,7 +791,7 @@ function UpdateCard({ item }: { item: NewsItem }) {
 /** One lesson: a video box, a title and one line. No date, because a lesson has none. */
 function LessonCard({ lesson, onPlay }: { lesson: Lesson; onPlay: () => void }) {
   return (
-    <article className={`${CARD} flex min-w-0 flex-col p-3.5`}>
+    <article className={INNER_CARD}>
       <VideoThumb label={lesson.title} sample onPlay={onPlay} className="w-full" />
       <h3 className="mt-2 text-[15px] font-semibold leading-snug">{lesson.title}</h3>
       <p className="mt-1 text-[13px] leading-snug text-[var(--color-text-muted)]">{lesson.description}</p>
@@ -800,7 +802,7 @@ function LessonCard({ lesson, onPlay }: { lesson: Lesson; onPlay: () => void }) 
 /** One blog post, with its outlet and date: both help a reader place it. */
 function BlogCard({ post }: { post: BlogPost }) {
   return (
-    <article className={`${CARD} flex min-w-0 flex-col p-3.5`}>
+    <article className={INNER_CARD}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="rounded-[5px] border border-[#2dd4bf]/45 bg-[#2dd4bf]/10 px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[#2dd4bf]">
           Blog
@@ -836,7 +838,7 @@ const OPPORTUNITY_TONE: Record<Opportunity["tag"], string> = {
 /** A partner promo, an arbitrage gap or a points programme, in its own card. */
 function OpportunityCard({ item }: { item: Opportunity }) {
   return (
-    <article className={`${CARD} flex min-w-0 flex-col p-3.5`}>
+    <article className={INNER_CARD}>
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={`rounded-[5px] border px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide ${OPPORTUNITY_TONE[item.tag]}`}
@@ -864,7 +866,34 @@ function OpportunityCard({ item }: { item: Opportunity }) {
   );
 }
 
-/** What's new: one card per item, one section per kind, and a filter that narrows to one kind. */
+/**
+ * One kind's cards inside a bordered box, like the old Get Started panel: the
+ * box groups them, the tiles inside stay plain so a box is not full of boxes.
+ */
+function GroupBox({
+  group,
+  stacked = false,
+  children,
+}: {
+  group: { id: NewsGroupId; title: string };
+  /** A narrow column: one tile per row even on a wide screen. */
+  stacked?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={group.title} className={`${CARD} p-3.5`}>
+      <h3 className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+        {group.title}
+        <span className="rounded-full bg-[var(--color-text-muted)]/15 px-1.5 text-[11px] font-semibold tabular-nums">
+          {newsCount(group.id)}
+        </span>
+      </h3>
+      <div className={`mt-2.5 grid grid-cols-1 gap-2.5 ${stacked ? "" : "sm:grid-cols-2"}`}>{children}</div>
+    </section>
+  );
+}
+
+/** What's new: one box per kind, and a filter that narrows to one kind. */
 function NewsPanel({ defaultFilter }: { defaultFilter?: NewsFilter }) {
   const [params, setParams] = useSearchParams();
   const [playing, setPlaying] = useState<Lesson | null>(null);
@@ -881,6 +910,12 @@ function NewsPanel({ defaultFilter }: { defaultFilter?: NewsFilter }) {
   };
 
   const groups = filter === "all" ? NEWS_GROUPS : NEWS_GROUPS.filter((group) => group.id === filter);
+  // In All, these two sit in the right column under Next livestream. Picked as
+  // a filter they take the wide column, so the page never shows an empty left.
+  const rightIds: readonly NewsGroupId[] = ["discord", "opportunities"];
+  const inRight = (id: NewsGroupId) => filter === "all" && rightIds.includes(id);
+  const mainGroups = groups.filter((group) => !inRight(group.id));
+  const rightGroups = groups.filter((group) => inRight(group.id));
 
   const cardsFor = (id: NewsGroupId) => {
     switch (id) {
@@ -929,22 +964,21 @@ function NewsPanel({ defaultFilter }: { defaultFilter?: NewsFilter }) {
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-3.5 lg:grid-cols-[1.6fr_1fr]">
-        <div className="flex min-w-0 flex-col gap-4">
-          {groups.map((group) => (
-            <section key={group.id} aria-label={group.title} className="min-w-0">
-              <h3 className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-                {group.title}
-                <span className="rounded-full bg-[var(--color-text-muted)]/15 px-1.5 text-[11px] font-semibold tabular-nums">
-                  {newsCount(group.id)}
-                </span>
-              </h3>
-              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">{cardsFor(group.id)}</div>
-            </section>
+        <div className="flex min-w-0 flex-col gap-3.5">
+          {mainGroups.map((group) => (
+            <GroupBox key={group.id} group={group}>
+              {cardsFor(group.id)}
+            </GroupBox>
           ))}
         </div>
 
         <div className="flex min-w-0 flex-col gap-3.5 self-start">
           <NextLivestreamCard />
+          {rightGroups.map((group) => (
+            <GroupBox key={group.id} group={group} stacked>
+              {cardsFor(group.id)}
+            </GroupBox>
+          ))}
 
           <aside className={`${CARD} p-4`} aria-label="Follow the official channels">
             <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Follow</h2>

@@ -541,14 +541,15 @@ describe("Explore", () => {
   it("shows one section and its own cards per kind, never one mixed list", async () => {
     renderAt("/explore?tab=news");
     await flush();
+    // Reading order: the wide column first, then the stack under Next livestream.
     const sections = [...panel().querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
     expect(sections).toEqual([
       "Livestreams",
       "X",
-      "Discord",
       "Botcamp",
       "Get Started",
       "Blogs",
+      "Discord",
       "Opportunities",
     ]);
     const count = (label: string) =>
@@ -562,17 +563,40 @@ describe("Explore", () => {
     expect(count("Opportunities")).toBe(OPPORTUNITIES.length);
     // No single list holds every kind any more.
     expect(panel().querySelectorAll("ol > li")).toHaveLength(0);
+    // Every kind sits in a bordered box, not loose tiles under a heading.
+    for (const box of panel().querySelectorAll("section[aria-label]")) {
+      expect(box.className).toContain("rounded-xl");
+      expect(box.className).toContain("border");
+      expect(box.querySelector("h3")).not.toBeNull();
+    }
+    // Discord and Opportunities stack in the Next livestream column, in that order.
+    const live = panel().querySelector('[aria-label="Next livestream"]') as HTMLElement;
+    const rail = live.parentElement as HTMLElement;
+    const discordBox = panel().querySelector('section[aria-label="Discord"]') as HTMLElement;
+    const oppsBox = panel().querySelector('section[aria-label="Opportunities"]') as HTMLElement;
+    expect(rail.contains(discordBox)).toBe(true);
+    expect(rail.contains(oppsBox)).toBe(true);
+    expect(live.compareDocumentPosition(discordBox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(discordBox.compareDocumentPosition(oppsBox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // One filter narrows to its own section only.
     await click(chipNamed("Botcamp"));
     expect([...panel().querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"))).toEqual([
       "Botcamp",
     ]);
+
     expect(where()).toBe("/explore?tab=news&filter=botcamp");
     for (const item of NEWS.filter((n) => n.kind === "botcamp")) {
       expect(panel().textContent).toContain(item.title);
     }
     expect(panel().textContent).not.toContain(NEWS.find((n) => n.kind === "livestream")!.title);
+
+    // Picked as a filter, a right-column kind takes the wide column instead of
+    // leaving it empty.
+    await click(chipNamed("Discord"));
+    const only = panel().querySelector('section[aria-label="Discord"]') as HTMLElement;
+    const nextLive = panel().querySelector('[aria-label="Next livestream"]') as HTMLElement;
+    expect(nextLive.parentElement?.contains(only)).toBe(false);
   });
 
   it("shows blog posts under the Blogs filter, each with its outlet and a sample chip", async () => {
