@@ -59,6 +59,8 @@ export function DashboardEditor({
   const box = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  const accountId = `${panelId}-account`;
+  const styleId = `${panelId}-style`;
 
   // Open on what the page shows now, not on what was abandoned last time.
   const toggle = () => {
@@ -132,83 +134,100 @@ export function DashboardEditor({
           aria-label="Edit dashboard"
           className="absolute right-0 top-full z-30 mt-1.5 w-[284px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-left shadow-lg"
         >
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-            Dashboard style
-          </p>
-          <div role="radiogroup" aria-label="Dashboard style">
-            {DASHBOARD_STYLES.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={option.id === draftStyle}
-                onClick={() => setDraftStyle(option.id)}
-                className={`${ROW} ${option.id === draftStyle ? "bg-[var(--color-primary)]/10" : ""}`}
-              >
-                <Dot picked={option.id === draftStyle} />
-                <span className="min-w-0">
-                  <span className="block text-[13px] font-semibold text-[var(--color-text)]">
-                    {option.name}
-                  </span>
-                  <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--color-text-muted)]">
-                    {option.note}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
+          {/* Two labelled sections: who this Dashboard belongs to, then how it
+              looks. Save and Reset at the bottom apply to both. */}
+          <section role="group" aria-labelledby={accountId}>
+            <h4
+              id={accountId}
+              className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]"
+            >
+              Account
+            </h4>
 
-          <p className="mt-3 border-t border-[var(--color-border)] pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-            Header
-          </p>
-          <div role="radiogroup" aria-label="Avatar" className="mt-1.5 flex items-center gap-2">
-            {AVATARS.map((option) => {
-              const picked = option.id === draft.avatar;
-              return (
+            <div role="radiogroup" aria-label="Avatar" className="mt-1.5 flex items-center gap-2">
+              {AVATARS.map((option) => {
+                const picked = option.id === draft.avatar;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={picked}
+                    aria-label={`Avatar: ${option.label}`}
+                    onClick={() => set({ avatar: option.id })}
+                    className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 bg-[var(--color-primary)]/10 focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none ${
+                      picked ? "border-[var(--color-primary)]" : "border-transparent hover:border-[var(--color-border)]"
+                    }`}
+                  >
+                    {option.src ? (
+                      <img src={option.src} alt="" className="h-6 w-6 object-contain" />
+                    ) : (
+                      <span className="text-[11px] font-bold text-[var(--color-primary)]">
+                        {initialsFrom(name)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <label className="mt-2.5 block text-[11.5px] font-medium text-[var(--color-text-muted)]">
+              Title
+              <input
+                value={draft.title}
+                maxLength={HEADER_MAX}
+                placeholder={defaultTitle}
+                onChange={(event) => set({ title: event.target.value })}
+                className={`mt-1 ${FIELD}`}
+              />
+            </label>
+
+            <label className="mt-2 block text-[11.5px] font-medium text-[var(--color-text-muted)]">
+              Welcome name
+              <input
+                value={draft.name}
+                maxLength={HEADER_MAX}
+                placeholder={defaultName}
+                onChange={(event) => set({ name: event.target.value })}
+                className={`mt-1 ${FIELD}`}
+              />
+            </label>
+          </section>
+
+          <section
+            role="group"
+            aria-labelledby={styleId}
+            className="mt-3 border-t border-[var(--color-border)] pt-2.5"
+          >
+            <h4
+              id={styleId}
+              className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]"
+            >
+              Dashboard style
+            </h4>
+            <div role="radiogroup" aria-label="Dashboard style" className="mt-0.5">
+              {DASHBOARD_STYLES.map((option) => (
                 <button
                   key={option.id}
                   type="button"
                   role="radio"
-                  aria-checked={picked}
-                  aria-label={`Avatar: ${option.label}`}
-                  onClick={() => set({ avatar: option.id })}
-                  className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 bg-[var(--color-primary)]/10 focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none ${
-                    picked ? "border-[var(--color-primary)]" : "border-transparent hover:border-[var(--color-border)]"
-                  }`}
+                  aria-checked={option.id === draftStyle}
+                  onClick={() => setDraftStyle(option.id)}
+                  className={`${ROW} ${option.id === draftStyle ? "bg-[var(--color-primary)]/10" : ""}`}
                 >
-                  {option.src ? (
-                    <img src={option.src} alt="" className="h-6 w-6 object-contain" />
-                  ) : (
-                    <span className="text-[11px] font-bold text-[var(--color-primary)]">
-                      {initialsFrom(name)}
+                  <Dot picked={option.id === draftStyle} />
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold text-[var(--color-text)]">
+                      {option.name}
                     </span>
-                  )}
+                    <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--color-text-muted)]">
+                      {option.note}
+                    </span>
+                  </span>
                 </button>
-              );
-            })}
-          </div>
-
-          <label className="mt-2.5 block text-[11.5px] font-medium text-[var(--color-text-muted)]">
-            Title
-            <input
-              value={draft.title}
-              maxLength={HEADER_MAX}
-              placeholder={defaultTitle}
-              onChange={(event) => set({ title: event.target.value })}
-              className={`mt-1 ${FIELD}`}
-            />
-          </label>
-
-          <label className="mt-2 block text-[11.5px] font-medium text-[var(--color-text-muted)]">
-            Welcome name
-            <input
-              value={draft.name}
-              maxLength={HEADER_MAX}
-              placeholder={defaultName}
-              onChange={(event) => set({ name: event.target.value })}
-              className={`mt-1 ${FIELD}`}
-            />
-          </label>
+              ))}
+            </div>
+          </section>
 
           <div className="mt-3 flex items-center justify-between gap-2">
             <button

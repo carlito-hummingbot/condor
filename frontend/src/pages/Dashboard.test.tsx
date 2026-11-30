@@ -214,25 +214,37 @@ describe("Dashboard", () => {
     expect(container.querySelector('button[aria-label="Edit dashboard"]')).toBeNull();
   });
 
-  it("offers both layouts and both header fields in the one panel", async () => {
+  it("puts Account above Dashboard style, each its own labelled group", async () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
 
     await tap(container.querySelector('button[aria-label="Edit dashboard"]'));
     const panel = container.querySelector('[role="dialog"][aria-label="Edit dashboard"]')!;
-    const groups = [...panel.querySelectorAll('[role="radiogroup"]')].map((g) => g.getAttribute("aria-label"));
-    expect(groups).toEqual(["Dashboard style", "Avatar"]);
-    const styles = [...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')];
-    expect(styles.map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-    const avatars = [...panel.querySelectorAll('[role="radiogroup"][aria-label="Avatar"] [role="radio"]')];
-    expect(avatars.map((o) => o.getAttribute("aria-label"))).toEqual([
-      "Avatar: Hummingbird",
-      "Avatar: Condor",
-      "Avatar: Initials",
+
+    // Two groups, named by their own headings, Account first.
+    const groups = [...panel.querySelectorAll('[role="group"]')];
+    const nameOf = (group: Element) =>
+      panel.querySelector(`#${CSS.escape(group.getAttribute("aria-labelledby")!)}`)?.textContent?.trim();
+    expect(groups.map(nameOf)).toEqual(["Account", "Dashboard style"]);
+
+    const [account, styleGroup] = groups;
+    // Account holds the picture, the title and the welcome name.
+    expect(account.querySelectorAll('[role="radiogroup"][aria-label="Avatar"] [role="radio"]').length).toBe(3);
+    expect([...account.querySelectorAll("input")].map((i) => i.placeholder)).toEqual([
+      "Condor Dashboard",
+      "Algo Trader",
     ]);
+    // The layout lives in the second group, and nowhere in Account.
+    const styleRadios = styleGroup.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]');
+    expect([...styleRadios].map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(account.querySelector('[aria-label="Dashboard style"]')).toBeNull();
+    expect(styleGroup.querySelector("input")).toBeNull();
+
+    // Save and Reset sit below both groups, and the note is at the bottom.
     expect(panel.querySelectorAll("input").length).toBe(2);
     expect(panel.textContent).toContain("Sample only. Saved in this browser, not in your account.");
-    expect(panel.textContent).not.toContain("The circle shows on Dashboard 2");
+    const last = panel.lastElementChild!;
+    expect(last.textContent).toContain("Sample only");
   });
 
   it("saves the layout with the header, and drops the rest of Dashboard 1", async () => {
