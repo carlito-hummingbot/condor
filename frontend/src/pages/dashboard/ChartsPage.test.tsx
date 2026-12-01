@@ -17,7 +17,16 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChartsPage } from "./ChartsPage";
-import { INDICATOR_NAMES } from "./IndicatorCards";
+import {
+  BIAS_COLOR,
+  FIXED_SIGNAL_BIAS,
+  INDICATOR_NAMES,
+  biasForBreak,
+  biasForInPocket,
+  biasForOrderBlock,
+  biasForPattern,
+  type SignalBias,
+} from "./IndicatorCards";
 
 const { getPreferences } = vi.hoisted(() => ({
   getPreferences: vi.fn(async () => ({ profile: { display_name: "Ada" } })),
@@ -296,6 +305,63 @@ describe("the Charts page", () => {
     expect(chart()?.getAttribute("aria-label")).toBe(
       "Price chart for ETH-USDT, 4 hour candles, sample data",
     );
+  });
+
+  it("maps each fixed signal word to the assigned bias", () => {
+    expect(FIXED_SIGNAL_BIAS).toEqual({
+      Golden: "bullish",
+      Death: "bearish",
+      Oversold: "bullish",
+      Overbought: "bearish",
+      Mid: "neutral",
+      "Up cross": "bullish",
+      "Down cross": "bearish",
+      Squeeze: "neutral",
+      Outside: "neutral",
+      "At support": "bullish",
+      "At resistance": "bearish",
+      Between: "neutral",
+      Above: "bullish",
+      Below: "bearish",
+      "Above cloud": "bullish",
+      "Below cloud": "bearish",
+      "In cloud": "neutral",
+      Triangle: "neutral",
+      Sweep: "neutral",
+    });
+    expect(BIAS_COLOR.bullish).toBe("var(--color-green)");
+    expect(BIAS_COLOR.bearish).toBe("var(--color-red)");
+    expect(BIAS_COLOR.neutral).toBe("var(--color-warning)");
+    expect(biasForBreak(110, 100, 90)).toBe("bullish");
+    expect(biasForBreak(80, 100, 90)).toBe("bearish");
+    expect(biasForInPocket(true, false)).toBe("bullish");
+    expect(biasForInPocket(true, true)).toBe("bearish");
+    expect(biasForInPocket(false, true)).toBe("neutral");
+    expect(biasForPattern("Head and shoulders", true)).toBe("bearish");
+    expect(biasForPattern("Head and shoulders", false)).toBe("neutral");
+    expect(biasForPattern("Triangle", true)).toBe("neutral");
+    expect(biasForOrderBlock("Retest", true)).toBe("bullish");
+    expect(biasForOrderBlock("Retest", false)).toBe("bearish");
+    expect(biasForOrderBlock("Sweep", true)).toBe("neutral");
+  });
+
+  it("colors each indicator chip by data-bias and the matching theme token", () => {
+    renderAt("/");
+    const chips = [...container.querySelectorAll("[data-bias]")];
+    expect(chips).toHaveLength(10);
+    for (const chip of chips) {
+      const bias = chip.getAttribute("data-bias") as SignalBias;
+      expect(["bullish", "bearish", "neutral"]).toContain(bias);
+      expect((chip as HTMLElement).style.color).toBe(BIAS_COLOR[bias]);
+      const label = (chip.textContent ?? "").trim();
+      const fixed = FIXED_SIGNAL_BIAS[label];
+      if (fixed) {
+        expect(bias).toBe(fixed);
+      } else {
+        // Contextual: Break, In pocket, Head and shoulders, Retest.
+        expect(["Break", "In pocket", "Head and shoulders", "Retest"]).toContain(label);
+      }
+    }
   });
 });
 

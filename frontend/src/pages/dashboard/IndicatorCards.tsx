@@ -23,12 +23,73 @@ const PRIMARY = "var(--color-primary)";
 const DRAW_H = 220;
 const DRAW_W = 400;
 
+export type SignalBias = "bullish" | "bearish" | "neutral";
+
+/** Theme tokens so Style 1/2, light, and colour-blind palettes still read. */
+export const BIAS_COLOR: Record<SignalBias, string> = {
+  bullish: "var(--color-green)",
+  bearish: "var(--color-red)",
+  neutral: "var(--color-warning)",
+};
+
+/**
+ * Fixed chip label → bias. Contextual chips (Break, In pocket, Head and shoulders,
+ * Retest) use the helpers below.
+ */
+export const FIXED_SIGNAL_BIAS: Readonly<Record<string, SignalBias>> = {
+  Golden: "bullish",
+  Death: "bearish",
+  Oversold: "bullish",
+  Overbought: "bearish",
+  Mid: "neutral",
+  "Up cross": "bullish",
+  "Down cross": "bearish",
+  Squeeze: "neutral",
+  Outside: "neutral",
+  "At support": "bullish",
+  "At resistance": "bearish",
+  Between: "neutral",
+  Above: "bullish",
+  Below: "bearish",
+  "Above cloud": "bullish",
+  "Below cloud": "bearish",
+  "In cloud": "neutral",
+  Triangle: "neutral",
+  Sweep: "neutral",
+};
+
+/** Break: bullish when close is above the upper band, bearish below the lower. */
+export function biasForBreak(close: number, upper: number, lower: number): SignalBias {
+  if (close > upper) return "bullish";
+  if (close < lower) return "bearish";
+  return "neutral";
+}
+
+/** In pocket: bullish when the swing low comes first; bearish when the swing high does. Outside stays neutral. */
+export function biasForInPocket(inPocket: boolean, swingHighFirst: boolean): SignalBias {
+  if (!inPocket) return "neutral";
+  return swingHighFirst ? "bearish" : "bullish";
+}
+
+/** Head and shoulders is bearish only after a neck break; Triangle stays neutral. */
+export function biasForPattern(patternName: string, brokeNeck: boolean): SignalBias {
+  if (patternName === "Head and shoulders" && brokeNeck) return "bearish";
+  return "neutral";
+}
+
+/** Retest follows the impulse candle close; Sweep stays neutral. */
+export function biasForOrderBlock(chip: string, impulseBullish: boolean): SignalBias {
+  if (chip === "Sweep") return "neutral";
+  return impulseBullish ? "bullish" : "bearish";
+}
+
 type Width = "wide" | "narrow";
 
 interface CardModel {
   id: string;
   name: string;
   chip: string;
+  bias: SignalBias;
   width: Width;
   caption: string;
   drawing: ReactNode;
@@ -148,9 +209,13 @@ function Frame({
   );
 }
 
-function Chip({ label }: { label: string }) {
+function Chip({ label, bias }: { label: string; bias: SignalBias }) {
   return (
-    <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--color-text)]">
+    <span
+      data-bias={bias}
+      className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide"
+      style={{ color: BIAS_COLOR[bias] }}
+    >
       {label}
     </span>
   );
@@ -159,12 +224,14 @@ function Chip({ label }: { label: string }) {
 function CardShell({
   name,
   chip,
+  bias,
   width,
   caption,
   children,
 }: {
   name: string;
   chip: string;
+  bias: SignalBias;
   width: Width;
   caption: string;
   children: ReactNode;
@@ -178,7 +245,7 @@ function CardShell({
     >
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-[12.5px] font-semibold tracking-tight text-[var(--color-text)]">{name}</h3>
-        <Chip label={chip} />
+        <Chip label={chip} bias={bias} />
       </header>
       <div className="min-h-[220px] h-[220px] w-full overflow-hidden rounded-md border border-[var(--color-border)]/60 bg-[var(--color-bg)]/40">
         {children}
@@ -289,6 +356,9 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
   const broke = lastU != null && lastL != null && (lastC > lastU || lastC < lastL);
   const squeeze = !broke && lastWidth < avgW * 0.85;
   const bbChip = broke ? "Break" : squeeze ? "Squeeze" : "Squeeze";
+  const bbBias: SignalBias = broke
+    ? biasForBreak(lastC, lastU ?? lastC, lastL ?? lastC)
+    : "neutral";
   const bbMin = Math.min(...bbCandles.map((c) => c.low), ...lWin.filter((v): v is number => v != null));
   const bbMax = Math.max(...bbCandles.map((c) => c.high), ...uWin.filter((v): v is number => v != null));
   const yBb = scaleY(bbMin, bbMax);
@@ -312,7 +382,9 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
   const pocketLo = Math.min(lvl618, lvl65);
   const pocketHi = Math.max(lvl618, lvl65);
   const fibLast = fibCandles[fibCandles.length - 1].close;
-  const fibChip = fibLast >= pocketLo && fibLast <= pocketHi ? "In pocket" : "Outside";
+  const fibInPocket = fibLast >= pocketLo && fibLast <= pocketHi;
+  const fibChip = fibInPocket ? "In pocket" : "Outside";
+  const fibBias = biasForInPocket(fibInPocket, hiFirst);
   const yFib = scaleY(bot, top);
   const xFib = (i: number) => 8 + (i / Math.max(fibCandles.length - 1, 1)) * (DRAW_W - 16);
   const barWFib = Math.max(2, (DRAW_W - 16) / fibCandles.length * 0.55);
@@ -432,6 +504,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
   const brokeNeck = patCandles[patCandles.length - 1].close < neck;
   const patternName = head > leftShoulder && head > rightShoulder ? "Head and shoulders" : "Triangle";
   const patChip = patternName;
+  const patBias = biasForPattern(patternName, brokeNeck);
   const patMin = Math.min(...patCandles.map((c) => c.low), neck);
   const patMax = Math.max(...patCandles.map((c) => c.high), head);
   const yPat = scaleY(patMin, patMax);
@@ -456,6 +529,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
   const retested = after.some((c) => c.low <= zoneHi && c.high >= zoneLo);
   const swept = after.some((c) => (bullish ? c.low < zoneLo : c.high > zoneHi));
   const obChip = swept && !retested ? "Sweep" : "Retest";
+  const obBias = biasForOrderBlock(obChip, bullish);
   const obMin = Math.min(...obCandles.map((c) => c.low), zoneLo);
   const obMax = Math.max(...obCandles.map((c) => c.high), zoneHi);
   const yOb = scaleY(obMin, obMax);
@@ -467,6 +541,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "cross",
       name: "Golden / death cross",
       chip: golden ? "Golden" : "Death",
+      bias: golden ? FIXED_SIGNAL_BIAS.Golden : FIXED_SIGNAL_BIAS.Death,
       width: "wide",
       caption: `${market} · ${tf} · 50 and 200 averages on this timeframe, window around the latest cross.`,
       drawing: (
@@ -492,6 +567,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "rsi",
       name: "RSI",
       chip: rsiChip,
+      bias: FIXED_SIGNAL_BIAS[rsiChip],
       width: "narrow",
       caption: `${market} · ${tf} · Oscillator only, bands at 30 and 70.`,
       drawing: (
@@ -513,6 +589,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "macd",
       name: "MACD",
       chip: macdCross,
+      bias: FIXED_SIGNAL_BIAS[macdCross],
       width: "narrow",
       caption: `${market} · ${tf} · Histogram and the two lines at the last crossover.`,
       drawing: (
@@ -538,6 +615,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "bollinger",
       name: "Bollinger Bands",
       chip: bbChip,
+      bias: bbBias,
       width: "wide",
       caption: `${market} · ${tf} · Bands pinch, then a close outside. Squeeze does not claim a direction.`,
       drawing: (
@@ -571,6 +649,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "fibonacci",
       name: "Fibonacci",
       chip: fibChip,
+      bias: fibBias,
       width: "narrow",
       caption: `${market} · ${tf} · Last swing with the 0.618 to 0.65 pocket shaded.`,
       drawing: (
@@ -593,6 +672,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "sr",
       name: "Support / resistance",
       chip: srChip,
+      bias: FIXED_SIGNAL_BIAS[srChip],
       width: "narrow",
       caption: `${market} · ${tf} · Two or three horizontal zones and the last reaction.`,
       drawing: (
@@ -616,6 +696,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "vwap",
       name: "VWAP",
       chip: vwapChip,
+      bias: FIXED_SIGNAL_BIAS[vwapChip],
       width: "narrow",
       caption: `${market} · ${tf} · Price against one average anchored at the start of this window.`,
       drawing: (
@@ -634,6 +715,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "ichimoku",
       name: "Ichimoku",
       chip: ichiChip,
+      bias: FIXED_SIGNAL_BIAS[ichiChip],
       width: "wide",
       caption: `${market} · ${tf} · Cloud and price, enough to see above, inside, or below.`,
       drawing: (
@@ -659,6 +741,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "pattern",
       name: "Chart pattern",
       chip: patChip,
+      bias: patBias,
       width: "wide",
       caption: `${market} · ${tf} · ${patternName}${brokeNeck ? " with a neckline break" : " forming on recent bars"}.`,
       drawing: (
@@ -686,6 +769,7 @@ function buildCards(candles: readonly Candle[], market: string, timeframe: Timef
       id: "order-block",
       name: "Order block",
       chip: obChip,
+      bias: obBias,
       width: "wide",
       caption: `${market} · ${tf} · One shaded zone and a small retest on the sample bars.`,
       drawing: (
@@ -730,6 +814,7 @@ export function IndicatorCards({
             key={card.id}
             name={card.name}
             chip={card.chip}
+            bias={card.bias}
             width={card.width}
             caption={card.caption}
           >
