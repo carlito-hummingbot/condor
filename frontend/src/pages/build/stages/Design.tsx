@@ -1189,7 +1189,7 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
                       </button>
                     </>
                   ) : (
-                    "The name this bot will carry through Backtest, Dry Run and Deploy."
+                    "The name this bot will carry through Backtest, Forward Test and Deploy."
                   )
                 }
               >

@@ -568,7 +568,7 @@ export function openingMessage(draft: Draft): ChatMessage {
 const CANNED_REPLIES = [
   "Understood — I added a 2% stop-loss on each position, so a leg that runs past that is closed. Everything else stays as it is. Anything else before Backtest?",
   "Done. In volatile windows the bot will quote wider and smaller instead of pulling out, and I've written that down under Design notes. Ready to test it?",
-  "Noted. I'll keep the size cap you described and check it again in Dry Run. One more: do you want a daily loss limit before we finish designing?",
+  "Noted. I'll keep the size cap you described and check it again in Forward Test. One more: do you want a daily loss limit before we finish designing?",
   "Here is how it stands: it watches your pair on your exchange, quotes inside your bands, and never holds more positions than the cap you set. Should I tighten the spread band?",
 ];
 
@@ -597,6 +597,6 @@ export const SUGGESTIONS = [
     label: "Explain how it works",
     note: "Explanation added to the draft: quotes both sides, sizes from the cap, exits on the stop.",
     reply:
-      "Short version: it quotes both sides of the pair inside your bands, sizes each quote from the position cap, and closes a leg on the stop. In Dry Run you will see every fill before any money moves.",
+      "Short version: it quotes both sides of the pair inside your bands, sizes each quote from the position cap, and closes a leg on the stop. In Forward Test you will see every fill before any money moves.",
   },
 ] as const;
