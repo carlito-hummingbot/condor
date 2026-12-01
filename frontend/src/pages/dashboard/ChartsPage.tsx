@@ -1,9 +1,9 @@
 /**
- * Dashboard > Charts: one market, one chart.
+ * Dashboard > Charts: one market, one chart, and sample indicator cards under it.
  *
- * A price page and nothing else — a market to pick, a timeframe to switch, and
- * a big candlestick chart to look at. No executors, no order form, no panels:
- * the Trade tab already has those, and this page is for checking a price.
+ * A price page — a market to pick, a timeframe to switch, a big candlestick
+ * chart, and ten indicator cards that follow the same series. No executors, no
+ * order form, no panels: the Trade tab already has those.
  *
  * The market and timeframe live in the address (`?tab=charts&market=ETH-USDT&tf=4h`),
  * written with `replace` so flipping timeframes does not fill the back button;
@@ -20,6 +20,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
+import { IndicatorCards } from "./IndicatorCards";
 import { PriceChart } from "./PriceChart";
 import {
   CANDLE_COUNT,
@@ -137,6 +138,8 @@ export function ChartsPage() {
           is {formatPrice(summary.low)}.
         </p>
       </div>
+
+      <IndicatorCards market={market} timeframe={timeframe} candles={candles} />
     </section>
   );
 }

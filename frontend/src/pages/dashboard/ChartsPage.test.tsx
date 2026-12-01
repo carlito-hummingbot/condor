@@ -17,6 +17,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChartsPage } from "./ChartsPage";
+import { INDICATOR_NAMES } from "./IndicatorCards";
 
 const { getPreferences } = vi.hoisted(() => ({
   getPreferences: vi.fn(async () => ({ profile: { display_name: "Ada" } })),
@@ -249,9 +250,52 @@ describe("the Charts page", () => {
     for (const gone of ["Executors", "Positions", "Data", "Order size", "Leverage"]) {
       expect(text()).not.toContain(gone);
     }
-    // One chart, no tables.
-    expect(container.querySelectorAll('[role="img"]')).toHaveLength(1);
+    // Main chart plus ten indicator drawings, no tables.
+    expect(container.querySelectorAll('[role="img"]')).toHaveLength(11);
     expect(container.querySelector("table")).toBeNull();
+  });
+
+  it("renders ten indicator cards under the main chart for the selected market", () => {
+    renderAt("/");
+    const strip = container.querySelector('[data-testid="indicator-cards"]');
+    expect(strip).toBeTruthy();
+    expect(text()).toContain("Sample readings. Live indicators come later.");
+    for (const name of INDICATOR_NAMES) {
+      expect(text()).toContain(name);
+    }
+    expect(chart()?.getAttribute("aria-label")).toBe(
+      "Price chart for BTC-USDT, 1 day candles, sample data",
+    );
+    // Default market and timeframe show on the cards.
+    const captions = [...container.querySelectorAll("[data-indicator-card] p")].map(
+      (n) => n.textContent ?? "",
+    );
+    expect(captions.some((c) => c.includes("BTC-USDT") && c.includes("1 day"))).toBe(true);
+    const drawings = container.querySelectorAll("[data-indicator-drawing]");
+    expect(drawings).toHaveLength(10);
+    for (const node of drawings) {
+      const wrap = node.parentElement;
+      expect(wrap?.className).toMatch(/min-h-\[220px]/);
+    }
+  });
+
+  it("updates indicator card copy when the market or timeframe changes", async () => {
+    renderAt("/");
+    await act(async () => search().focus());
+    await type("eth");
+    const eth = [...container.querySelectorAll('[role="option"] button')].find((b) =>
+      b.textContent?.trim().startsWith("ETH-USDT"),
+    );
+    await click(eth);
+    expect(text()).toContain("ETH-USDT · 1 day");
+    expect(chart()?.getAttribute("aria-label")).toContain("ETH-USDT");
+
+    await click(timeframes()[2]);
+    expect(where()).toBe("?market=ETH-USDT&tf=4h");
+    expect(text()).toContain("ETH-USDT · 4 hour");
+    expect(chart()?.getAttribute("aria-label")).toBe(
+      "Price chart for ETH-USDT, 4 hour candles, sample data",
+    );
   });
 });
 
