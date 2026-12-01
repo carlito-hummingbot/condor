@@ -432,10 +432,11 @@ body {
    of its own: a deep navy ground, a faint grid and a glow behind the header, and
    cards that read as lit glass on top of it. The `dash2` class sits on the
    Dashboard page while Style 2 is shown (saved or previewed), and always on
-   Learn and Build. Settings and Style 1 keep the app theme; the shell and rail
-   never get `dash2`. It overrides the same custom properties the shared cards,
-   charts and tab row already read, which is why one block restyles every tab of
-   the Dashboard page.
+   Learn and Build. Settings and Style 1 keep the app theme; the shell never gets
+   `dash2`. The left rail, top bar, and phone tab bar use `data-style2-chrome`
+   instead, so only their background (and border) match the page ground. It
+   overrides the same custom properties the shared cards, charts and tab row
+   already read, which is why one block restyles every tab of the Dashboard page.
 
    Gains and losses keep the app's green and red: only the red takes the next
    step of its own hue, because `--color-red` on this lighter navy measures
@@ -482,6 +483,22 @@ body {
   --dash2-wash-size: auto, 48px 48px, 48px 48px, auto;
 
   color: var(--color-text);
+}
+
+/* Style 2 chrome: rail, top bar, phone tab bar. Same ground as the page so
+   there is no black frame. Background and border only — icons, labels, and the
+   yellow selected state keep the app tokens. `--color-surface` is local so the
+   avatar ring-offset and offline-dot edge match the chrome, not the black card. */
+[data-style2-chrome] {
+  --color-surface: #0a1226;
+  background-color: #0a1226;
+  border-color: #24406f;
+}
+
+[data-theme="light"] [data-style2-chrome] {
+  --color-surface: #eef5ff;
+  background-color: #eef5ff;
+  border-color: #b9d0f2;
 }
 
 /* The ground, on whichever block is the page area: it is the block's own

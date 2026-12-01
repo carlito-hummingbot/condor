@@ -29,6 +29,7 @@ import {
   writeDashboardStyle,
   type DashboardStyle,
 } from "./dashboard/dashboardStyle";
+import { setDashboardShownStyle } from "./dashboard/style2Chrome";
 import { ALL_AGENTS, BTC_SNAPSHOT, SAMPLE, type AgentCard } from "./dashboard/sampleData";
 import {
   SEEDED_STOPPED_ID,
@@ -263,6 +264,12 @@ export function Dashboard() {
   // back. Only the layout previews; the other fields wait for Save.
   const [previewStyle, setPreviewStyle] = useState<DashboardStyle | null>(null);
   const shownStyle = previewStyle ?? style;
+  // Tell the shell chrome which style this page is drawing (saved or preview),
+  // so Style 2 paints the rail and top bar the same navy as the page.
+  useEffect(() => {
+    setDashboardShownStyle(shownStyle);
+    return () => setDashboardShownStyle(null);
+  }, [shownStyle]);
   // The cards each style draws, in order. This is the base a later drag to
   // rearrange will work from; nothing about it is stored yet.
   const shownCards = CARDS_BY_STYLE[shownStyle];

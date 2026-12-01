@@ -4,6 +4,8 @@ import { Link, useLocation } from "react-router-dom";
 import { initialsFrom, useDisplayName } from "@/hooks/useDisplayName";
 import { useServerRoster } from "@/hooks/useServerRoster";
 import { RAIL_TOP, isRailItemLit, isSettingsActive, type RailOverlayId } from "@/lib/nav";
+import { useStyle2Chrome } from "@/pages/dashboard/style2Chrome";
+
 import { AccountSheet } from "./AccountSheet";
 
 /**
@@ -21,6 +23,7 @@ export function MobileTabBar({ onReport }: { onReport: () => void }) {
   const { pathname, search } = useLocation();
   const name = useDisplayName();
   const { current } = useServerRoster();
+  const style2Chrome = useStyle2Chrome();
   const serverOffline = !!current && !current.online;
   const [accountOpen, setAccountOpen] = useState(false);
   const [, setTab] = useState<HTMLButtonElement | null>(null);
@@ -34,6 +37,7 @@ export function MobileTabBar({ onReport }: { onReport: () => void }) {
     <>
       <nav
         aria-label="Primary"
+        data-style2-chrome={style2Chrome ? "" : undefined}
         className="flex h-14 shrink-0 items-stretch border-t border-[var(--color-border)] bg-[var(--color-surface)] pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {RAIL_TOP.map((item) => {

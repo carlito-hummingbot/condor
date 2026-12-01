@@ -1,6 +1,7 @@
 import { Moon, Sun } from "lucide-react";
 
 import { useTheme } from "@/hooks/useTheme";
+import { useStyle2Chrome } from "@/pages/dashboard/style2Chrome";
 
 /**
  * The slim strip above the page, with one control on the right: Switch Mode
@@ -15,10 +16,14 @@ import { useTheme } from "@/hooks/useTheme";
  */
 export function ShellControls() {
   const { theme, toggleTheme } = useTheme();
+  const style2Chrome = useStyle2Chrome();
   const target = theme === "dark" ? "light" : "dark";
 
   return (
-    <div className="flex h-10 shrink-0 items-center justify-end gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3">
+    <div
+      data-style2-chrome={style2Chrome ? "" : undefined}
+      className="flex h-10 shrink-0 items-center justify-end gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3"
+    >
       <button
         type="button"
         onClick={toggleTheme}

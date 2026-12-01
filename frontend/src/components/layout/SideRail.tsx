@@ -11,6 +11,8 @@ import {
   type RailOverlayId,
 } from "@/lib/nav";
 import { useServerRoster } from "@/hooks/useServerRoster";
+import { useStyle2Chrome } from "@/pages/dashboard/style2Chrome";
+
 import { AccountMenu } from "./AccountMenu";
 import { RailPanel } from "./RailPanel";
 
@@ -56,6 +58,7 @@ export function SideRail({ onReport }: { onReport: () => void }) {
   const { pathname, search } = useLocation();
   const title = useDashboardTitle();
   const name = useDisplayName();
+  const style2Chrome = useStyle2Chrome();
   // The one open overlay (see `RailOverlayId`). While it is set, only its
   // opener is lit.
   const [overlay, setOverlay] = useState<RailOverlayId | null>(null);
@@ -78,6 +81,7 @@ export function SideRail({ onReport }: { onReport: () => void }) {
   return (
     <nav
       aria-label="Primary"
+      data-style2-chrome={style2Chrome ? "" : undefined}
       className="hidden w-16 shrink-0 flex-col items-center gap-1 border-r border-[var(--color-border)] bg-[var(--color-surface)] py-2 md:flex"
     >
       <Tooltip label={title}>

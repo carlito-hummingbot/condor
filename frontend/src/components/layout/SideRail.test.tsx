@@ -18,6 +18,8 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ServerContext } from "@/hooks/useServer";
+import { DASHBOARD_STYLE_KEY } from "@/lib/sessionState";
+import { resetDashboardShownStyle } from "@/pages/dashboard/style2Chrome";
 
 const { updatePreferences } = vi.hoisted(() => ({
   updatePreferences: vi.fn(async (updates: Record<string, unknown>) => ({ ...updates })),
@@ -99,6 +101,8 @@ async function click(el: Element) {
 beforeEach(() => {
   updatePreferences.mockClear();
   logout.mockClear();
+  localStorage.clear();
+  resetDashboardShownStyle();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -108,6 +112,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  localStorage.clear();
+  resetDashboardShownStyle();
 });
 
 describe("SideRail", () => {
@@ -160,6 +166,23 @@ describe("SideRail", () => {
     renderAt("/");
     await flush();
     expect(currentLabels()).toEqual(["Dashboard"]);
+  });
+
+  it("paints Style 2 chrome on Learn and on Dashboard when Style 2 is saved, not on Style 1 Dashboard", async () => {
+    localStorage.setItem(DASHBOARD_STYLE_KEY, "dashboard-1");
+    renderAt("/explore");
+    await flush();
+    const rail = () => container.querySelector('nav[aria-label="Primary"]')!;
+    expect(rail().hasAttribute("data-style2-chrome")).toBe(true);
+
+    rerenderAt("/");
+    await flush();
+    expect(rail().hasAttribute("data-style2-chrome")).toBe(false);
+
+    localStorage.setItem(DASHBOARD_STYLE_KEY, "dashboard-2");
+    rerenderAt("/");
+    await flush();
+    expect(rail().hasAttribute("data-style2-chrome")).toBe(true);
   });
 
   it("lights Explore on /explore, not on Dashboard", async () => {
