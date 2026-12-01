@@ -63,7 +63,7 @@ afterEach(() => {
 describe("the sessions table", () => {
   it("sits under its own heading, labelled as sample data", () => {
     draw();
-    expect(container.querySelector("h2#dry-run-heading")?.textContent).toContain("Dry Run");
+    expect(container.querySelector("h2#dry-run-heading")?.textContent).toContain("Forward Test");
     expect(text()).toContain("Sample data");
     const caption = container.querySelector("table caption")?.textContent ?? "";
     expect(caption).toContain("grouped by bot");
@@ -107,14 +107,14 @@ describe("the sessions table", () => {
 
   it("opens a bot at the Dry Run stage", async () => {
     const onOpenAt = draw();
-    await click(byLabel("Open Stable Churn v1 at the Dry Run stage"));
+    await click(byLabel("Open Stable Churn v1 at the Forward Test stage"));
     expect(onOpenAt).toHaveBeenCalledWith(expect.objectContaining({ name: "Stable Churn v1" }), "dry-run");
   });
 
   it("starts the next numbered session for a bot", async () => {
     draw();
     const before = sessionsFor("Stable Churn v1", DRY_RUN_SESSIONS).length;
-    await click(byLabel("New dry run session for Stable Churn v1"));
+    await click(byLabel("New forward test session for Stable Churn v1"));
     expect(rowOf("Session 4")).toBeTruthy();
     expect(container.querySelector('[role="status"]')?.textContent).toContain(
       `Session ${before + 1} started for Stable Churn v1`,
@@ -141,7 +141,7 @@ describe("one row per bot", () => {
     // The only control on a bot row is the name that opens its sessions.
     const buttons = [...churn.querySelectorAll("button")];
     expect(buttons).toHaveLength(1);
-    for (const label of ["Open", "Analyze", "New dry run session"]) {
+    for (const label of ["Open", "Analyze", "New forward test session"]) {
       expect(buttons[0].getAttribute("aria-label") ?? "").not.toContain(label);
     }
   });

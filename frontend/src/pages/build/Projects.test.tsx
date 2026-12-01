@@ -109,7 +109,7 @@ describe("the Bots table", () => {
       "Delete",
     ]);
     // The five stage columns are gone.
-    for (const gone of ["Design", "Backtest", "Dry Run", "Deploy", "Improve"]) {
+    for (const gone of ["Design", "Backtest", "Forward Test", "Deploy", "Improve"]) {
       expect(cols()).not.toContain(gone);
     }
   });
@@ -121,7 +121,7 @@ describe("the Bots table", () => {
 
     // Designed only, backtested, dry-run, live.
     expect(phase(0)).toBe("›Backtest");
-    expect(phase(1)).toBe("›Dry Run");
+    expect(phase(1)).toBe("›Forward Test");
     expect(phase(2)).toBe("›Deploy");
     // Deploy finished: the phase stays Deploy and says Live beside it.
     expect(phase(3)).toBe("›DeployLive");
@@ -134,7 +134,7 @@ describe("the Bots table", () => {
     // A bot designed and through the backtest is in Dry Run.
     expect(phaseOf(projectList([], emptyDraft(), "Untitled")[1].draft)).toEqual({
       stage: "dry-run",
-      label: "Dry Run",
+      label: "Forward Test",
       live: false,
     });
     // Nothing finished: Design.
@@ -308,7 +308,7 @@ describe("the Bots table", () => {
     // The four samples keep their own phases.
     expect(list.slice(0, 4).map((r) => phaseOf(r.draft).label)).toEqual([
       "Backtest",
-      "Dry Run",
+      "Forward Test",
       "Deploy",
       "Deploy",
     ]);

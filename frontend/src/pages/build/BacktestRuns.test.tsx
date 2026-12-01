@@ -170,12 +170,12 @@ describe("the backtest accordion", () => {
   it("sends an accepted run to Dry Run, and offers no re-run on a run row", async () => {
     const onOpenAt = draw();
     await click(botToggle("Range Grid v3"));
-    const send = byLabel("Send run 2 of Range Grid v3 to Dry Run")!;
-    expect(send.textContent).toContain("Dry Run");
+    const send = byLabel("Send run 2 of Range Grid v3 to Forward Test")!;
+    expect(send.textContent).toContain("Forward Test");
     await click(send);
     expect(onOpenAt).toHaveBeenCalledWith(expect.objectContaining({ name: "Range Grid v3" }), "dry-run");
     expect(container.querySelector('[role="status"]')?.textContent).toContain(
-      "Run 2 of Range Grid v3 accepted, opening Dry Run",
+      "Run 2 of Range Grid v3 accepted, opening Forward Test",
     );
     // The old Re-run control is gone; Open is still there for the Backtest stage.
     expect([...container.querySelectorAll("button")].some((b) => /re-run/i.test(b.getAttribute("aria-label") ?? ""))).toBe(false);

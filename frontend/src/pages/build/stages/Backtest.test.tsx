@@ -170,7 +170,7 @@ describe("Backtest", () => {
     expect(testid("backtest-results")).toBeNull();
   });
 
-  it("only offers Continue to Dry Run after a run, and marks the draft", async () => {
+  it("only offers Continue to Forward Test after a run, and marks the draft", async () => {
     mount(DESIGNED);
     expect(testid("continue-dry-run")).toBeNull();
 

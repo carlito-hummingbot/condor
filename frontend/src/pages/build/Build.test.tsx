@@ -139,7 +139,7 @@ describe("Build shell", () => {
       "Bots",
       "1 Design",
       "2 Backtest",
-      "3 Dry Run",
+      "3 Forward Test",
       "4 Deploy",
       "Improve",
     ]);
@@ -197,7 +197,7 @@ describe("Build shell", () => {
     expect(container.querySelectorAll('[role="tablist"]')).toHaveLength(1);
     expect(container.querySelector("ol")).toBeNull();
     expect(text()).not.toContain("Step 3 of 5");
-    expect(tabNamed("Dry Run").getAttribute("aria-selected")).toBe("true");
+    expect(tabNamed("Forward Test").getAttribute("aria-selected")).toBe("true");
   });
 
   it("keeps the draft across a refresh and says so", async () => {

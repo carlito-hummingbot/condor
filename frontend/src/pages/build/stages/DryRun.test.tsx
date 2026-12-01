@@ -141,7 +141,7 @@ describe("Dry Run", () => {
 
   it("starts paper trading and ticks the figures every second", async () => {
     mount(DESIGNED);
-    click(byText(/^Start dry run$/));
+    click(byText(/^Start forward test$/));
 
     expect(testid("dry-run-live")).not.toBeNull();
     expect(testid("dry-run-setup")).toBeNull();
@@ -159,7 +159,7 @@ describe("Dry Run", () => {
 
   it("pauses the tick and resumes it", async () => {
     mount(DESIGNED);
-    click(byText(/^Start dry run$/));
+    click(byText(/^Start forward test$/));
     await elapse(2000);
 
     click(byText(/^Pause$/));
@@ -176,7 +176,7 @@ describe("Dry Run", () => {
 
   it("reviews the run with the backtest beside it and three checks", async () => {
     mount(DESIGNED);
-    click(byText(/^Start dry run$/));
+    click(byText(/^Start forward test$/));
     await elapse(3000);
     click(byText(/^Stop and review$/));
 
@@ -201,7 +201,7 @@ describe("Dry Run", () => {
     mount(DESIGNED);
     expect(testid("continue-deploy")).toBeNull();
 
-    click(byText(/^Start dry run$/));
+    click(byText(/^Start forward test$/));
     expect(testid("continue-deploy")).toBeNull();
     click(byText(/^Stop and review$/));
 
@@ -213,20 +213,20 @@ describe("Dry Run", () => {
 
   it("goes back to the backtest, or back to setup for another run", async () => {
     mount(DESIGNED);
-    click(byText(/^Start dry run$/));
+    click(byText(/^Start forward test$/));
     click(byText(/^Stop and review$/));
 
     click(byText(/^Back to Backtest$/));
     expect(goTo).toHaveBeenCalledWith("backtest");
 
-    click(byText(/^Run another dry run$/));
+    click(byText(/^Run another forward test$/));
     expect(testid("dry-run-setup")).not.toBeNull();
     expect(testid("dry-run-review")).toBeNull();
   });
 
   it("ends the session on its own clock and reviews it", async () => {
     mount(DESIGNED);
-    click(byText(/^Start dry run$/));
+    click(byText(/^Start forward test$/));
     expect(testid("dry-run-live")).not.toBeNull();
 
     // Four simulated minutes a second, so the 12-hour default is 180 ticks.
@@ -238,7 +238,7 @@ describe("Dry Run", () => {
 
   it("stops ticking when it unmounts mid-session", async () => {
     mount(DESIGNED);
-    click(byText(/^Start dry run$/));
+    click(byText(/^Start forward test$/));
     await elapse(2000);
     expect(vi.getTimerCount()).toBe(1);
 

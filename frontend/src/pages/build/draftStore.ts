@@ -25,7 +25,7 @@ export const STAGES: readonly StageId[] = ["design", "backtest", "dry-run", "dep
 export const STAGE_LABEL: Record<StageId, string> = {
   design: "Design",
   backtest: "Backtest",
-  "dry-run": "Dry Run",
+  "dry-run": "Forward Test",
   deploy: "Deploy",
   improve: "Improve",
 };

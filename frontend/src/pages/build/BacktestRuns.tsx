@@ -136,7 +136,7 @@ export function BacktestRuns({
   const toggle = (bot: string) => setOpenBots((current) => ({ ...current, [bot]: !current[bot] }));
 
   const toDryRun = (bot: string, run: number) =>
-    setStatus(`Run ${run} of ${bot} accepted, opening Dry Run (sample)`);
+    setStatus(`Run ${run} of ${bot} accepted, opening Forward Test (sample)`);
 
   return (
     <section aria-labelledby="backtest-heading" className="mt-7 min-w-0">
@@ -152,7 +152,7 @@ export function BacktestRuns({
           </h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
             One row per bot. Open a bot to see its runs on past candles, then open one again or send the run you
-            accept on to Dry Run.
+            accept on to Forward Test.
           </p>
         </div>
       </div>
@@ -171,7 +171,7 @@ export function BacktestRuns({
             <table className="w-full min-w-[880px] border-collapse">
               <caption className="sr-only">
                 Backtests grouped by bot. One row per bot; its runs are listed under it. Each run row carries its
-                status, the period and venue it assumed, its figures, and Open and Dry Run.
+                status, the period and venue it assumed, its figures, and Open and Forward Test.
               </caption>
               <thead>
                 <tr className="border-b border-[var(--color-border)]">
@@ -299,11 +299,11 @@ export function BacktestRuns({
                                     toDryRun(run.bot, run.run);
                                     onOpenAt(row, "dry-run");
                                   }}
-                                  aria-label={`Send run ${run.run} of ${run.bot} to Dry Run`}
-                                  title="Send this run on to Dry Run"
+                                  aria-label={`Send run ${run.run} of ${run.bot} to Forward Test`}
+                                  title="Send this run on to Forward Test"
                                 >
                                   <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
-                                  Dry Run
+                                  Forward Test
                                 </Button>
                                 <button
                                   type="button"
@@ -401,10 +401,10 @@ export function BacktestRuns({
                                     toDryRun(run.bot, run.run);
                                     onOpenAt(row, "dry-run");
                                   }}
-                                  aria-label={`Send run ${run.run} of ${run.bot} to Dry Run`}
+                                  aria-label={`Send run ${run.run} of ${run.bot} to Forward Test`}
                                 >
                                   <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
-                                  Dry Run
+                                  Forward Test
                                 </Button>
                                 <button
                                   type="button"

@@ -142,7 +142,7 @@ export default function Deploy({ draft, setDraft, goTo }: StageProps) {
           <h3 className="text-sm font-semibold text-[var(--color-text)]">What happens next</h3>
           <ul className="mt-2 space-y-1 text-sm text-[var(--color-text-muted)]">
             <li>The bot appears under Live Agents on the Dashboard.</li>
-            <li>Improve compares the live result with this backtest and dry run.</li>
+            <li>Improve compares the live result with this backtest and forward test.</li>
             <li>You can pause it here or from the Dashboard at any time.</li>
           </ul>
         </Card>

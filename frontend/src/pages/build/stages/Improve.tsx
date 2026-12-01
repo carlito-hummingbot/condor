@@ -120,7 +120,7 @@ export default function Improve({ draft, setDraft, goTo }: StageProps) {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
-              Live results against the backtest and the dry run, with the difference from the backtest
+              Live results against the backtest and the forward test, with the difference from the backtest
             </caption>
             <thead>
               <tr className="border-b border-[var(--color-border)] text-left text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
@@ -128,8 +128,8 @@ export default function Improve({ draft, setDraft, goTo }: StageProps) {
                 <th scope="col" className="py-2 pr-3 text-right font-medium">Live</th>
                 <th scope="col" className="py-2 pr-3 text-right font-medium">Backtest</th>
                 <th scope="col" className="py-2 pr-3 text-right font-medium">vs backtest</th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">Dry run</th>
-                <th scope="col" className="py-2 text-right font-medium">vs dry run</th>
+                <th scope="col" className="py-2 pr-3 text-right font-medium">Forward test</th>
+                <th scope="col" className="py-2 text-right font-medium">vs forward test</th>
               </tr>
             </thead>
             <tbody>
@@ -224,7 +224,7 @@ export default function Improve({ draft, setDraft, goTo }: StageProps) {
           </table>
         </div>
         <p className="mt-3 text-xs text-[var(--color-text-muted)]">
-          Creating v2 keeps v1 as it is and opens Design with the title suffixed. Backtest, Dry Run and Deploy start again.
+          Creating v2 keeps v1 as it is and opens Design with the title suffixed. Backtest, Forward Test and Deploy start again.
         </p>
       </Card>
     </div>

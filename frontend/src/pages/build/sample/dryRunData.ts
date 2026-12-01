@@ -134,4 +134,4 @@ export const CHECKLIST: readonly ChecklistItem[] = [
 ];
 
 export const GUARDRAIL_NOTE =
-  "The dry run stops itself and tells you if the loss reaches the limit you set. It never sends an order.";
+  "The forward test stops itself and tells you if the loss reaches the limit you set. It never sends an order.";

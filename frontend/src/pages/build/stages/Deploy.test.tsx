@@ -188,7 +188,7 @@ describe("the typed gate", () => {
     await click(button("Deploy bot"));
     expect(dialog()?.textContent).toContain("Still open");
     expect(dialog()?.textContent).toContain("Backtest done");
-    expect(dialog()?.textContent).toContain("Dry run done");
+    expect(dialog()?.textContent).toContain("Forward test done");
   });
 });
 

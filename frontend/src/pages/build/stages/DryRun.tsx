@@ -145,7 +145,7 @@ export default function DryRun({ draft, setDraft, goTo }: StageProps) {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className={LABEL}>Stage 3 of 5</p>
-          <h1 className="mt-1 text-xl font-bold text-[var(--color-text)]">Dry Run</h1>
+          <h1 className="mt-1 text-xl font-bold text-[var(--color-text)]">Forward Test</h1>
           <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-[var(--color-text-muted)]">
             Paper trading on live market data: the design trades against the real book with no orders sent.
             This is where the backtest meets a clock.
@@ -267,7 +267,7 @@ export default function DryRun({ draft, setDraft, goTo }: StageProps) {
             </ul>
             <div className="mt-auto pt-4">
               <button type="button" className={`${PRIMARY} w-full`} onClick={start}>
-                Start dry run
+                Start forward test
               </button>
               <p className="mt-2 text-center text-[11.5px] text-[var(--color-text-muted)]">
                 {clock(sessionMinutes)} · {money(paperBalance)} paper
@@ -618,7 +618,7 @@ export default function DryRun({ draft, setDraft, goTo }: StageProps) {
                 setPhase("setup");
               }}
             >
-              Run another dry run
+              Run another forward test
             </button>
             <button
               type="button"

@@ -667,7 +667,7 @@ export default function Backtest({ draft, setDraft, goTo }: StageProps) {
                 goTo("dry-run");
               }}
             >
-              Continue to Dry Run
+              Continue to Forward Test
             </button>
           </div>
         </div>

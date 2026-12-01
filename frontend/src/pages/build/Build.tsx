@@ -243,7 +243,7 @@ export function Build() {
           )}
           <h1 className="text-[22px] font-bold tracking-tight text-[var(--color-text)]">Build</h1>
           <p className="mt-0.5 text-[13px] text-[var(--color-text-muted)]">
-            Design it, test it, dry-run it, send it live. Improve any bot at any time.
+            Design it, test it, forward-test it, send it live. Improve any bot at any time.
           </p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">

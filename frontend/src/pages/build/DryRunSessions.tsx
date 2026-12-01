@@ -150,7 +150,7 @@ export function DryRunSessions({
         pnl: 0,
         maxDdPct: 0,
         fills: 0,
-        note: "Started from the Dry Run table",
+        note: "Started from the Forward Test table",
         tag: "adjusted",
       };
       setSessions((current) => [...current, next]);
@@ -171,7 +171,7 @@ export function DryRunSessions({
             tabIndex={-1}
             className="flex flex-wrap items-center gap-2 text-[16px] font-semibold text-[var(--color-text)] focus-visible:outline-none"
           >
-            Dry Run
+            Forward Test
             <Badge tone="primary">Sample data</Badge>
           </h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
@@ -182,7 +182,7 @@ export function DryRunSessions({
 
       {groups.length === 0 ? (
         <Card className="mt-3">
-          <p className="text-[13px] text-[var(--color-text)]">No dry runs yet.</p>
+          <p className="text-[13px] text-[var(--color-text)]">No forward tests yet.</p>
           <p className="mt-0.5 text-[12.5px] text-[var(--color-text-muted)]">
             Open a bot, run its first paper session, and it appears here with its P&amp;L and fills.
           </p>
@@ -192,7 +192,7 @@ export function DryRunSessions({
           <div className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] sm:block">
             <table className="w-full min-w-[820px] border-collapse">
               <caption className="sr-only">
-                Dry run sessions grouped by bot. One row per bot; its sessions are listed under it. Each
+                Forward test sessions grouped by bot. One row per bot; its sessions are listed under it. Each
                 session row carries Open, Analyze and New session.
               </caption>
               <thead>
@@ -369,7 +369,7 @@ export function DryRunSessions({
                                 <button
                                   type="button"
                                   onClick={() => startSession(session.bot)}
-                                  aria-label={`New dry run session for ${session.bot}`}
+                                  aria-label={`New forward test session for ${session.bot}`}
                                   title="New session"
                                   className={ICON_BUTTON}
                                 >
@@ -497,8 +497,8 @@ function SessionRow({
           <button
             type="button"
             onClick={onOpen}
-            aria-label={`Open ${session.bot} at the Dry Run stage`}
-            title="Open the Dry Run stage"
+            aria-label={`Open ${session.bot} at the Forward Test stage`}
+            title="Open the Forward Test stage"
             className={ICON_BUTTON}
           >
             <Play aria-hidden="true" className="h-4 w-4" />
@@ -515,7 +515,7 @@ function SessionRow({
           <button
             type="button"
             onClick={onNew}
-            aria-label={`New dry run session for ${session.bot}`}
+            aria-label={`New forward test session for ${session.bot}`}
             title="New session"
             className={ICON_BUTTON}
           >

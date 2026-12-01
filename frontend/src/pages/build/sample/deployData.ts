@@ -80,12 +80,12 @@ export function preFlightRows(input: PreFlightInput): PreFlightRow[] {
     },
     {
       id: "dry-run",
-      label: "Dry run done",
+      label: "Forward test done",
       detail: input.dryRunDone
-        ? "A dry run ran on this draft with no orders sent."
-        : "No dry run yet. A dry run shows fills and latency before money moves.",
+        ? "A forward test ran on this draft with no orders sent."
+        : "No forward test yet. A forward test shows fills and latency before money moves.",
       status: input.dryRunDone ? "pass" : "action",
-      fix: input.dryRunDone ? undefined : { label: "Run Dry Run", to: "dry-run" },
+      fix: input.dryRunDone ? undefined : { label: "Run Forward Test", to: "dry-run" },
     },
     {
       id: "limits",
