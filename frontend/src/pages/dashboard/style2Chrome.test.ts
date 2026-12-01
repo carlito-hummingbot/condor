@@ -6,8 +6,6 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { DASHBOARD_STYLE_KEY } from "@/lib/sessionState";
-
 import {
   resetDashboardShownStyle,
   setDashboardShownStyle,
