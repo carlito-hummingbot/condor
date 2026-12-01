@@ -52,7 +52,7 @@ export function LiveBotsGrid({
     );
   }
   return (
-    <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-3">
       {agents.map((agent) => (
         <BotCard key={agent.title} agent={agent} feed={feed} onStop={onStop} />
       ))}
@@ -98,7 +98,7 @@ export function StoppedBotsSection({
           No stopped bots. Bots you stop will appear here.
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-3">
           {stopped.map(({ agent, stoppedAt }) => (
             <BotCard
               key={agent.title}

@@ -8,8 +8,8 @@
  * is: a tinted type chip with an icon (Agent or Strategy) and a neutral chip with
  * its Trading Style, both words from the Design stage's own vocabulary.
  *
- * The body is the caller's: the Dashboard's numbers, or the Live Bots page's
- * activity feed. A stopped card is drawn muted, with no live indicator.
+ * The body is the caller's: the Dashboard's numbers by trading style, or the Live
+ * Bots page's activity feed. A stopped card is drawn muted, with no live indicator.
  */
 
 import { Ban, Rocket, Wand2 } from "lucide-react";
@@ -19,24 +19,12 @@ import { BotChips } from "@/components/ui/BotChips";
 
 import type { AgentCard } from "./sampleData";
 import { AgentActivity } from "./AgentActivity";
-import { useHideBalances } from "./balances";
-import { MiniPriceChart } from "./charts";
-import { Money } from "./Money";
-import { PRICE_DAYS } from "./sampleData";
+import { LiveBotCardBody } from "./LiveBotCardBody";
 import { cardId, stoppedLabel } from "./stoppedBots";
 
 /** The underlined text link both stopped-card controls use. */
 const LINK =
   "inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11.5px] font-semibold text-[var(--color-primary)] underline decoration-[var(--color-primary)]/40 underline-offset-2 hover:decoration-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 focus-visible:outline-none";
-
-const toned = (value: number) =>
-  value >= 0 ? "text-[var(--color-green-strong)]" : "text-[var(--color-red)]";
-const signed = (value: number, places = 2) =>
-  `${value < 0 ? "−" : "+"}${Math.abs(value).toLocaleString("en-US", {
-    minimumFractionDigits: places,
-    maximumFractionDigits: places,
-  })}`;
-const usd = (value: number) => `$${Math.round(value).toLocaleString("en-US")}`;
 
 export function BotCard({
   agent,
@@ -57,7 +45,6 @@ export function BotCard({
   onStop?: (agent: AgentCard) => void;
 }) {
   const stopped = stoppedAt !== undefined;
-  const hideBalances = useHideBalances();
   const now = new Date();
 
   return (
@@ -134,63 +121,23 @@ export function BotCard({
           <AgentActivity bot={agent.title} stoppedAt={stoppedAt} />
         </div>
       ) : (
-        <>
-          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pb-3 tabular-nums">
-            <div>
-              <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">P&amp;L</span>
-              <b className={`whitespace-nowrap text-[15px] ${toned(agent.pnl)}`}>
-                <Money>{signed(agent.pnl)}</Money> ({agent.pnlPct >= 0 ? "+" : ""}
-                {agent.pnlPct.toFixed(1)}%)
-              </b>
-            </div>
-            <div className="ml-auto text-right">
-              <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">
-                Realized / Unrealized
-              </span>
-              <b className="whitespace-nowrap text-[15px]">
-                <span className={toned(agent.realized)}>
-                  <Money>{signed(agent.realized)}</Money>
-                </span>{" "}
-                /{" "}
-                <span className={toned(agent.unrealized)}>
-                  <Money>{signed(agent.unrealized)}</Money>
-                </span>
-              </b>
-            </div>
-          </div>
-          <div className="border-t border-[var(--color-border)] pt-2">
-            <MiniPriceChart
-              values={agent.pnlSeries}
-              labels={PRICE_DAYS}
-              pair={agent.pair}
-              hideMoney={hideBalances}
-            />
-          </div>
-          <dl className="m-0 tabular-nums">
-            {(
-              [
-                ["Exchange", agent.subtitle, false],
-                ["Pair", agent.pair, false],
-                ["Filled Orders Qty", agent.filledOrders.toLocaleString("en-US"), false],
-                // Volume is money, so it is masked with the rest; the other rows
-                // (exchange, pair, quantity, times) are not balances.
-                ["Volume", usd(agent.volume), true],
-                ["Bot Started", agent.agentStarted, false],
-                ["Total Runtime", agent.totalRuntime, false],
-              ] as const
-            ).map(([label, value, money]) => (
-              <div
-                key={label}
-                className="flex items-baseline justify-between gap-3 border-t border-[var(--color-border)] py-2.5 text-[14.5px]"
-              >
-                <dt className="shrink-0 text-[var(--color-text-muted)]">{label}</dt>
-                <dd className="m-0 min-w-0 text-right font-semibold">
-                  {money ? <Money>{value}</Money> : value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </>
+        <LiveBotCardBody
+          strategyType={agent.strategyType}
+          exchange={agent.subtitle}
+          pair={agent.pair}
+          volume={agent.volume}
+          agentStarted={agent.agentStarted}
+          totalRuntime={agent.totalRuntime}
+          pnl={agent.pnl}
+          pnlPct={agent.pnlPct}
+          realized={agent.realized}
+          unrealized={agent.unrealized}
+          filledOrders={agent.filledOrders}
+          pnlSeries={agent.pnlSeries}
+          mm={agent.mm}
+          lp={agent.lp}
+          directional={agent.directional}
+        />
       )}
     </article>
   );

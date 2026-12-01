@@ -82,7 +82,12 @@ export interface NewsItem {
 
 import type { StrategyType } from "@/pages/build/types";
 
-import { SAMPLE } from "../dashboard/sampleData";
+import {
+  SAMPLE,
+  type DirectionalMetrics,
+  type LpMetrics,
+  type MmMetrics,
+} from "../dashboard/sampleData";
 
 export interface LiveNowCard {
   id: string;
@@ -91,18 +96,22 @@ export interface LiveNowCard {
   strategyType: StrategyType;
   name: string;
   venue: string;
-  pnl: string;
-  realized: string;
-  unrealized: string;
+  pnl: number;
+  pnlPct: number;
+  realized: number;
+  unrealized: number;
   pair: string;
-  filledOrders: string;
-  volume: string;
+  filledOrders: number;
+  volume: number;
   agentStarted: string;
   totalRuntime: string;
   /** The build this bot runs, shown under its name: vMAJOR.MINOR.PATCH. */
   version: string;
   /** Seven sample daily P&L dollars, 22–28 Nov, oldest first. A red day or two each. */
   pnlSeries: readonly number[];
+  mm?: MmMetrics;
+  lp?: LpMetrics;
+  directional?: DirectionalMetrics;
 }
 
 /**
@@ -846,10 +855,6 @@ const SHARED_META: Record<string, { id: string; version: string }> = {
   JEV: { id: "live-agent-jev", version: "v0.2.0" },
 };
 
-const signedMoney = (n: number) =>
-  `${n < 0 ? "-" : "+"}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const signedParenthetical = (n: number) => `(${n < 0 ? "-" : "+"}${Math.abs(n).toFixed(1)}%)`;
-
 const SHARED_BOTS: readonly LiveNowCard[] = SAMPLE.agents.map((bot) => {
   const meta =
     SHARED_META[bot.title] ?? {
@@ -862,72 +867,99 @@ const SHARED_BOTS: readonly LiveNowCard[] = SAMPLE.agents.map((bot) => {
     strategyType: bot.strategyType,
     name: bot.title,
     venue: bot.subtitle,
-    pnl: `${signedMoney(bot.pnl)} ${signedParenthetical(bot.pnlPct)}`,
-    realized: signedMoney(bot.realized),
-    unrealized: signedMoney(bot.unrealized),
+    pnl: bot.pnl,
+    pnlPct: bot.pnlPct,
+    realized: bot.realized,
+    unrealized: bot.unrealized,
     pair: bot.pair,
-    filledOrders: bot.filledOrders.toLocaleString("en-US"),
-    volume: `$${bot.volume.toLocaleString("en-US")}`,
+    filledOrders: bot.filledOrders,
+    volume: bot.volume,
     agentStarted: bot.agentStarted,
     totalRuntime: bot.totalRuntime,
     version: meta.version,
     pnlSeries: bot.pnlSeries,
+    mm: bot.mm,
+    lp: bot.lp,
+    directional: bot.directional,
   };
 });
 
 export const LIVE_NOW: readonly LiveNowCard[] = [
   ...SHARED_BOTS,
   {
-    "id": "live-strategy-pmm",
-    "strategyType": "Market Making",
-    "type": "strategy",
-    "name": "Pure market making",
-    "venue": "Kraken (spot)",
-    "pnl": "+$22.86 (+1.4%)",
-    "realized": "+$20.43",
-    "unrealized": "+$2.43",
-    "pair": "ETH-USDT",
-    "filledOrders": "86",
-    "volume": "$9,624",
-    "agentStarted": "27-Nov-26 at 8:05 am",
-    "totalRuntime": "1D 7H 20Mins",
-    "version": "v0.1.4",
-    "pnlSeries": [23, 34, 29, 16, -7, 41, 26]
+    id: "live-strategy-pmm",
+    strategyType: "Market Making",
+    type: "strategy",
+    name: "Pure market making",
+    venue: "Kraken (spot)",
+    pnl: 22.86,
+    pnlPct: 1.4,
+    realized: 20.43,
+    unrealized: 2.43,
+    pair: "ETH-USDT",
+    filledOrders: 86,
+    volume: 9_624,
+    agentStarted: "27-Nov-26 at 8:05 am",
+    totalRuntime: "1D 7H 20Mins",
+    version: "v0.1.4",
+    pnlSeries: [23, 34, 29, 16, -7, 41, 26],
+    // Sample: $5,000 book, 48% base / 52% quote.
+    mm: {
+      spreadEarned: 24.5,
+      spreadEarnedPct: 1.5,
+      avgSpreadBps: 5.1,
+      fillRatePct: 64,
+      basePct: 48,
+      baseAmount: "2,400 USDT",
+      quoteAmount: "2,600 USDT",
+    },
   },
   {
-    "id": "live-strategy-grid",
-    "strategyType": "Market Making",
-    "type": "strategy",
-    "name": "Grid trading",
-    "venue": "Bybit (perps)",
-    "pnl": "+$64.12 (+3.2%)",
-    "realized": "+$53.05",
-    "unrealized": "+$11.07",
-    "pair": "SOL-USDT perp",
-    "filledOrders": "205",
-    "volume": "$41,278",
-    "agentStarted": "26-Nov-26 at 4:30 pm",
-    "totalRuntime": "1D 22H 55Mins",
-    "version": "v0.1.1",
-    "pnlSeries": [64, 48, 52, -24, 70, 38, -9]
+    id: "live-strategy-grid",
+    strategyType: "Market Making",
+    type: "strategy",
+    name: "Grid trading",
+    venue: "Bybit (perps)",
+    pnl: 64.12,
+    pnlPct: 3.2,
+    realized: 53.05,
+    unrealized: 11.07,
+    pair: "SOL-USDT perp",
+    filledOrders: 205,
+    volume: 41_278,
+    agentStarted: "26-Nov-26 at 4:30 pm",
+    totalRuntime: "1D 22H 55Mins",
+    version: "v0.1.1",
+    pnlSeries: [64, 48, 52, -24, 70, 38, -9],
+    // Sample: $10,000 book, 37% base / 63% quote.
+    mm: {
+      spreadEarned: 71.4,
+      spreadEarnedPct: 3.6,
+      avgSpreadBps: 7.5,
+      fillRatePct: 58,
+      basePct: 37,
+      baseAmount: "3,700 USDT",
+      quoteAmount: "6,300 USDT",
+    },
   },
   {
-    "id": "live-strategy-xemm",
-    "strategyType": "Cross Exchange MM",
-    "type": "strategy",
-    "name": "Cross-exchange market making",
-    "venue": "Binance + OKX",
-    "pnl": "+$15.49 (+0.9%)",
-    "realized": "+$17.12",
-    "unrealized": "-$1.63",
-    "pair": "XRP-USDT",
-    "filledOrders": "51",
-    "volume": "$5,861",
-    "agentStarted": "28-Nov-26 at 6:10 am",
-    "totalRuntime": "9H 15Mins",
-    "version": "v0.0.1",
-    "pnlSeries": [-5, 16, 21, 12, 30, 24, 18]
-  }
+    id: "live-strategy-xemm",
+    strategyType: "Cross Exchange MM",
+    type: "strategy",
+    name: "Cross-exchange market making",
+    venue: "Binance + OKX",
+    pnl: 15.49,
+    pnlPct: 0.9,
+    realized: 17.12,
+    unrealized: -1.63,
+    pair: "XRP-USDT",
+    filledOrders: 51,
+    volume: 5_861,
+    agentStarted: "28-Nov-26 at 6:10 am",
+    totalRuntime: "9H 15Mins",
+    version: "v0.0.1",
+    pnlSeries: [-5, 16, 21, 12, 30, 24, 18],
+  },
 ];
 
 /**

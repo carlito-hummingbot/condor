@@ -1251,8 +1251,10 @@ describe("Dashboard", () => {
 
     const cards = [...container.querySelectorAll('section[aria-label="Live bots"] article')];
     expect(cards).toHaveLength(3);
+    expect(cards[0].textContent).toContain("Spread earned");
+    expect(cards[1].textContent).toContain("Realized / Unrealized");
+    expect(cards[2].textContent).toContain("Fees earned");
     for (const card of cards) {
-      expect(card.textContent).toContain("Realized / Unrealized");
       expect(card.querySelector("dl")).toBeTruthy();
       // No feed on the Dashboard's own cards.
       expect(card.querySelector("section[aria-label^=\"Recent activity\"]")).toBeNull();
@@ -1630,34 +1632,62 @@ describe("Dashboard", () => {
     expect(hourly?.getAttribute("aria-label")).toBe("BTC hourly price chart, real snapshot");
   });
 
-  it("shows the three live bots, each with the chart and the Exchange row", async () => {
+  it("shows the three live bots with bodies by trading style", async () => {
     renderAt("/", <Dashboard />);
     await flush();
     const cards = [...container.querySelectorAll('section[aria-label="Live bots"] article')];
     expect(cards.map((c) => c.querySelector("h3")?.textContent)).toEqual(["Stable Churn", "GateForum", "JEV"]);
+
+    const [mm, dir, lp] = cards;
+    expect(mm.textContent).toContain("Spread earned");
+    expect(mm.textContent).toContain("Inventory");
+    expect(mm.textContent).not.toContain("Filled Orders Qty");
+    expect(mm.querySelector('svg[role="img"][aria-label*="daily P&L"]')).toBeNull();
+    expect([...mm.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
+      "Exchange",
+      "Pair",
+      "Avg spread",
+      "Fill rate",
+      "Inventory",
+      "Volume",
+      "Bot Started",
+      "Total Runtime",
+    ]);
+
+    expect(dir.textContent).toContain("Realized / Unrealized");
+    expect(dir.textContent).toContain("Win rate");
+    expect(dir.textContent).toContain("Max DD");
+    const chart = dir.querySelector('svg[role="img"]') as SVGElement;
+    expect(chart.getAttribute("aria-label")).toContain("daily P&L");
+    expect(chart.querySelectorAll('rect[fill="var(--color-green)"]').length).toBeGreaterThan(0);
+    expect(chart.querySelectorAll('rect[fill="var(--color-red)"]').length).toBeGreaterThan(0);
+    expect([...dir.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
+      "Exchange",
+      "Pair",
+      "Filled Orders Qty",
+      "Volume",
+      "Win rate",
+      "Max DD",
+      "Bot Started",
+      "Total Runtime",
+    ]);
+
+    expect(lp.textContent).toContain("Fees earned");
+    expect(lp.textContent).toContain("Impermanent loss");
+    expect(lp.textContent).toContain("Range");
+    expect(lp.querySelector('svg[role="img"][aria-label*="daily P&L"]')).toBeNull();
+    expect([...lp.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
+      "Exchange",
+      "Pair",
+      "Range",
+      "Price",
+      "Liquidity",
+      "Fee APR",
+      "Bot Started",
+      "Total Runtime",
+    ]);
+
     for (const card of cards) {
-      expect(card.textContent).toContain("Realized / Unrealized");
-      // The venue is a row now, not the line under the name.
-      expect([...card.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
-        "Exchange",
-        "Pair",
-        "Filled Orders Qty",
-        "Volume",
-        "Bot Started",
-        "Total Runtime",
-      ]);
-      // The 7-day bars sit after the P&L block and before the rows.
-      const chart = card.querySelector('svg[role="img"]') as SVGElement;
-      expect(chart.getAttribute("aria-label")).toContain("daily P&L");
-      expect(chart.getAttribute("aria-label")).toContain("daily P&L");
-      expect(chart.querySelectorAll('rect[fill="var(--color-green)"]').length).toBeGreaterThan(0);
-      expect(chart.querySelectorAll('rect[fill="var(--color-red)"]').length).toBeGreaterThan(0);
-      expect(chart.querySelectorAll('[data-zero="true"]')).toHaveLength(1);
-      const dl = card.querySelector("dl")!;
-      expect(chart!.compareDocumentPosition(dl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(card.textContent).toContain("22");
-      expect(card.textContent).toContain("28");
-      // The header carries what the bot is, not a link into Build.
       expect(card.querySelector('button[aria-label^="Improve"]')).toBeNull();
       expect([...card.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Improve")).toBe(false);
     }
@@ -1666,10 +1696,12 @@ describe("Dashboard", () => {
       "Gate (perps)",
       "Meteora",
     ]);
-    const started = cards.map((c) => c.querySelectorAll("dd")[4]?.textContent);
-    const runtime = cards.map((c) => c.querySelectorAll("dd")[5]?.textContent);
-    expect(started).toEqual(["25-Nov-26 at 12:55 pm", "26-Nov-26 at 9:40 am", "28-Nov-26 at 12:55 pm"]);
-    expect(runtime).toEqual(["3D 2H 30Mins", "2D 5H 45Mins", "2H 30Mins"]);
+    expect(mm.querySelectorAll("dd")[6]?.textContent).toBe("25-Nov-26 at 12:55 pm");
+    expect(mm.querySelectorAll("dd")[7]?.textContent).toBe("3D 2H 30Mins");
+    expect(dir.querySelectorAll("dd")[6]?.textContent).toBe("26-Nov-26 at 9:40 am");
+    expect(dir.querySelectorAll("dd")[7]?.textContent).toBe("2D 5H 45Mins");
+    expect(lp.querySelectorAll("dd")[6]?.textContent).toBe("28-Nov-26 at 12:55 pm");
+    expect(lp.querySelectorAll("dd")[7]?.textContent).toBe("2H 30Mins");
   });
 
   it("keeps every sample value different for each live agent", () => {

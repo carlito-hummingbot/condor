@@ -13,6 +13,35 @@ import { EXCHANGES, PERPS_VALUE, PORTFOLIO_TOTAL, SPOT_VALUE } from "./portfolio
 /** One account per venue the Portfolio lists. */
 const EXCHANGE_COUNT = EXCHANGES.length;
 
+/** Market Making number-card extras (sample). */
+export type MmMetrics = {
+  spreadEarned: number;
+  spreadEarnedPct: number;
+  avgSpreadBps: number;
+  fillRatePct: number;
+  /** Base share of the book, 0–100. Quote is 100 − base. */
+  basePct: number;
+  baseAmount: string;
+  quoteAmount: string;
+};
+
+/** LP number-card extras (sample). */
+export type LpMetrics = {
+  feesEarned: number;
+  impermanentLoss: number;
+  rangeLower: number;
+  rangeUpper: number;
+  price: number;
+  liquidity: number;
+  feeAprPct: number;
+};
+
+/** Directional extras beyond the classic P&L rows (sample). */
+export type DirectionalMetrics = {
+  winRatePct: number;
+  maxDdPct: number;
+};
+
 export interface AgentCard {
   title: string;
   /**
@@ -34,6 +63,12 @@ export interface AgentCard {
   totalRuntime: string;
   /** Seven sample daily P&L dollars, 22–28 Nov, oldest first. A red day or two each. */
   pnlSeries: readonly number[];
+  /** Market Making body. Present when strategyType is Market Making. */
+  mm?: MmMetrics;
+  /** LP body. Present when strategyType is LP. */
+  lp?: LpMetrics;
+  /** Extra Directional rows (Win rate, Max DD). */
+  directional?: DirectionalMetrics;
 }
 
 /** The seven day labels the bot cards' P&L bars share, ending 28 Nov. */
@@ -138,6 +173,16 @@ export const SAMPLE = {
       agentStarted: "25-Nov-26 at 12:55 pm",
       totalRuntime: "3D 2H 30Mins",
       pnlSeries: [38, 33, 6, -5, 42, 30, 18],
+      // Sample: $8,000 book, 42% base / 58% quote.
+      mm: {
+        spreadEarned: 41.2,
+        spreadEarnedPct: 2.3,
+        avgSpreadBps: 4.2,
+        fillRatePct: 71,
+        basePct: 42,
+        baseAmount: "3,360 USDC",
+        quoteAmount: "4,640 USDT",
+      },
     },
     {
       title: "GateForum",
@@ -154,6 +199,7 @@ export const SAMPLE = {
       agentStarted: "26-Nov-26 at 9:40 am",
       totalRuntime: "2D 5H 45Mins",
       pnlSeries: [110, -28, 62, 94, 13, 72, -14],
+      directional: { winRatePct: 58, maxDdPct: -6.4 },
     },
     {
       title: "JEV",
@@ -170,6 +216,15 @@ export const SAMPLE = {
       agentStarted: "28-Nov-26 at 12:55 pm",
       totalRuntime: "2H 30Mins",
       pnlSeries: [10, 15, 22, 13, -6, 26, 18],
+      lp: {
+        feesEarned: 14.8,
+        impermanentLoss: -5.2,
+        rangeLower: 128.4,
+        rangeUpper: 152.1,
+        price: 141.25,
+        liquidity: 2_180,
+        feeAprPct: 23.8,
+      },
     },
   ] satisfies AgentCard[],
 } as const;
@@ -195,6 +250,16 @@ export const STOPPED_SAMPLE: AgentCard = {
   agentStarted: "26-Nov-26 at 8:20 am",
   totalRuntime: "2D 9H 10Mins",
   pnlSeries: [51, 88, -40, 120, 64, -18, 30],
+  // Sample: $12,000 book, 55% base / 45% quote.
+  mm: {
+    spreadEarned: 48.6,
+    spreadEarnedPct: 0.9,
+    avgSpreadBps: 6.8,
+    fillRatePct: 62,
+    basePct: 55,
+    baseAmount: "6,600 USDT",
+    quoteAmount: "5,400 USDT",
+  },
 };
 
 /** Every bot the Dashboard knows about: the three running ones, then the stopped one. */

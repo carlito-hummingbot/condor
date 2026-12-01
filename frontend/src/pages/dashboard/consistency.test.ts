@@ -117,11 +117,13 @@ describe("sample data agrees across pages", () => {
       const card = shared[i];
       expect(card.type).toBe(bot.botKind);
       expect(card.venue).toBe(bot.subtitle);
-      const money = (n: number) =>
-        `${n < 0 ? "-" : "+"}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      expect(card.pnl).toBe(`${money(bot.pnl)} (${bot.pnlPct < 0 ? "-" : "+"}${Math.abs(bot.pnlPct).toFixed(1)}%)`);
-      expect(card.filledOrders).toBe(bot.filledOrders.toLocaleString("en-US"));
-      expect(card.volume).toBe(`$${bot.volume.toLocaleString("en-US")}`);
+      expect(card.pnl).toBe(bot.pnl);
+      expect(card.pnlPct).toBe(bot.pnlPct);
+      expect(card.filledOrders).toBe(bot.filledOrders);
+      expect(card.volume).toBe(bot.volume);
+      expect(card.mm).toBe(bot.mm);
+      expect(card.lp).toBe(bot.lp);
+      expect(card.directional).toBe(bot.directional);
       // The seven daily bars are the same array, not a copy: the extremes the
       // cards draw cannot disagree.
       expect(card.pnlSeries).toBe(bot.pnlSeries);

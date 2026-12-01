@@ -242,46 +242,86 @@ describe("Explore", () => {
     for (const version of shown) expect(version).toMatch(/^v\d+\.\d+\.\d+$/);
   });
 
-  it("draws green and red P&L bars with a zero line and the seven day labels", async () => {
+  it("draws daily P&L bars only on Directional and classic-style cards", async () => {
     renderAt("/explore?tab=live-bots");
     await flush();
     const cards = [...panel().querySelectorAll('section[aria-label="Live bots"] article')] as HTMLElement[];
     expect(cards).toHaveLength(6);
 
-    const redDays = cards.map((card) => {
+    // Market Making and LP replace the bars; Directional and Cross Exchange MM keep them.
+    const withBars = cards.filter((card) => card.querySelector('svg[role="img"][aria-label*="daily P&L"]'));
+    expect(withBars.map((c) => c.querySelector("h3")?.textContent)).toEqual([
+      "GateForum",
+      "Cross-exchange market making",
+    ]);
+
+    const redDays = withBars.map((card) => {
       const svg = card.querySelector('svg[role="img"]') as SVGElement;
-      expect(svg.getAttribute("aria-label")).toContain("daily P&L");
       expect(svg.getAttribute("aria-label")).toContain("sample data");
       const green = [...svg.querySelectorAll('rect[fill="var(--color-green)"]')];
       const red = [...svg.querySelectorAll('rect[fill="var(--color-red)"]')];
       expect(green.length).toBeGreaterThan(0);
       expect(red.length).toBeGreaterThan(0);
       expect(svg.querySelectorAll('[data-zero="true"]')).toHaveLength(1);
-      // One bar per day, and the day labels under them.
       expect(green.length + red.length).toBe(7);
       for (const day of ["22", "23", "24", "25", "26", "27", "28"]) {
         expect(svg.textContent).toContain(day);
       }
       return red.map((bar) => bar.getAttribute("x")).join(",");
     });
-
-    // Red days are not in the same place on every card.
     expect(new Set(redDays).size).toBeGreaterThan(1);
-    // No price ticks survive from the old price line.
     expect(panel().textContent).not.toContain("1.0003");
   });
 
-  it("puts the chart after the P&L block and the Exchange row before the other rows", async () => {
+  it("branches Live Bots card rows by trading style", async () => {
     renderAt("/explore?tab=live-bots");
     await flush();
-    const card = panel().querySelector('section[aria-label="Live bots"] article') as HTMLElement;
-    const chart = card.querySelector('svg[role="img"]') as SVGElement;
-    expect(chart.getAttribute("aria-label")).toContain("sample data");
-    const realized = [...card.querySelectorAll("span")].find((s) => s.textContent === "Realized / Unrealized")!;
-    const dl = card.querySelector("dl")!;
-    expect(realized.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(chart.compareDocumentPosition(dl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect([...card.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
+    const cards = [...panel().querySelectorAll('section[aria-label="Live bots"] article')] as HTMLElement[];
+    const byName = Object.fromEntries(cards.map((c) => [c.querySelector("h3")?.textContent ?? "", c]));
+
+    const mm = byName["Stable Churn"];
+    expect(mm.textContent).toContain("Spread earned");
+    expect(mm.textContent).toContain("Inventory");
+    expect(mm.textContent).not.toContain("Filled Orders Qty");
+    expect(mm.querySelector('svg[role="img"][aria-label*="daily P&L"]')).toBeNull();
+    expect([...mm.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
+      "Exchange",
+      "Pair",
+      "Avg spread",
+      "Fill rate",
+      "Inventory",
+      "Volume",
+      "Bot Started",
+      "Total Runtime",
+    ]);
+    expect(mm.textContent?.split("Binance (spot)").length).toBe(2);
+
+    const lp = byName.JEV;
+    expect(lp.textContent).toContain("Fees earned");
+    expect(lp.textContent).toContain("Impermanent loss");
+    expect(lp.textContent).toContain("In range");
+    expect(lp.textContent).toContain("Range");
+    expect(lp.querySelector('svg[role="img"][aria-label*="daily P&L"]')).toBeNull();
+
+    const dir = byName.GateForum;
+    expect(dir.textContent).toContain("Win rate");
+    expect(dir.textContent).toContain("Max DD");
+    expect(dir.textContent).toContain("Realized / Unrealized");
+    const chart = dir.querySelector('svg[role="img"]') as SVGElement;
+    expect(chart.getAttribute("aria-label")).toContain("daily P&L");
+    expect([...dir.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
+      "Exchange",
+      "Pair",
+      "Filled Orders Qty",
+      "Volume",
+      "Win rate",
+      "Max DD",
+      "Bot Started",
+      "Total Runtime",
+    ]);
+
+    const xemm = byName["Cross-exchange market making"];
+    expect([...xemm.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
       "Exchange",
       "Pair",
       "Filled Orders Qty",
@@ -289,12 +329,8 @@ describe("Explore", () => {
       "Bot Started",
       "Total Runtime",
     ]);
-    // The venue shows once, as that row — never twice.
-    expect(card.textContent?.split("Binance (spot)").length).toBe(2);
-    expect(card.textContent).not.toContain("Open chart");
-    // The day labels the chart draws.
-    expect(chart.textContent).toContain("22");
-    expect(chart.textContent).toContain("28");
+    expect(xemm.textContent).not.toContain("Win rate");
+    expect(xemm.textContent).not.toContain("Spread earned");
   });
 
   it("opens with the community intro and the Bots Hub tab", async () => {

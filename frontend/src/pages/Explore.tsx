@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { MiniPriceChart } from "@/pages/dashboard/charts";
 
 import {
   ExternalLink,
@@ -20,6 +19,7 @@ import { BotChips, BotStyleChip } from "@/components/ui/BotChips";
 import type { StrategyType } from "@/pages/build/types";
 import { readBotcampSignedIn, writeBotcampSignedIn } from "@/lib/botcampSignIn";
 
+import { LiveBotCardBody } from "@/pages/dashboard/LiveBotCardBody";
 import { useSavedDashboardStyle } from "@/pages/dashboard/style2Chrome";
 
 import {
@@ -33,7 +33,6 @@ import {
   LIVESTREAM,
   NEWS,
   OPPORTUNITIES,
-  PRICE_DAYS,
   STRATEGIES,
   type BlogPost,
   type Channel,
@@ -366,7 +365,10 @@ function LiveBotsPanel() {
         hint="These are long-term bots deployed by the Hummingbot team, running to keep testing and improving strategies and agents."
         aside={<SampleBadge />}
       />
-      <section aria-label="Live bots" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+      <section
+        aria-label="Live bots"
+        className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-3"
+      >
         {LIVE_NOW.map((item) => (
           <LiveAgentCard key={item.id} item={item} />
         ))}
@@ -375,22 +377,10 @@ function LiveBotsPanel() {
   );
 }
 
-/** A muted green/red pair for the sample money strings. */
-const moneyTone = (value: string) =>
-  value.trim().startsWith("-") ? "text-[var(--color-red)]" : "text-[var(--color-green)]";
-
-/** One sample bot: the Dashboard card's layout, with its own 7-day price line. */
+/** One sample bot: shared number body with Dashboard home, plus version under the name. */
 function LiveAgentCard({ item }: { item: LiveNowCard }) {
-  const rows: [string, string][] = [
-    ["Exchange", item.venue],
-    ["Pair", item.pair],
-    ["Filled Orders Qty", item.filledOrders],
-    ["Volume", item.volume],
-    ["Bot Started", item.agentStarted],
-    ["Total Runtime", item.totalRuntime],
-  ];
   return (
-    <article className="relative min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 pb-2 pt-4">
+    <article className="relative flex h-full min-w-0 flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 pb-2 pt-4">
       <div className="mb-0.5 flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--color-green)]">
           <i
@@ -406,30 +396,25 @@ function LiveAgentCard({ item }: { item: LiveNowCard }) {
       <p className="mt-0.5 text-center text-[11.5px] font-medium tabular-nums text-[var(--color-text-muted)]">
         {item.version}
       </p>
-      <div className="mt-2.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pb-3 tabular-nums">
-        <div>
-          <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">P&amp;L</span>
-          <b className={`whitespace-nowrap text-[15px] ${moneyTone(item.pnl)}`}>{item.pnl}</b>
-        </div>
-        <div className="ml-auto text-right">
-          <span className="mb-0.5 block text-[12.5px] text-[var(--color-text-muted)]">Realized / Unrealized</span>
-          <b className="whitespace-nowrap text-[15px]">
-            <span className={moneyTone(item.realized)}>{item.realized}</span> /{" "}
-            <span className={moneyTone(item.unrealized)}>{item.unrealized}</span>
-          </b>
-        </div>
+      <div className="mt-2.5">
+        <LiveBotCardBody
+          strategyType={item.strategyType}
+          exchange={item.venue}
+          pair={item.pair}
+          volume={item.volume}
+          agentStarted={item.agentStarted}
+          totalRuntime={item.totalRuntime}
+          pnl={item.pnl}
+          pnlPct={item.pnlPct}
+          realized={item.realized}
+          unrealized={item.unrealized}
+          filledOrders={item.filledOrders}
+          pnlSeries={item.pnlSeries}
+          mm={item.mm}
+          lp={item.lp}
+          directional={item.directional}
+        />
       </div>
-      <div className="border-t border-[var(--color-border)] pt-2">
-        <MiniPriceChart values={item.pnlSeries} labels={PRICE_DAYS} pair={item.pair} />
-      </div>
-      <dl className="m-0 tabular-nums">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between gap-3 border-t border-[var(--color-border)] py-2.5 text-[14.5px]">
-            <dt className="shrink-0 text-[var(--color-text-muted)]">{label}</dt>
-            <dd className="m-0 min-w-0 text-right font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
     </article>
   );
 }
