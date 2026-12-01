@@ -233,6 +233,17 @@ describe("the backtest accordion", () => {
       "Run 2 of Funding Basis v2 removed (sample).",
     );
   });
+
+  it("shows Forward Test and the quiet line on a run card", async () => {
+    draw();
+    await click(botToggle("Stable Churn v1"));
+    const card = container.querySelector('[data-run-card="bt-churn-2"]') as HTMLElement;
+    expect(card).toBeTruthy();
+    expect(card.textContent).toContain("Forward Test");
+    expect(card.textContent).toMatch(/Sharpe/);
+    expect(card.textContent).toMatch(/max DD/);
+    expect(card.textContent).toMatch(/fills/);
+  });
 });
 
 describe("the sample helpers", () => {

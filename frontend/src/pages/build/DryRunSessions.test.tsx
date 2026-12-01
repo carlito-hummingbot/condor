@@ -90,19 +90,31 @@ describe("the sessions table", () => {
     expect(rowOf("Session 1").textContent).toContain("first run");
   });
 
-  it("keeps Session, Bot, Status, P&L and the actions when the page is narrow", () => {
+  it("keeps Started and Runtime on the wide table, with no sm:table-cell hide", () => {
     draw();
-    // The secondary columns are hidden below `sm`; the required ones are not.
+    // Cards cover phone through tablet; the table returns only at xl. Both stay
+    // in the DOM. Started and Runtime stay visible on that wide table.
     const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent?.trim());
-    // No Session column any more: the session number sits under its bot's name.
     expect(headers).toContain("Bot / session");
     expect(headers).not.toContain("Session");
-    for (const required of ["Status", "P&L", "Actions"]) expect(headers).toContain(required);
+    for (const required of ["Status", "Started", "Runtime", "P&L", "Actions"]) expect(headers).toContain(required);
     const started = [...container.querySelectorAll("thead th")].find((th) => th.textContent?.trim() === "Started");
-    expect(started?.className).toContain("hidden");
-    expect(started?.className).toContain("sm:table-cell");
-    // Analyze is a text button, so it is readable at 390 without a hover.
+    expect(started?.className).not.toContain("sm:table-cell");
+    expect(started?.className.split(/\s+/)).not.toContain("hidden");
     expect(byLabel("Analyze session 2 of Stable Churn v1")?.textContent).toContain("Analyze");
+  });
+
+  it("shows Analyze and Open on a session card", () => {
+    draw();
+    const card = container.querySelector('[data-session-card="s-churn-2"]') as HTMLElement;
+    expect(card).toBeTruthy();
+    expect(card.textContent).toContain("Analyze");
+    expect(
+      [...card.querySelectorAll("button")].some(
+        (b) => b.getAttribute("aria-label") === "Open Stable Churn v1 at the Forward Test stage",
+      ),
+    ).toBe(true);
+    expect(card.textContent).toMatch(/vs prior|first run/);
   });
 
   it("opens a bot at the Dry Run stage", async () => {

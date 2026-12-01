@@ -201,7 +201,7 @@ export function DryRunSessions({
         </Card>
       ) : (
         <>
-          <div className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] sm:block">
+          <div className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] xl:block">
             <table className="w-full min-w-[820px] border-collapse">
               <caption className="sr-only">
                 Forward test sessions grouped by bot. One row per bot; its sessions are listed under it. Each
@@ -217,10 +217,10 @@ export function DryRunSessions({
                   <th scope="col" className={TH}>
                     Status
                   </th>
-                  <th scope="col" className={`${TH} hidden sm:table-cell`}>
+                  <th scope="col" className={TH}>
                     Started
                   </th>
-                  <th scope="col" className={`${TH} hidden sm:table-cell`}>
+                  <th scope="col" className={TH}>
                     Runtime
                   </th>
                   <th scope="col" className={`${TH} text-right`}>
@@ -295,9 +295,9 @@ export function DryRunSessions({
             </table>
           </div>
 
-          {/* Below `sm` the table would need a sideways scroll for what matters,
-              so a bot is a card that opens into its sessions. */}
-          <ul className="mt-3 space-y-2 sm:hidden">
+          {/* Below `xl` the table needs a sideways scroll, so a bot is a card
+              that opens into its sessions. The table returns at 1280 px and up. */}
+          <ul className="mt-3 space-y-2 xl:hidden">
             {groups.map(({ row, runs }) => {
               const open = isOpen(row.name);
               const id = `${groupId(row.name)}-cards`;
@@ -329,29 +329,37 @@ export function DryRunSessions({
                         const best = bestSession(session.bot, sessions);
                         const isBest =
                           !!best && best.id === session.id && runs.length > 1 && best.pnl > 0;
+                        const delta = pnlDelta(session, sessions);
+                        const quietParts = [
+                          session.started,
+                          delta === null ? "first run" : `vs prior ${formatDelta(delta)}`,
+                          `${session.maxDdPct.toFixed(1)}% max DD`,
+                        ];
                         return (
                           <li
                             key={session.id}
+                            data-session-card={session.id}
                             className="rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] p-2.5"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                                <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-[var(--color-text)]">
                                   Session {session.session}
+                                  {isBest && <Badge tone="success">best</Badge>}
                                 </p>
                                 <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                                  {session.started} · {session.runtime} · {session.fills} fills
+                                  {session.runtime} · {session.fills} fills
+                                </p>
+                                <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+                                  <span className="mr-1 font-semibold uppercase tracking-wide text-[10px]">
+                                    {session.tag}
+                                  </span>
+                                  {session.note}
                                 </p>
                               </div>
                               <StatusCell status={session.status} />
                             </div>
-                            <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-                              <span className="mr-1 font-semibold uppercase tracking-wide text-[10px]">
-                                {session.tag}
-                              </span>
-                              {session.note}
-                            </p>
-                            <div className="mt-2 flex items-center justify-between gap-2">
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                               <span
                                 className={`text-[13px] font-semibold tabular-nums ${
                                   session.pnl > 0
@@ -363,11 +371,6 @@ export function DryRunSessions({
                               >
                                 {session.pnl > 0 ? "▲ " : session.pnl < 0 ? "▼ " : ""}
                                 {formatUsd(session.pnl)}
-                                {isBest && (
-                                  <Badge tone="success" className="ml-1.5 align-middle">
-                                    best
-                                  </Badge>
-                                )}
                               </span>
                               <span className="inline-flex shrink-0 items-center gap-1">
                                 <Button
@@ -379,6 +382,15 @@ export function DryRunSessions({
                                   <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
                                   Analyze
                                 </Button>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenAt(row, "dry-run")}
+                                  aria-label={`Open ${session.bot} at the Forward Test stage`}
+                                  title="Open the Forward Test stage"
+                                  className={ICON_BUTTON}
+                                >
+                                  <Play aria-hidden="true" className="h-4 w-4" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => startSession(session.bot)}
@@ -399,6 +411,9 @@ export function DryRunSessions({
                                 </button>
                               </span>
                             </div>
+                            <p className="mt-1.5 text-[11px] text-[var(--color-text-muted)]">
+                              {quietParts.join(" · ")}
+                            </p>
                           </li>
                         );
                       })}
@@ -497,8 +512,8 @@ function SessionRow({
       <td className={TD}>
         <StatusCell status={session.status} />
       </td>
-      <td className={`${TD} hidden sm:table-cell`}>{session.started}</td>
-      <td className={`${TD} hidden sm:table-cell`}>{session.runtime}</td>
+      <td className={TD}>{session.started}</td>
+      <td className={TD}>{session.runtime}</td>
       <td className={`${TD} text-right`}>
         <span
           className={`inline-flex items-center justify-end gap-0.5 font-semibold tabular-nums ${

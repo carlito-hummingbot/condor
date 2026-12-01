@@ -177,7 +177,7 @@ export function BacktestRuns({
         </Card>
       ) : (
         <>
-          <div className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] sm:block">
+          <div className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] xl:block">
             <table className="w-full min-w-[880px] border-collapse">
               <caption className="sr-only">
                 Backtests grouped by bot. One row per bot; its runs are listed under it. Each run row carries its
@@ -344,9 +344,9 @@ export function BacktestRuns({
             </table>
           </div>
 
-          {/* Below `sm` the table would need a sideways scroll for what matters,
-              so a bot is a card that opens into its runs. */}
-          <ul className="mt-3 space-y-2 sm:hidden">
+          {/* Below `xl` the table needs a sideways scroll, so a bot is a card
+              that opens into its runs. The table returns at 1280 px and up. */}
+          <ul className="mt-3 space-y-2 xl:hidden">
             {groups.map(({ row, runs: botRuns }) => {
               const open = isOpen(row.name);
               const id = `${groupId(row.name)}-cards`;
@@ -377,6 +377,11 @@ export function BacktestRuns({
                     <ul id={id} className="space-y-2 border-t border-[var(--color-border)] p-2">
                       {botRuns.map((run) => {
                         const isBest = !!best && best.id === run.id && botRuns.length > 1 && (best.netPnl ?? 0) > 0;
+                        const quietParts = [
+                          run.sharpe === null ? null : `Sharpe ${run.sharpe.toFixed(1)}`,
+                          run.maxDdPct === null ? null : `${run.maxDdPct.toFixed(1)}% max DD`,
+                          run.trades === null ? null : `${run.trades.toLocaleString("en-US")} fills`,
+                        ].filter(Boolean);
                         return (
                           <li
                             key={run.id}
@@ -385,33 +390,24 @@ export function BacktestRuns({
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                                <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-[var(--color-text)]">
                                   Run {run.run}
+                                  {isBest && <Badge tone="success">best</Badge>}
                                 </p>
                                 <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
                                   {run.period} · {run.venue}
                                 </p>
+                                <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+                                  <span className="mr-1 font-semibold uppercase tracking-wide text-[10px]">
+                                    {run.tag}
+                                  </span>
+                                  {run.note}
+                                </p>
                               </div>
                               <StatusCell status={run.status} />
                             </div>
-                            <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-                              <span className="mr-1 font-semibold uppercase tracking-wide text-[10px]">{run.tag}</span>
-                              {run.note}
-                            </p>
-                            <div className="mt-2 flex items-end justify-between gap-2">
-                              <div>
-                                <PnlCell run={run} align="start" />
-                                <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                                  {run.maxDdPct === null ? "no drawdown yet" : `${run.maxDdPct.toFixed(1)}% max DD`}
-                                  {run.sharpe === null ? "" : ` · Sharpe ${run.sharpe.toFixed(1)}`}
-                                  {run.trades === null ? "" : ` · ${run.trades.toLocaleString("en-US")} fills`}
-                                </p>
-                                {isBest && (
-                                  <Badge tone="success" className="mt-1">
-                                    best
-                                  </Badge>
-                                )}
-                              </div>
+                            <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
+                              <PnlCell run={run} align="start" />
                               <span className="inline-flex shrink-0 items-center gap-1">
                                 <Button
                                   size="sm"
@@ -445,6 +441,11 @@ export function BacktestRuns({
                                 </button>
                               </span>
                             </div>
+                            {quietParts.length > 0 && (
+                              <p className="mt-1.5 text-[11px] text-[var(--color-text-muted)]">
+                                {quietParts.join(" · ")}
+                              </p>
+                            )}
                           </li>
                         );
                       })}
