@@ -1067,7 +1067,10 @@ export function Explore() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] text-[var(--color-text)]">
+    /* Style 2 navy ground always: same bleed frame Dashboard Style 2 uses, so
+       the ground fills the page and content stays in the 1400 px box. Not tied
+       to the Dashboard style switch. */
+    <div data-dash-frame="bleed" className="dash2 text-[var(--color-text)]">
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div>
           <h1 className="text-[26px] font-bold leading-tight tracking-tight">Learn</h1>

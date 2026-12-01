@@ -427,14 +427,15 @@ body {
   }
 }
 
-/* ── Dashboard 2: its own navy look ──
-   Dashboard 2 used to change only which cards show. This gives it a look of its
-   own: a deep navy ground, a faint grid and a glow behind the header, and cards
-   that read as lit glass on top of it. The `dash2` class sits on the Dashboard
-   page content while the shown style is Dashboard 2, saved or previewed, so the
-   shell, the rail, every other page and Dashboard 1 keep the app theme. It
-   overrides the same custom properties the shared cards, charts and tab row
-   already read, which is why one block restyles every tab of the page.
+/* ── Style 2 (Dashboard Style 2): its own navy look ──
+   Style 2 used to change only which Dashboard cards show. This gives it a look
+   of its own: a deep navy ground, a faint grid and a glow behind the header, and
+   cards that read as lit glass on top of it. The `dash2` class sits on the
+   Dashboard page while Style 2 is shown (saved or previewed), and always on
+   Learn and Build. Settings and Style 1 keep the app theme; the shell and rail
+   never get `dash2`. It overrides the same custom properties the shared cards,
+   charts and tab row already read, which is why one block restyles every tab of
+   the Dashboard page.
 
    Gains and losses keep the app's green and red: only the red takes the next
    step of its own hue, because `--color-red` on this lighter navy measures

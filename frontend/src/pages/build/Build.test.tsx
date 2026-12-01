@@ -107,6 +107,18 @@ afterEach(() => {
 });
 
 describe("Build shell", () => {
+  it("wears Style 2's navy ground always, even when Dashboard is Style 1", async () => {
+    localStorage.setItem("condor.dashboard.style.v1", "dashboard-1");
+    renderAt("/build");
+    await flush();
+    const root = container.querySelector('[data-dash-frame="bleed"]') as HTMLElement;
+    expect(root).not.toBeNull();
+    expect(root.classList.contains("dash2")).toBe(true);
+    expect(container.querySelectorAll("[data-dash-frame]")).toHaveLength(1);
+    // Wizard column stays capped; ground is on the outer frame.
+    expect(root.querySelector(".max-w-5xl")).not.toBeNull();
+  });
+
   it("opens on Bots, then the four numbered stages, then an unnumbered Improve", async () => {
     renderAt("/build");
     await flush();

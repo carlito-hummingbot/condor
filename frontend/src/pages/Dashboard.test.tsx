@@ -249,7 +249,7 @@ describe("Dashboard", () => {
     const groups = [...panel.querySelectorAll('[role="group"]')];
     const nameOf = (group: Element) =>
       panel.querySelector(`#${CSS.escape(group.getAttribute("aria-labelledby")!)}`)?.textContent?.trim();
-    expect(groups.map(nameOf)).toEqual(["Account", "Privacy", "Dashboard style"]);
+    expect(groups.map(nameOf)).toEqual(["Account", "Privacy", "Style"]);
 
     const [account, , styleGroup] = groups;
     // Account holds the avatar switch, the title and the welcome name, and no
@@ -265,9 +265,13 @@ describe("Dashboard", () => {
     );
     expect(fields.map((i) => i.placeholder)).toEqual(["Hummingbot Dashboard", "Algo Trader"]);
     // The layout lives in the second group, and nowhere in Account.
-    const styleRadios = styleGroup.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]');
+    const styleRadios = styleGroup.querySelectorAll('[role="radiogroup"][aria-label="Style"] [role="radio"]');
     expect([...styleRadios].map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-    expect(account.querySelector('[aria-label="Dashboard style"]')).toBeNull();
+    expect([...styleRadios].map((o) => o.textContent)).toEqual([
+      expect.stringContaining("Style 1"),
+      expect.stringContaining("Style 2"),
+    ]);
+    expect(account.querySelector('[aria-label="Style"]')).toBeNull();
     expect(styleGroup.querySelector("input")).toBeNull();
 
     // Save and Reset sit below both groups, and the note is at the bottom.
@@ -288,7 +292,7 @@ describe("Dashboard", () => {
 
     const panel = await openPanel();
     const styles = () =>
-      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')];
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Style"] [role="radio"]')];
 
     // Dashboard 2 shows at once, with nothing written.
     await tap(styles()[1]);
@@ -322,7 +326,7 @@ describe("Dashboard", () => {
 
     const preview = async () => {
       const panel = await openPanel();
-      await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+      await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Style"] [role="radio"]')][1]);
       expect(container.textContent).not.toContain("BTC Meter");
       return panel;
     };
@@ -361,7 +365,7 @@ describe("Dashboard", () => {
 
     // Preview Dashboard 2, then close without saving.
     const panel = await openPanel();
-    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Style"] [role="radio"]')][1]);
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel"));
     expect(container.textContent).toContain("BTC Meter");
 
@@ -381,7 +385,7 @@ describe("Dashboard", () => {
 
     // Reset during a preview puts the preview back to Dashboard 1 and keeps the panel.
     const again = await openPanel();
-    await tap([...again.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    await tap([...again.querySelectorAll('[role="radiogroup"][aria-label="Style"] [role="radio"]')][1]);
     expect(container.textContent).not.toContain("BTC Meter");
     await tap([...again.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Reset"));
     expect(container.textContent).toContain("BTC Meter");
@@ -409,7 +413,7 @@ describe("Dashboard", () => {
     // Dashboard 2: the same circle, same 56 px, with the title and welcome centred.
     await openPanel();
     const panel = container.querySelector('aside[aria-label="Edit dashboard"]')!;
-    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Style"] [role="radio"]')][1]);
     await tap([...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"));
     await flush();
 
@@ -480,7 +484,7 @@ describe("Dashboard", () => {
 
     await openPanel();
     await tap(
-      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Style"] [role="radio"]')][1],
     );
     await tap([...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Save"));
     await flush();
@@ -515,7 +519,7 @@ describe("Dashboard", () => {
     // Dashboard 2 hides it too.
     await openPanel();
     await tap(
-      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Style"] [role="radio"]')][1],
     );
     await tap([...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Save"));
     await flush();
@@ -774,7 +778,7 @@ describe("Dashboard", () => {
 
     await openPanel();
     await tap(
-      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1],
+      [...container.querySelectorAll('aside[aria-label="Edit dashboard"] [role="radiogroup"][aria-label="Style"] [role="radio"]')][1],
     );
     await tap([...container.querySelectorAll('aside[aria-label="Edit dashboard"] button')].find((b) => b.textContent?.trim() === "Save"));
     await flush();
@@ -1052,7 +1056,7 @@ describe("Dashboard", () => {
     renderAt("/?tab=dashboard", <Dashboard />);
     await flush();
     const panel = await openPanel();
-    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Style"] [role="radio"]')][1]);
     const input = [...panel.querySelectorAll('input[type="checkbox"]')][1] as HTMLInputElement;
     await act(async () => {
       input.click();
@@ -1083,7 +1087,7 @@ describe("Dashboard", () => {
     // Dashboard 2: the right group leaves the flow, so the tabs can use the
     // whole width and sit on the title's centre.
     const panel = await openPanel();
-    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][1]);
+    await tap([...panel.querySelectorAll('[role="radiogroup"][aria-label="Style"] [role="radio"]')][1]);
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
@@ -1097,7 +1101,7 @@ describe("Dashboard", () => {
   it("wears Dashboard 2's own look, and only while Dashboard 2 is shown", async () => {
     const page = () => container.querySelector("[data-dashboard-style]") as HTMLElement;
     const pickStyle = (index: number) =>
-      [...document.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][
+      [...document.querySelectorAll('[role="radiogroup"][aria-label="Style"] [role="radio"]')][
         index
       ] as HTMLElement;
 
@@ -1158,7 +1162,7 @@ describe("Dashboard", () => {
 
     // Back in the panel's preview, Dashboard 1 has no ground at all, only the
     // app's page block.
-    await tap([...document.querySelectorAll('[role="radiogroup"][aria-label="Dashboard style"] [role="radio"]')][0]);
+    await tap([...document.querySelectorAll('[role="radiogroup"][aria-label="Style"] [role="radio"]')][0]);
     expect(container.querySelector("[data-dash-frame]")).toBeNull();
   });
 

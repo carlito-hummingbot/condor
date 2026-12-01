@@ -214,7 +214,12 @@ export function Build() {
   const gatedStage = tab !== "projects" && tab !== "design";
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
+    /* Style 2 navy ground always (dash2 + bleed), independent of the Dashboard
+       style switch. Bleed already supplies the 24 px page padding, so the wizard
+       column keeps max-w-5xl and only vertical rhythm (py-5), not a second px-4 /
+       sm:px-6 that would double the sides. */
+    <div data-dash-frame="bleed" className="dash2 text-[var(--color-text)]">
+      <div className="mx-auto w-full max-w-5xl py-5">
       <header className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <div className="min-w-0">
           {state.origin?.from === "explore" && (
@@ -431,6 +436,7 @@ export function Build() {
           : STAGE_HINT[stage]}
         . Sample data only: nothing here trades, deploys or calls the API.
       </p>
+      </div>
     </div>
   );
 }

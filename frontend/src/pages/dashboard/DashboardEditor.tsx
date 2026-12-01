@@ -324,9 +324,9 @@ export function DashboardEditor({
             id={styleId}
             className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]"
           >
-            Dashboard style
+            Style
           </h3>
-          <div role="radiogroup" aria-label="Dashboard style" className="mt-0.5">
+          <div role="radiogroup" aria-label="Style" className="mt-0.5">
             {DASHBOARD_STYLES.map((option) => (
               <button
                 key={option.id}

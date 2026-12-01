@@ -19,8 +19,8 @@ export interface StyleOption {
 
 /** The picker's two choices, in order. The first is the default. */
 export const DASHBOARD_STYLES: readonly StyleOption[] = [
-  { id: "dashboard-1", name: "Dashboard 1", note: "Funds, P&L, BTC meter and news. The default." },
-  { id: "dashboard-2", name: "Dashboard 2", note: "Hourly P&L instead of the BTC cards, and a shorter page." },
+  { id: "dashboard-1", name: "Style 1", note: "Funds, P&L, BTC meter and news. The default." },
+  { id: "dashboard-2", name: "Style 2", note: "Hourly P&L instead of the BTC cards, and a shorter page." },
 ];
 
 export const DEFAULT_STYLE: DashboardStyle = "dashboard-1";
