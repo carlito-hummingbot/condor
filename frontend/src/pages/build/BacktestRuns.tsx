@@ -21,9 +21,10 @@
  * Sample data only (`sample/backtestRuns.ts`): nothing is replayed or fetched.
  */
 
-import { Activity, CircleStop, ChevronRight, FlaskConical, Play } from "lucide-react";
+import { Activity, CircleStop, ChevronRight, FlaskConical, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/agent/ConfirmDialog";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -112,7 +113,7 @@ export function BacktestRuns({
   /** Open one bot at a stage of the lifecycle (Backtest, Dry Run). */
   onOpenAt: (row: Project, stage: StageId) => void;
 }) {
-  const [runs] = useState<BacktestRun[]>(() => [...BACKTEST_RUNS]);
+  const [runs, setRuns] = useState<BacktestRun[]>(() => [...BACKTEST_RUNS]);
   // Open on load: every bot with a run still going, because that is the one an
   // operator is watching. Everything else stays closed until asked.
   const [openBots, setOpenBots] = useState<Record<string, boolean>>(() => {
@@ -123,6 +124,7 @@ export function BacktestRuns({
     return open;
   });
   const [status, setStatus] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<BacktestRun | null>(null);
 
   const groups = rows
     .map((row) => ({
@@ -137,6 +139,14 @@ export function BacktestRuns({
 
   const toDryRun = (bot: string, run: number) =>
     setStatus(`Run ${run} of ${bot} accepted, opening Forward Test (sample)`);
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    const { id, bot, run } = pendingDelete;
+    setRuns((current) => current.filter((r) => r.id !== id));
+    setPendingDelete(null);
+    setStatus(`Run ${run} of ${bot} removed (sample).`);
+  };
 
   return (
     <section aria-labelledby="backtest-heading" className="mt-7 min-w-0">
@@ -314,6 +324,15 @@ export function BacktestRuns({
                                 >
                                   <Play aria-hidden="true" className="h-4 w-4" />
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingDelete(run)}
+                                  aria-label={`Delete run ${run.run} of ${run.bot}`}
+                                  title="Delete this sample run"
+                                  className={ICON_BUTTON}
+                                >
+                                  <Trash2 aria-hidden="true" className="h-4 w-4" />
+                                </button>
                               </span>
                             </td>
                           </tr>
@@ -415,6 +434,15 @@ export function BacktestRuns({
                                 >
                                   <Play aria-hidden="true" className="h-4 w-4" />
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingDelete(run)}
+                                  aria-label={`Delete run ${run.run} of ${run.bot}`}
+                                  title="Delete this sample run"
+                                  className={ICON_BUTTON}
+                                >
+                                  <Trash2 aria-hidden="true" className="h-4 w-4" />
+                                </button>
                               </span>
                             </div>
                           </li>
@@ -433,6 +461,15 @@ export function BacktestRuns({
       <p role="status" className="mt-1 text-[11.5px] text-[var(--color-text-muted)]">
         {status}
       </p>
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        title={pendingDelete ? `Delete run ${pendingDelete.run} of ${pendingDelete.bot}?` : "Delete run?"}
+        onConfirm={confirmDelete}
+        onClose={() => setPendingDelete(null)}
+      >
+        This removes that sample run. The bot stays.
+      </ConfirmDialog>
     </section>
   );
 }

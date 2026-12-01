@@ -29,10 +29,12 @@ import {
   Play,
   Plus,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { ConfirmDialog } from "@/components/agent/ConfirmDialog";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -113,6 +115,7 @@ export function DryRunSessions({
     opener: HTMLElement;
   } | null>(null);
   const [status, setStatus] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<DryRunSession | null>(null);
   // Open on load: every bot with a session still running, because that is the
   // one an operator is watching. Everything else stays closed until asked.
   const [openBots, setOpenBots] = useState<Record<string, boolean>>(() => {
@@ -161,6 +164,15 @@ export function DryRunSessions({
     },
     [sessions],
   );
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    const { id, bot, session } = pendingDelete;
+    setSessions((current) => current.filter((s) => s.id !== id));
+    if (analyzing?.session.id === id) setAnalyzing(null);
+    setPendingDelete(null);
+    setStatus(`Session ${session} of ${bot} removed (sample).`);
+  };
 
   return (
     <section aria-labelledby="dry-run-heading" className="mt-7 min-w-0">
@@ -274,6 +286,7 @@ export function DryRunSessions({
                           onOpen={() => onOpenAt(row, "dry-run")}
                           onAnalyze={(opener) => setAnalyzing({ row, session, opener })}
                           onNew={() => startSession(session.bot)}
+                          onDelete={() => setPendingDelete(session)}
                         />
                       ))}
                   </tbody>
@@ -375,6 +388,15 @@ export function DryRunSessions({
                                 >
                                   <Plus aria-hidden="true" className="h-4 w-4" />
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingDelete(session)}
+                                  aria-label={`Delete session ${session.session} of ${session.bot}`}
+                                  title="Delete this sample session"
+                                  className={ICON_BUTTON}
+                                >
+                                  <Trash2 aria-hidden="true" className="h-4 w-4" />
+                                </button>
                               </span>
                             </div>
                           </li>
@@ -414,6 +436,19 @@ export function DryRunSessions({
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        title={
+          pendingDelete
+            ? `Delete session ${pendingDelete.session} of ${pendingDelete.bot}?`
+            : "Delete session?"
+        }
+        onConfirm={confirmDelete}
+        onClose={() => setPendingDelete(null)}
+      >
+        This removes that sample session. The bot stays.
+      </ConfirmDialog>
     </section>
   );
 }
@@ -429,6 +464,7 @@ function SessionRow({
   onOpen,
   onAnalyze,
   onNew,
+  onDelete,
 }: {
   session: DryRunSession;
   sessions: readonly DryRunSession[];
@@ -436,6 +472,7 @@ function SessionRow({
   onOpen: () => void;
   onAnalyze: (opener: HTMLElement) => void;
   onNew: () => void;
+  onDelete: () => void;
 }) {
   const delta = pnlDelta(session, sessions);
   const best = bestSession(session.bot, sessions);
@@ -520,6 +557,15 @@ function SessionRow({
             className={ICON_BUTTON}
           >
             <Plus aria-hidden="true" className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Delete session ${session.session} of ${session.bot}`}
+            title="Delete this sample session"
+            className={ICON_BUTTON}
+          >
+            <Trash2 aria-hidden="true" className="h-4 w-4" />
           </button>
         </span>
       </td>

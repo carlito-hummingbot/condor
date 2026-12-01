@@ -226,6 +226,41 @@ describe("the column set follows the accordions", () => {
     await click(botToggle("Stable Churn v1"));
     expect(headers()).toEqual(["Bot / session"]);
   });
+
+  it("offers Delete on a session row, Cancel leaves it, Confirm removes only that session", async () => {
+    draw();
+    const del = byLabel("Delete session 2 of Stable Churn v1");
+    expect(del).toBeTruthy();
+    await click(del);
+    expect(text()).toContain("Delete session 2 of Stable Churn v1?");
+    expect(text()).toContain("This removes that sample session. The bot stays.");
+    await click(buttons().find((b) => b.textContent?.trim() === "Cancel"));
+    expect(container.querySelector('tr[data-session-row="s-churn-2"]')).toBeTruthy();
+    expect(text()).not.toContain("Delete session 2 of Stable Churn v1?");
+
+    await click(byLabel("Delete session 2 of Stable Churn v1"));
+    await click(buttons().find((b) => b.textContent?.trim() === "Delete"));
+    expect(container.querySelector('tr[data-session-row="s-churn-2"]')).toBeNull();
+    expect(container.querySelector('tr[data-session-row="s-churn-1"]')).toBeTruthy();
+    expect(container.querySelector('tr[data-session-row="s-churn-3"]')).toBeTruthy();
+    expect(container.querySelector('[data-bot-row="Stable Churn v1"]')).toBeTruthy();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Session 2 of Stable Churn v1 removed (sample).",
+    );
+  });
+
+  it("deletes a running session the same way, and closes analysis if that session was open", async () => {
+    draw();
+    await click(byLabel("Analyze session 3 of Stable Churn v1"));
+    expect(container.querySelector('[role="dialog"]')).toBeTruthy();
+    await click(byLabel("Delete session 3 of Stable Churn v1"));
+    await click(buttons().find((b) => b.textContent?.trim() === "Delete"));
+    expect(container.querySelector('tr[data-session-row="s-churn-3"]')).toBeNull();
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Session 3 of Stable Churn v1 removed (sample).",
+    );
+  });
 });
 
 describe("the analysis panel", () => {

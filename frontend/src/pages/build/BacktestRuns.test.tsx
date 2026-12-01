@@ -196,6 +196,43 @@ describe("the backtest accordion", () => {
     expect(botRow("Range Grid v3")).toBeNull();
     expect(text()).not.toContain("Deeper grid");
   });
+
+  it("offers Delete on a run row, Cancel leaves it, Confirm removes only that run", async () => {
+    draw();
+    await click(botToggle("Range Grid v3"));
+    const del = byLabel("Delete run 2 of Range Grid v3");
+    expect(del).toBeTruthy();
+    await click(del);
+    expect(text()).toContain("Delete run 2 of Range Grid v3?");
+    expect(text()).toContain("This removes that sample run. The bot stays.");
+    const cancel = buttons().find((b) => b.textContent?.trim() === "Cancel");
+    await click(cancel);
+    expect(runRow("bt-grid-2")).toBeTruthy();
+    expect(text()).not.toContain("Delete run 2 of Range Grid v3?");
+
+    await click(byLabel("Delete run 2 of Range Grid v3"));
+    const confirm = buttons().find((b) => b.textContent?.trim() === "Delete");
+    await click(confirm);
+    expect(runRow("bt-grid-2")).toBeNull();
+    expect(runRow("bt-grid-1")).toBeTruthy();
+    expect(botRow("Range Grid v3")).toBeTruthy();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Run 2 of Range Grid v3 removed (sample).",
+    );
+  });
+
+  it("deletes a running run the same way", async () => {
+    draw();
+    // Funding Basis starts open because run 2 is running.
+    expect(runRow("bt-basis-2")).toBeTruthy();
+    await click(byLabel("Delete run 2 of Funding Basis v2"));
+    await click(buttons().find((b) => b.textContent?.trim() === "Delete"));
+    expect(runRow("bt-basis-2")).toBeNull();
+    expect(runRow("bt-basis-1")).toBeTruthy();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Run 2 of Funding Basis v2 removed (sample).",
+    );
+  });
 });
 
 describe("the sample helpers", () => {
