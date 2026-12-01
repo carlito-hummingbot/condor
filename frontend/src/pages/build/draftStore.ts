@@ -128,6 +128,11 @@ export interface Origin {
   label: string;
   /** Set for "Improve this", which opens the Design chat instead of the guide. */
   chat?: boolean;
+  /**
+   * "Use as starting point" from Bots Hub: open the Design wizard on Markets
+   * (Target exchange), even when earlier steps and the exchange are already set.
+   */
+  startAt?: "markets";
 }
 
 export function readOrigin(): Origin | null {

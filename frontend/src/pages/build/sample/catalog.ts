@@ -1,18 +1,19 @@
 /**
- * The sample catalogue both entry points read: the 14 Botcamp agents of the
- * Explore content pack, each with the Design fields a draft is seeded from.
+ * The sample catalogue both entry points read: Bots Hub ready agents, strategies,
+ * and the 14 Botcamp hackathon agents, each with the Design fields a draft is
+ * seeded from.
  *
- * One list, two readers: Explore's "Improve this" and "Use as starting point"
- * link here through `/build?from=explore&item=<id>`, and the Design stage's
- * Import chooser can offer the same 14. Nothing is fetched; a real catalogue
- * would replace `CATALOG_ITEMS` and keep `pickCatalogItem` as it is.
+ * One list, two readers: Explore's "Use as starting point" link here through
+ * `/build?from=explore&item=<id>`, and the Design stage's Import → From Learn
+ * chooser offers the same three groups. Nothing is fetched; a real catalogue
+ * would replace these lists and keep `pickCatalogItem` as it is.
  *
- * The fields are derived from what the pack already says about each agent
+ * The fields are derived from what the pack already says about each item
  * (category, venue), so the sample stays consistent with the Explore page.
  */
 
 import { ALL_AGENTS } from "@/pages/dashboard/sampleData";
-import { AGENTS, STRATEGIES } from "@/pages/explore/sampleData";
+import { AGENTS, AVAILABLE_AGENTS, STRATEGIES } from "@/pages/explore/sampleData";
 
 import type { BotKind, MarketType, StartingPoint, StrategyType } from "../types";
 
@@ -24,8 +25,8 @@ export interface CatalogItem {
   fields: {
     botKind: BotKind;
     strategyType: StrategyType;
-    exchange: string;
-    marketType: MarketType;
+    exchange: string | null;
+    marketType: MarketType | null;
     pair: string | null;
     startingPoint: StartingPoint;
     howItWorks: string;
@@ -62,7 +63,28 @@ function venueOf(venue: string | null): {
   return { exchange, marketType, pair };
 }
 
-/** Every agent of the Explore pack, with its Design fields. */
+/**
+ * The four ready-made agents on Bots Hub. They have no venue of their own, so
+ * the draft leaves exchange / market / pair empty and Design opens on Markets.
+ */
+export const READY_CATALOG_ITEMS: readonly CatalogItem[] = AVAILABLE_AGENTS.map((agent) => ({
+  id: agent.id,
+  name: agent.name,
+  source: "Explore, sample",
+  fields: {
+    botKind: "agent",
+    strategyType: agent.strategyType,
+    // No venue on the hub card: Markets asks for Target exchange.
+    exchange: null,
+    marketType: null,
+    pair: null,
+    startingPoint: "import",
+    howItWorks: agent.oneLine,
+    title: agent.name,
+  },
+}));
+
+/** Every agent of the Explore pack (hackathon + sample extras), with Design fields. */
 const AGENT_ITEMS: readonly CatalogItem[] = AGENTS.map((agent) => {
   const venue = venueOf(agent.venue);
   return {
@@ -86,7 +108,7 @@ const AGENT_ITEMS: readonly CatalogItem[] = AGENTS.map((agent) => {
  * The strategies of the Explore pack. A strategy row has no venue pair of its
  * own, so the draft starts without one and the Design stage asks for it.
  */
-const STRATEGY_ITEMS: readonly CatalogItem[] = STRATEGIES.map((strategy) => ({
+export const STRATEGY_CATALOG_ITEMS: readonly CatalogItem[] = STRATEGIES.map((strategy) => ({
   id: strategy.id,
   name: strategy.name,
   source: "Explore, sample",
@@ -102,13 +124,17 @@ const STRATEGY_ITEMS: readonly CatalogItem[] = STRATEGIES.map((strategy) => ({
   },
 }));
 
-/** The 14 real Botcamp Agent Builders Cup entries: the Import list. */
+/** The 14 real Botcamp Agent Builders Cup entries (greyed in Import when signed out). */
 export const CATALOG_ITEMS: readonly CatalogItem[] = AGENT_ITEMS.filter((item) =>
   AGENTS.some((agent) => agent.id === item.id && agent.sourceKind === "botcamp"),
 );
 
-/** Everything a catalogue link can name, agents first, then strategies. */
-const ALL_ITEMS: readonly CatalogItem[] = [...AGENT_ITEMS, ...STRATEGY_ITEMS];
+/** Everything a catalogue link can name: ready agents, pack agents, then strategies. */
+const ALL_ITEMS: readonly CatalogItem[] = [
+  ...READY_CATALOG_ITEMS,
+  ...AGENT_ITEMS,
+  ...STRATEGY_CATALOG_ITEMS,
+];
 
 export function findCatalogItem(id: string | null | undefined): CatalogItem | null {
   if (!id) return null;
@@ -117,8 +143,8 @@ export function findCatalogItem(id: string | null | undefined): CatalogItem | nu
 
 /**
  * The Design fields for one catalogue item, ready for `setDraft`. `variant`
- * names the copy: `copy` for "Use as starting point", `v2` for "Improve this",
- * which starts a version rather than a fork.
+ * names the copy: `copy` for "Use as starting point" / Import (`Name-clone`),
+ * `v2` for "Improve this", which starts a version rather than a fork.
  */
 export function pickCatalogItem(
   id: string | null | undefined,
@@ -126,7 +152,15 @@ export function pickCatalogItem(
 ): CatalogItem["fields"] & { title: string } | null {
   const item = findCatalogItem(id);
   if (!item) return null;
-  return { ...item.fields, title: `${item.name} ${variant === "v2" ? "v2" : "(copy)"}` };
+  return {
+    ...item.fields,
+    title: variant === "v2" ? `${item.name} v2` : `${item.name}-clone`,
+  };
+}
+
+/** Clone title for an Import pick: same `Name-clone` shape as the Explore link. */
+export function catalogCloneTitle(item: CatalogItem): string {
+  return `${item.name}-clone`;
 }
 
 /**

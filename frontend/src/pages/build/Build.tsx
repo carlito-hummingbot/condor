@@ -66,7 +66,8 @@ const CARD = "rounded-xl border border-[var(--color-border)] bg-[var(--color-sur
 /** The draft a link from Explore or Dashboard starts from, or null. */
 function seedFromLink(from: string | null, item: string | null, intent: string | null): Seed | null {
   if (from === "explore") {
-    const fields = pickCatalogItem(item, intent === "improve" ? "v2" : "copy");
+    const improve = intent === "improve";
+    const fields = pickCatalogItem(item, improve ? "v2" : "copy");
     const catalogue = findCatalogItem(item);
     if (!fields || !catalogue) return null;
     return {
@@ -80,13 +81,15 @@ function seedFromLink(from: string | null, item: string | null, intent: string |
         // chat is the stage's own state: it is open once the design is agreed,
         // which is what an improvement starts from. "Edit guide" brings the
         // form back, and the design stays done.
-        designDone: intent === "improve",
+        designDone: improve,
       },
       origin: {
         from: "explore",
         itemId: catalogue.id,
         label: `Based on ${catalogue.name} (Learn, sample)`,
-        chat: intent === "improve",
+        chat: improve,
+        // Use as starting point: skip to Markets; earlier steps stay reachable.
+        startAt: improve ? undefined : "markets",
       },
       stage: "design",
     };

@@ -159,6 +159,8 @@ beforeEach(() => {
   prefs.pending = false;
   prefs.fail = false;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  sessionStorage.clear();
+  localStorage.clear();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -167,6 +169,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  sessionStorage.clear();
+  localStorage.clear();
 });
 
 /* ── The opening message says what the draft actually is ─────────────────── */
@@ -742,6 +746,65 @@ describe("Design wizard", () => {
     // step 2, which is where the answer now lives).
     expect(container.querySelector('[role="radiogroup"][aria-label="Bot type"]')).toBeNull();
     expect(container.querySelector("form")?.textContent).not.toContain("Bot type");
+  });
+
+  it("lists Bots Hub groups under From Learn, with the 14 greyed when signed out", async () => {
+    render({ startingPoint: "import" });
+    await flush();
+
+    expect(button("From Learn")?.getAttribute("aria-pressed")).toBe("true");
+    const ready = container.querySelector('ul[aria-label="Ready agents"]');
+    const strategies = container.querySelector('ul[aria-label="Strategies"]');
+    const hackathon = container.querySelector('ul[aria-label="Hackathon agents"]');
+    expect(ready?.querySelectorAll("button")).toHaveLength(4);
+    expect(strategies?.querySelectorAll("button").length).toBeGreaterThan(0);
+    expect(hackathon?.querySelectorAll("button")).toHaveLength(14);
+    expect(text()).toContain("Locked");
+    expect(ready?.textContent).toContain("Directional Trader");
+    for (const btn of [...(hackathon?.querySelectorAll("button") ?? [])]) {
+      expect((btn as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect([...ready!.querySelectorAll("button")].every((b) => !(b as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it("fills Name-clone from a Ready agents Import pick", async () => {
+    render({ startingPoint: "import" });
+    await flush();
+    const ready = container.querySelector('ul[aria-label="Ready agents"]');
+    const row = [...(ready?.querySelectorAll("button") ?? [])].find((b) =>
+      b.textContent?.includes("Directional Trader"),
+    );
+    await click(row);
+    expect(draft().title).toBe("Directional Trader-clone");
+    expect(draft().botKind).toBe("agent");
+    expect(draft().strategyType).toBe("Directional");
+    expect(draft().startingPoint).toBe("import");
+    // Import pick stays on Starting point; only the Explore link jumps to Markets.
+    expect(stepLabel()).toBe("Step 1 of 5: Starting point");
+  });
+
+  it("opens on Markets when origin.startAt says so", async () => {
+    sessionStorage.setItem(
+      "condor.build.origin.v1",
+      JSON.stringify({
+        from: "explore",
+        itemId: "agent-directional-trader",
+        label: "Based on Directional Trader (Learn, sample)",
+        startAt: "markets",
+      }),
+    );
+    render({
+      startingPoint: "import",
+      botKind: "agent",
+      strategyType: "Directional",
+      title: "Directional Trader-clone",
+    });
+    await flush();
+    expect(stepLabel()).toBe("Step 3 of 5: Markets");
+    expect(text()).toContain("Target exchange");
+    expect(currentDot()).toBe(2);
+    expect(dots()[0]?.disabled).toBe(false);
+    expect(dots()[1]?.disabled).toBe(false);
   });
 
   it("blocks Next until a starting point is chosen, with nothing preselected", async () => {

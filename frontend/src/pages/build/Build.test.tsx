@@ -264,10 +264,32 @@ describe("Build shell", () => {
     await flush();
 
     expect(text()).toContain("Based on Churn (Learn, sample)");
-    expect(readDraft()?.title).toBe("Churn (copy)");
+    expect(readDraft()?.title).toBe("Churn-clone");
     expect(readDraft()?.botKind).toBe("agent");
     expect(readDraft()?.startingPoint).toBe("import");
     expect(readDraft()?.designDone).toBe(false);
+    expect(text()).toContain("Step 3 of 5: Markets");
+    expect(text()).toContain("Target exchange");
+    expect(workingOnName()).toBe("Churn-clone");
+  });
+
+  it("opens a ready agent from Bots Hub on Markets as Name-clone", async () => {
+    renderAt("/build?stage=design&from=explore&intent=use&item=agent-directional-trader");
+    await flush();
+
+    expect(text()).toContain("Based on Directional Trader (Learn, sample)");
+    expect(workingOnName()).toBe("Directional Trader-clone");
+    expect(readDraft()?.title).toBe("Directional Trader-clone");
+    expect(readDraft()?.botKind).toBe("agent");
+    expect(readDraft()?.strategyType).toBe("Directional");
+    expect(readDraft()?.startingPoint).toBe("import");
+    expect(readDraft()?.exchange).toBeNull();
+    expect(text()).toContain("Step 3 of 5: Markets");
+    expect(text()).toContain("Target exchange");
+    // Earlier steps stay reachable via the dots.
+    const dots = [...container.querySelectorAll('nav[aria-label="Design progress"] button')] as HTMLButtonElement[];
+    expect(dots[0]?.disabled).toBe(false);
+    expect(dots[1]?.disabled).toBe(false);
   });
 
   it("adopts the listed bot when a Live Bots card opens Improve", async () => {
@@ -353,7 +375,7 @@ describe("Build shell", () => {
 
     // The catalogue's copy is not one of the listed bots: its own single row.
     expect(tableRows()).toHaveLength(5);
-    const copy = tableRows().filter((row) => row.textContent?.includes("Churn (copy)"));
+    const copy = tableRows().filter((row) => row.textContent?.includes("Churn-clone"));
     expect(copy).toHaveLength(1);
     expect(readDraft()?.projectId ?? null).toBeNull();
     // One-shot like the dashboard link.
@@ -565,7 +587,7 @@ describe("Build shell", () => {
 
     expect(text()).toContain("Replace your current draft My own idea?");
     await click(button("Keep both"));
-    expect(readDraft()?.title).toBe("Churn (copy)");
+    expect(readDraft()?.title).toBe("Churn-clone");
     const saved = JSON.parse(sessionStorage.getItem("condor.build.drafts.v1") ?? "[]");
     expect(saved.map((row: { title: string }) => row.title)).toContain("My own idea");
   });

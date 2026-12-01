@@ -78,9 +78,14 @@ export function useDraft(linkSeed: Seed | null = null): BuildState {
   const [draft, setDraftState] = useState<Draft>(() =>
     linkSeed && !starter.blocked ? linkSeed.draft : (starter.stored ?? emptyDraft()),
   );
-  const [origin, setOrigin] = useState<Origin | null>(() =>
-    linkSeed && !starter.blocked ? linkSeed.origin : readOrigin(),
-  );
+  const [origin, setOrigin] = useState<Origin | null>(() => {
+    // Persist before Design mounts so origin.startAt (Markets jump) is readable.
+    if (linkSeed && !starter.blocked) {
+      writeOrigin(linkSeed.origin);
+      return linkSeed.origin;
+    }
+    return readOrigin();
+  });
   const [savedDrafts, setSavedDrafts] = useState<SavedDraft[]>(() => readDrafts());
   const [generation, setGeneration] = useState(0);
   // An entry point that met a draft with work in it waits for Replace / Keep both.
@@ -109,6 +114,7 @@ export function useDraft(linkSeed: Seed | null = null): BuildState {
 
   const apply = useCallback((seed: Seed) => {
     setDraftState(seed.draft);
+    writeOrigin(seed.origin);
     setOrigin(seed.origin);
     setPending(null);
     setGeneration((count) => count + 1);

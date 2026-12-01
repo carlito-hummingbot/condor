@@ -14,7 +14,7 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, MessageSquare, Pencil, RotateCcw, Send, Sparkles, Upload } from "lucide-react";
+import { Check, Lock, MessageSquare, Pencil, RotateCcw, Send, Sparkles, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -22,7 +22,15 @@ import { Card } from "@/components/ui/Card";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 
-import { CATALOG_ITEMS, type CatalogItem } from "../sample/catalog";
+import {
+  CATALOG_ITEMS,
+  READY_CATALOG_ITEMS,
+  STRATEGY_CATALOG_ITEMS,
+  catalogCloneTitle,
+  type CatalogItem,
+} from "../sample/catalog";
+import { readOrigin } from "../draftStore";
+import { readBotcampSignedIn } from "@/lib/botcampSignIn";
 import {
   BOT_KINDS,
   cannedReply,
@@ -184,6 +192,61 @@ function Message({ message }: { message: ChatMessage }) {
 }
 
 /**
+ * One From Learn group: Ready agents, Strategies, or Hackathon agents.
+ * Locked rows match Bots Hub: greyed, not clickable, no second sign-in here.
+ */
+function ImportGroup({
+  label,
+  items,
+  locked = false,
+  onPick,
+}: {
+  label: string;
+  items: readonly CatalogItem[];
+  locked?: boolean;
+  onPick: (item: CatalogItem) => void;
+}) {
+  return (
+    <div>
+      <p className="flex flex-wrap items-center gap-1.5 px-2 text-[11px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+        {label}
+        <span className="rounded-full bg-[var(--color-text-muted)]/15 px-1.5 font-semibold normal-case tracking-normal">
+          {items.length}
+        </span>
+        {locked && (
+          <span className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+            <Lock aria-hidden="true" className="h-2.5 w-2.5" />
+            Locked
+          </span>
+        )}
+      </p>
+      <ul
+        aria-label={label}
+        className={`mt-0.5 list-none p-0 ${locked ? "select-none opacity-50 grayscale" : ""}`}
+      >
+        {items.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              disabled={locked}
+              aria-disabled={locked || undefined}
+              onClick={() => onPick(item)}
+              className="w-full min-w-0 rounded px-2 py-1.5 text-left text-[12.5px] hover:bg-[var(--color-surface-hover)] disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            >
+              <span className="font-medium text-[var(--color-text)]">{item.name}</span>
+              <span className="ml-1.5 text-[var(--color-text-muted)]">
+                {item.fields.strategyType}
+                {item.fields.exchange ? ` · ${item.fields.exchange}` : ""}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
  * The heading's name. Empty while the profile is still loading: the fallback is
  * for "loaded, no name" and "the load failed", not for "we do not know yet" —
  * that is what used to flash "algo trader" on a cold load.
@@ -195,19 +258,31 @@ function useDesignerName(): string {
   return isLoading ? "" : "algo trader";
 }
 
+/** Markets step index: "Use as starting point" lands here (step 3 of 5). */
+const MARKETS_STEP = DESIGN_STEPS.findIndex((s) => s.id === "markets");
+
 export default function Design({ draft, setDraft, goTo }: StageProps) {
   const name = useDesignerName();
   // The guide is open until it is submitted (a returning, finished draft opens
   // straight into its chat). A saved draft of the old shape starts at step 1.
+  // Bots Hub "Use as starting point" opens on Markets via origin.startAt.
   const [submitted, setSubmitted] = useState(draft.designDone);
-  const [step, setStep] = useState(0);
-  const [furthest, setFurthest] = useState(0);
+  const [step, setStep] = useState(() => {
+    const origin = readOrigin();
+    return origin?.startAt === "markets" && MARKETS_STEP >= 0 ? MARKETS_STEP : 0;
+  });
+  const [furthest, setFurthest] = useState(() => {
+    const origin = readOrigin();
+    return origin?.startAt === "markets" && MARKETS_STEP >= 0 ? MARKETS_STEP : 0;
+  });
   const [importPanel, setImportPanel] = useState<"explore" | "paste" | "file">("explore");
   const [pasteText, setPasteText] = useState("");
   // The title follows the choices until the user names it themselves.
   const [titleTouched, setTitleTouched] = useState(Boolean(draft.title.trim()));
   // A suggested description keeps up with the guide until the user edits it.
   const [howSuggested, setHowSuggested] = useState(false);
+  // Same demo flag Bots Hub uses: grey the 14 when signed out. No second sign-in.
+  const botcampSignedIn = readBotcampSignedIn();
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
     draft.designDone ? [openingMessage(draft)] : [],
   );
@@ -308,7 +383,14 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
     setHowSuggested(false);
     const fields = item.fields;
     const pairs = fields.pair ? [fields.pair] : [];
-    apply({ ...fields, pairs, pairsText: pairs.join(", "), pair: pairs[0] ?? null, startingPoint: "import" });
+    apply({
+      ...fields,
+      pairs,
+      pairsText: pairs.join(", "),
+      pair: pairs[0] ?? null,
+      startingPoint: "import",
+      title: catalogCloneTitle(item),
+    });
     setImportPanel("explore");
   };
 
@@ -679,24 +761,26 @@ export default function Design({ draft, setDraft, goTo }: StageProps) {
                   {importPanel === "explore" && (
                     <>
                       <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-                        The 14 Botcamp agents of Learn (sample): pick one to fill the guide.
+                        Same groups as Learn › Bots Hub (sample). The 14 stay locked until Botcamp is signed in there.
                       </p>
-                      <ul className="mt-1.5 max-h-44 list-none overflow-y-auto p-0">
-                        {CATALOG_ITEMS.map((item) => (
-                          <li key={item.id}>
-                            <button
-                              type="button"
-                              onClick={() => applyCatalogItem(item)}
-                              className="w-full min-w-0 rounded px-2 py-1.5 text-left text-[12.5px] hover:bg-[var(--color-surface-hover)]"
-                            >
-                              <span className="font-medium text-[var(--color-text)]">{item.name}</span>
-                              <span className="ml-1.5 text-[var(--color-text-muted)]">
-                                {item.fields.strategyType} · {item.fields.exchange}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="mt-1.5 max-h-56 space-y-2 overflow-y-auto">
+                        <ImportGroup
+                          label="Ready agents"
+                          items={READY_CATALOG_ITEMS}
+                          onPick={applyCatalogItem}
+                        />
+                        <ImportGroup
+                          label="Strategies"
+                          items={STRATEGY_CATALOG_ITEMS}
+                          onPick={applyCatalogItem}
+                        />
+                        <ImportGroup
+                          label="Hackathon agents"
+                          items={CATALOG_ITEMS}
+                          locked={!botcampSignedIn}
+                          onPick={applyCatalogItem}
+                        />
+                      </div>
                     </>
                   )}
 
