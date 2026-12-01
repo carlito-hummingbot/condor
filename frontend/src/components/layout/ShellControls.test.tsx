@@ -59,15 +59,21 @@ describe("ShellControls", () => {
     expect(strip.querySelector('[aria-label*="otification"]')).toBeNull();
   });
 
-  it("marks Style 2 chrome on Learn, and leaves Style 1 Dashboard unmarked", () => {
+  it("leaves Style 1 Learn and Dashboard unmarked, and marks Learn when Style 2 is saved", () => {
     localStorage.setItem(DASHBOARD_STYLE_KEY, "dashboard-1");
     renderAt("/explore");
-    expect(container.firstElementChild?.hasAttribute("data-style2-chrome")).toBe(true);
+    expect(container.firstElementChild?.hasAttribute("data-style2-chrome")).toBe(false);
 
     act(() => root.unmount());
     root = createRoot(container);
     renderAt("/");
     expect(container.firstElementChild?.hasAttribute("data-style2-chrome")).toBe(false);
+
+    localStorage.setItem(DASHBOARD_STYLE_KEY, "dashboard-2");
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderAt("/explore");
+    expect(container.firstElementChild?.hasAttribute("data-style2-chrome")).toBe(true);
   });
 
   it("marks Style 2 chrome on Dashboard when Style 2 is saved", () => {

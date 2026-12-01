@@ -168,18 +168,22 @@ describe("SideRail", () => {
     expect(currentLabels()).toEqual(["Dashboard"]);
   });
 
-  it("paints Style 2 chrome on Learn and on Dashboard when Style 2 is saved, not on Style 1 Dashboard", async () => {
+  it("paints Style 2 chrome on Learn and Dashboard only when Style 2 is saved", async () => {
     localStorage.setItem(DASHBOARD_STYLE_KEY, "dashboard-1");
     renderAt("/explore");
     await flush();
     const rail = () => container.querySelector('nav[aria-label="Primary"]')!;
-    expect(rail().hasAttribute("data-style2-chrome")).toBe(true);
+    expect(rail().hasAttribute("data-style2-chrome")).toBe(false);
 
     rerenderAt("/");
     await flush();
     expect(rail().hasAttribute("data-style2-chrome")).toBe(false);
 
     localStorage.setItem(DASHBOARD_STYLE_KEY, "dashboard-2");
+    rerenderAt("/explore");
+    await flush();
+    expect(rail().hasAttribute("data-style2-chrome")).toBe(true);
+
     rerenderAt("/");
     await flush();
     expect(rail().hasAttribute("data-style2-chrome")).toBe(true);

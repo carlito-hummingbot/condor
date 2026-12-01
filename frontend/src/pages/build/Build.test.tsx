@@ -107,16 +107,28 @@ afterEach(() => {
 });
 
 describe("Build shell", () => {
-  it("wears Style 2's navy ground always, even when Dashboard is Style 1", async () => {
+  it("follows the saved Style: plain padding on Style 1, navy bleed on Style 2", async () => {
     localStorage.setItem("condor.dashboard.style.v1", "dashboard-1");
     renderAt("/build");
     await flush();
-    const root = container.querySelector('[data-dash-frame="bleed"]') as HTMLElement;
-    expect(root).not.toBeNull();
-    expect(root.classList.contains("dash2")).toBe(true);
+    expect(container.querySelector("[data-dash-frame]")).toBeNull();
+    expect(container.querySelector(".dash2")).toBeNull();
+    const col1 = container.querySelector(".max-w-5xl") as HTMLElement;
+    expect(col1).not.toBeNull();
+    expect(col1.className).toMatch(/px-4/);
+
+    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderAt("/build");
+    await flush();
+    const ground = container.querySelector('[data-dash-frame="bleed"]') as HTMLElement;
+    expect(ground).not.toBeNull();
+    expect(ground.classList.contains("dash2")).toBe(true);
     expect(container.querySelectorAll("[data-dash-frame]")).toHaveLength(1);
-    // Wizard column stays capped; ground is on the outer frame.
-    expect(root.querySelector(".max-w-5xl")).not.toBeNull();
+    const col2 = ground.querySelector(".max-w-5xl") as HTMLElement;
+    expect(col2).not.toBeNull();
+    expect(col2.className).not.toMatch(/px-4/);
   });
 
   it("opens on Bots, then the four numbered stages, then an unnumbered Improve", async () => {

@@ -84,17 +84,26 @@ afterEach(() => {
 });
 
 describe("Explore", () => {
-  it("wears Style 2's navy ground always, even when Dashboard is Style 1", async () => {
-    // Saved Dashboard style must not control Learn: Style 1 is the default.
+  it("follows the saved Style: plain on Style 1, navy bleed on Style 2", async () => {
     localStorage.setItem("condor.dashboard.style.v1", "dashboard-1");
     renderAt("/explore");
     await flush();
-    const root = container.querySelector('[data-dash-frame="bleed"]') as HTMLElement;
-    expect(root).not.toBeNull();
-    expect(root.classList.contains("dash2")).toBe(true);
-    // One ground on the page root; no second max-width wrapper left around it.
+    expect(container.querySelector("[data-dash-frame]")).toBeNull();
+    expect(container.querySelector(".dash2")).toBeNull();
+    expect(
+      [...container.querySelectorAll("div")].some((el) => el.className.includes("max-w-[1400px]")),
+    ).toBe(true);
+
+    localStorage.setItem("condor.dashboard.style.v1", "dashboard-2");
+    // Re-mount so the page re-reads the saved style (same as a navigation).
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderAt("/explore");
+    await flush();
+    const ground = container.querySelector('[data-dash-frame="bleed"]') as HTMLElement;
+    expect(ground).not.toBeNull();
+    expect(ground.classList.contains("dash2")).toBe(true);
     expect(container.querySelectorAll("[data-dash-frame]")).toHaveLength(1);
-    expect(root.className).not.toMatch(/max-w-\[1400px\]/);
   });
 
   it("renders three tabs — Live Bots, Bots Hub, What's new — and lands on Live Bots", async () => {

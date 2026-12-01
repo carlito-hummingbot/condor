@@ -20,6 +20,8 @@ import { BotChips, BotStyleChip } from "@/components/ui/BotChips";
 import type { StrategyType } from "@/pages/build/types";
 import { readBotcampSignedIn, writeBotcampSignedIn } from "@/lib/botcampSignIn";
 
+import { useSavedDashboardStyle } from "@/pages/dashboard/style2Chrome";
+
 import {
   AVAILABLE_AGENTS,
   BLOGS,
@@ -1065,12 +1067,18 @@ export function Explore() {
       return next;
     });
   };
+  // Same saved Style as Dashboard and Build (Edit preview does not apply here).
+  const style2 = useSavedDashboardStyle() === "dashboard-2";
 
   return (
-    /* Style 2 navy ground always: same bleed frame Dashboard Style 2 uses, so
-       the ground fills the page and content stays in the 1400 px box. Not tied
-       to the Dashboard style switch. */
-    <div data-dash-frame="bleed" className="dash2 text-[var(--color-text)]">
+    <div
+      data-dash-frame={style2 ? "bleed" : undefined}
+      className={
+        style2
+          ? "dash2 text-[var(--color-text)]"
+          : "mx-auto w-full max-w-[1400px] text-[var(--color-text)]"
+      }
+    >
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div>
           <h1 className="text-[26px] font-bold leading-tight tracking-tight">Learn</h1>

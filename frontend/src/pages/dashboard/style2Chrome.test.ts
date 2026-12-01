@@ -25,11 +25,12 @@ afterEach(() => {
 });
 
 describe("shouldUseStyle2Chrome", () => {
-  it("is always on for Learn and Build, even when Style 1 is saved", () => {
-    localStorage.setItem(DASHBOARD_STYLE_KEY, "dashboard-1");
-    expect(shouldUseStyle2Chrome("/explore", "dashboard-1", null)).toBe(true);
-    expect(shouldUseStyle2Chrome("/build", "dashboard-1", null)).toBe(true);
-    expect(shouldUseStyle2Chrome("/build/design", "dashboard-1", null)).toBe(true);
+  it("on Learn and Build follows the saved style only, not an unsaved Dashboard preview", () => {
+    expect(shouldUseStyle2Chrome("/explore", "dashboard-1", null)).toBe(false);
+    expect(shouldUseStyle2Chrome("/build", "dashboard-1", null)).toBe(false);
+    expect(shouldUseStyle2Chrome("/build/design", "dashboard-1", "dashboard-2")).toBe(false);
+    expect(shouldUseStyle2Chrome("/explore", "dashboard-2", null)).toBe(true);
+    expect(shouldUseStyle2Chrome("/build", "dashboard-2", "dashboard-1")).toBe(true);
   });
 
   it("on Dashboard follows the shown style, including Edit Dashboard preview", () => {

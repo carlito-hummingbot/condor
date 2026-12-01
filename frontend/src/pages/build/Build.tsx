@@ -18,6 +18,8 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { useSavedDashboardStyle } from "@/pages/dashboard/style2Chrome";
+
 import { BuildNav } from "./BuildNav";
 import { Projects } from "./Projects";
 import {
@@ -213,13 +215,22 @@ export function Build() {
   // The stages that work on one bot, and so sit behind the gate.
   const gatedStage = tab !== "projects" && tab !== "design";
 
+  // Same saved Style as Dashboard and Learn (Edit preview does not apply here).
+  const style2 = useSavedDashboardStyle() === "dashboard-2";
+
   return (
-    /* Style 2 navy ground always (dash2 + bleed), independent of the Dashboard
-       style switch. Bleed already supplies the 24 px page padding, so the wizard
-       column keeps max-w-5xl and only vertical rhythm (py-5), not a second px-4 /
-       sm:px-6 that would double the sides. */
-    <div data-dash-frame="bleed" className="dash2 text-[var(--color-text)]">
-      <div className="mx-auto w-full max-w-5xl py-5">
+    /* Style 2: dash2 + bleed (24 px sides). Style 1: plain page with px-4 back. */
+    <div
+      data-dash-frame={style2 ? "bleed" : undefined}
+      className={style2 ? "dash2 text-[var(--color-text)]" : "text-[var(--color-text)]"}
+    >
+      <div
+        className={
+          style2
+            ? "mx-auto w-full max-w-5xl py-5"
+            : "mx-auto w-full max-w-5xl px-4 py-5 sm:px-6"
+        }
+      >
       <header className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <div className="min-w-0">
           {state.origin?.from === "explore" && (

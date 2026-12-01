@@ -29,7 +29,7 @@ import {
   writeDashboardStyle,
   type DashboardStyle,
 } from "./dashboard/dashboardStyle";
-import { setDashboardShownStyle } from "./dashboard/style2Chrome";
+import { notifySavedDashboardStyle, setDashboardShownStyle } from "./dashboard/style2Chrome";
 import { ALL_AGENTS, BTC_SNAPSHOT, SAMPLE, type AgentCard } from "./dashboard/sampleData";
 import {
   SEEDED_STOPPED_ID,
@@ -220,6 +220,7 @@ export function Dashboard() {
     if (!stored) return false;
     setStyle(next.style);
     writeDashboardStyle(next.style);
+    notifySavedDashboardStyle();
     setHeader(next.edits);
     setHideBalances(next.hideBalances);
     writeHideBalances(next.hideBalances);

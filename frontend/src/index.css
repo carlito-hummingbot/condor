@@ -431,11 +431,12 @@ body {
    Style 2 used to change only which Dashboard cards show. This gives it a look
    of its own: a deep navy ground, a faint grid and a glow behind the header, and
    cards that read as lit glass on top of it. The `dash2` class sits on the
-   Dashboard page while Style 2 is shown (saved or previewed), and always on
-   Learn and Build. Settings and Style 1 keep the app theme; the shell never gets
-   `dash2`. The left rail, top bar, and phone tab bar use `data-style2-chrome`
-   instead, so only their background (and border) match the page ground. It
-   overrides the same custom properties the shared cards, charts and tab row
+   Dashboard page while Style 2 is shown (saved or previewed), and on Learn and
+   Build when Style 2 is the saved choice. Style 1 keeps the plain app ground on
+   those three pages. Settings keeps the app theme; the shell never gets `dash2`.
+   The left rail, top bar, and phone tab bar use `data-style2-chrome` instead, so
+   only their background (and border) match the page ground when Style 2 applies.
+   It overrides the same custom properties the shared cards, charts and tab row
    already read, which is why one block restyles every tab of the Dashboard page.
 
    Gains and losses keep the app's green and red: only the red takes the next
