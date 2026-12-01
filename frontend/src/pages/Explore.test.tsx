@@ -264,7 +264,7 @@ describe("Explore", () => {
       "Pair",
       "Filled Orders Qty",
       "Volume",
-      "Agent Started",
+      "Bot Started",
       "Total Runtime",
     ]);
     // The venue shows once, as that row — never twice.

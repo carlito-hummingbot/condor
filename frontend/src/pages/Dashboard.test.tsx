@@ -1225,7 +1225,7 @@ describe("Dashboard", () => {
         "Realized / Unrealized",
         "Filled Orders Qty",
         "Volume",
-        "Agent Started",
+        "Bot Started",
         "Total Runtime",
       ]) {
         expect(body).not.toContain(gone);
@@ -1639,7 +1639,7 @@ describe("Dashboard", () => {
         "Pair",
         "Filled Orders Qty",
         "Volume",
-        "Agent Started",
+        "Bot Started",
         "Total Runtime",
       ]);
       // The 7-day bars sit after the P&L block and before the rows.

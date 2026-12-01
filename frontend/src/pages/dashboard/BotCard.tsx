@@ -175,7 +175,7 @@ export function BotCard({
                 // Volume is money, so it is masked with the rest; the other rows
                 // (exchange, pair, quantity, times) are not balances.
                 ["Volume", usd(agent.volume), true],
-                ["Agent Started", agent.agentStarted, false],
+                ["Bot Started", agent.agentStarted, false],
                 ["Total Runtime", agent.totalRuntime, false],
               ] as const
             ).map(([label, value, money]) => (

@@ -384,7 +384,7 @@ function LiveAgentCard({ item }: { item: LiveNowCard }) {
     ["Pair", item.pair],
     ["Filled Orders Qty", item.filledOrders],
     ["Volume", item.volume],
-    ["Agent Started", item.agentStarted],
+    ["Bot Started", item.agentStarted],
     ["Total Runtime", item.totalRuntime],
   ];
   return (
