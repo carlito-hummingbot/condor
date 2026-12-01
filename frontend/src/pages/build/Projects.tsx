@@ -22,7 +22,7 @@
  * calls the API.
  */
 
-import { Copy, Plus, X } from "lucide-react";
+import { Copy, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -230,7 +230,7 @@ export function Projects({
                         title="Delete"
                         className={`${ICON_BUTTON} hover:text-[var(--color-red)]`}
                       >
-                        <X aria-hidden="true" className="h-4 w-4" />
+                        <Trash2 aria-hidden="true" className="h-4 w-4" />
                       </button>
                     </td>
                   </tr>

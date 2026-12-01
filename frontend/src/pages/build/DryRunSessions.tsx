@@ -9,8 +9,8 @@
  *
  * So there is one row per bot. The row is a button: it holds the bot's name and
  * a one-line summary, and it opens that bot's sessions beneath it. Nothing on a
- * bot row is an action; Open, Analyze and New session sit on the session rows,
- * where they mean something.
+ * bot row is an action; Open and Analyze sit on the session rows, where they
+ * mean something.
  *
  * The analysis lives here rather than in the top nav: it is about one session
  * of one bot, so it is a row action that opens a panel. Nothing is added to
@@ -27,7 +27,6 @@ import {
   CircleStop,
   FlaskConical,
   Play,
-  Plus,
   Sparkles,
   Trash2,
   X,
@@ -40,7 +39,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 
-import type { Project } from "./projectModel";
+import { phaseOf, type Project } from "./projectModel";
 import type { StageId } from "./types";
 import {
   DRY_RUN_SESSIONS,
@@ -126,7 +125,9 @@ export function DryRunSessions({
     return open;
   });
 
+  // Only bots whose Design phase is Forward Test. Other phases leave this list.
   const groups = rows
+    .filter((row) => phaseOf(row.draft).stage === "dry-run")
     .map((row) => ({
       row,
       runs: sessions.filter((s) => s.bot === row.name).sort((a, b) => a.session - b.session),
@@ -205,7 +206,7 @@ export function DryRunSessions({
             <table className="w-full min-w-[820px] border-collapse">
               <caption className="sr-only">
                 Forward test sessions grouped by bot. One row per bot; its sessions are listed under it. Each
-                session row carries Open, Analyze and New session.
+                session row carries Open and Analyze.
               </caption>
               <thead>
                 <tr className="border-b border-[var(--color-border)]">
@@ -285,7 +286,6 @@ export function DryRunSessions({
                           runCount={runs.length}
                           onOpen={() => onOpenAt(row, "dry-run")}
                           onAnalyze={(opener) => setAnalyzing({ row, session, opener })}
-                          onNew={() => startSession(session.bot)}
                           onDelete={() => setPendingDelete(session)}
                         />
                       ))}
@@ -373,15 +373,17 @@ export function DryRunSessions({
                                 {formatUsd(session.pnl)}
                               </span>
                               <span className="inline-flex shrink-0 items-center gap-1">
-                                <Button
-                                  size="sm"
-                                  variant="soft"
-                                  onClick={(event) => setAnalyzing({ row, session, opener: event.currentTarget })}
+                                <button
+                                  type="button"
+                                  onClick={(event) =>
+                                    setAnalyzing({ row, session, opener: event.currentTarget })
+                                  }
                                   aria-label={`Analyze session ${session.session} of ${session.bot}`}
+                                  title="Analyze this session"
+                                  className={ICON_BUTTON}
                                 >
-                                  <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-                                  Analyze
-                                </Button>
+                                  <Sparkles aria-hidden="true" className="h-4 w-4" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => onOpenAt(row, "dry-run")}
@@ -390,15 +392,6 @@ export function DryRunSessions({
                                   className={ICON_BUTTON}
                                 >
                                   <Play aria-hidden="true" className="h-4 w-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => startSession(session.bot)}
-                                  aria-label={`New forward test session for ${session.bot}`}
-                                  title="New session"
-                                  className={ICON_BUTTON}
-                                >
-                                  <Plus aria-hidden="true" className="h-4 w-4" />
                                 </button>
                                 <button
                                   type="button"
@@ -478,7 +471,6 @@ function SessionRow({
   runCount,
   onOpen,
   onAnalyze,
-  onNew,
   onDelete,
 }: {
   session: DryRunSession;
@@ -486,7 +478,6 @@ function SessionRow({
   runCount: number;
   onOpen: () => void;
   onAnalyze: (opener: HTMLElement) => void;
-  onNew: () => void;
   onDelete: () => void;
 }) {
   const delta = pnlDelta(session, sessions);
@@ -555,23 +546,14 @@ function SessionRow({
           >
             <Play aria-hidden="true" className="h-4 w-4" />
           </button>
-          <Button
-            size="sm"
-            variant="soft"
-            onClick={(event) => onAnalyze(event.currentTarget)}
-            aria-label={`Analyze session ${session.session} of ${session.bot}`}
-          >
-            <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-            Analyze
-          </Button>
           <button
             type="button"
-            onClick={onNew}
-            aria-label={`New forward test session for ${session.bot}`}
-            title="New session"
+            onClick={(event) => onAnalyze(event.currentTarget)}
+            aria-label={`Analyze session ${session.session} of ${session.bot}`}
+            title="Analyze this session"
             className={ICON_BUTTON}
           >
-            <Plus aria-hidden="true" className="h-4 w-4" />
+            <Sparkles aria-hidden="true" className="h-4 w-4" />
           </button>
           <button
             type="button"

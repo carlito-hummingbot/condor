@@ -71,10 +71,13 @@ afterEach(() => {
 });
 
 describe("the backtest accordion", () => {
-  it("has one row per backtested bot, not one per run", () => {
+  it("lists only bots whose Design phase is Backtest", () => {
     draw();
     const bots = [...container.querySelectorAll("tr[data-backtest-bot]")].map((tr) => tr.getAttribute("data-backtest-bot"));
-    expect(bots).toEqual(["Stable Churn v1", "Funding Basis v2", "Range Grid v3", "Cross-Venue Arb v1"]);
+    expect(bots).toEqual(["Stable Churn v1"]);
+    expect(botRow("Funding Basis v2")).toBeNull();
+    expect(botRow("Range Grid v3")).toBeNull();
+    expect(botRow("Cross-Venue Arb v1")).toBeNull();
     // A bot row carries no action buttons, only its toggle.
     const churn = botRow("Stable Churn v1")!;
     expect(churn.querySelectorAll("button")).toHaveLength(1);
@@ -86,12 +89,7 @@ describe("the backtest accordion", () => {
     await click(botToggle("Stable Churn v1"));
     expect(botToggle("Stable Churn v1").getAttribute("aria-expanded")).toBe("true");
     const ids = [...container.querySelectorAll("tr[data-run-row]")].map((tr) => tr.getAttribute("data-run-row"));
-    // Funding Basis starts open because its run 2 is still going.
-    expect(ids).toContain("bt-churn-1");
-    expect(ids).toContain("bt-churn-2");
-    expect(ids).toContain("bt-churn-3");
-    const churnIds = ids.filter((id) => id?.startsWith("bt-churn"));
-    expect(churnIds).toEqual(["bt-churn-1", "bt-churn-2", "bt-churn-3"]);
+    expect(ids).toEqual(["bt-churn-1", "bt-churn-2", "bt-churn-3"]);
   });
 
   it("keeps only the Bot / run column while every bot is closed", async () => {
@@ -111,7 +109,7 @@ describe("the backtest accordion", () => {
   it("brings the full column set back when one bot opens, and again when the last closes", async () => {
     draw();
     await closeAll();
-    await click(botToggle("Range Grid v3"));
+    await click(botToggle("Stable Churn v1"));
     expect(headers()).toEqual([
       "Bot / run",
       "Status",
@@ -124,15 +122,13 @@ describe("the backtest accordion", () => {
       "Actions",
     ]);
     expect(container.querySelector("tr[data-backtest-bot] th")!.getAttribute("colspan")).toBe("9");
-    await click(botToggle("Range Grid v3"));
+    await click(botToggle("Stable Churn v1"));
     expect(headers()).toEqual(["Bot / run"]);
   });
 
-  it("shows each run's own figures, including a dash where a running run has none", async () => {
+  it("shows each run's own figures on the Backtest-phase bot", async () => {
     draw();
-    // Only bots whose runs are showing carry run rows, so open the three bots.
     await click(botToggle("Stable Churn v1"));
-    await click(botToggle("Cross-Venue Arb v1"));
     const one = runRow("bt-churn-2")!;
     expect(one.textContent).toContain("Run 2");
     expect(one.textContent).toContain("Wider spread");
@@ -143,43 +139,33 @@ describe("the backtest accordion", () => {
     expect(one.textContent).toContain("1.5%");
     expect(one.textContent).toContain("2.4");
     expect(one.textContent).toContain("2,495");
-
-    const running = runRow("bt-basis-2")!;
-    expect(running.textContent).toContain("Running");
-    // No Sharpe yet, and the note says the figures are partial.
-    expect(running.textContent).toContain("Half way through");
-
-    const failed = runRow("bt-arb-1")!;
-    expect(failed.textContent).toContain("Failed");
-    expect(failed.textContent).toContain("three days of candles missing");
+    // Later-phase bots keep their sample runs in data but leave this list.
+    expect(runRow("bt-basis-2")).toBeNull();
+    expect(runRow("bt-arb-1")).toBeNull();
   });
 
   it("marks the best run of a bot that has more than one", async () => {
     draw();
     await click(botToggle("Stable Churn v1"));
-    // Scope to this bot's own group: Funding Basis is open too, and its run 1
-    // is the best of its two.
     const marked = [...container.querySelectorAll('#backtest-runs-stable-churn-v1 tr[data-run-row]')]
       .filter((tr) => (tr.textContent ?? "").includes("best"))
       .map((tr) => tr.getAttribute("data-run-row"));
-    // Run 3 made the most money; run 1 is the only other one and is not marked.
     expect(marked).toEqual(["bt-churn-3"]);
     expect(bestRun(BACKTEST_RUNS.filter((run) => run.bot === "Stable Churn v1"))!.id).toBe("bt-churn-3");
   });
 
-  it("sends an accepted run to Dry Run, and offers no re-run on a run row", async () => {
+  it("sends an accepted run with the flask icon only, and offers no re-run", async () => {
     const onOpenAt = draw();
-    await click(botToggle("Range Grid v3"));
-    const send = byLabel("Send run 2 of Range Grid v3 to Forward Test")!;
-    expect(send.textContent).toContain("Forward Test");
+    await click(botToggle("Stable Churn v1"));
+    const send = byLabel("Send run 2 of Stable Churn v1 to Forward Test")!;
+    expect(send.textContent?.trim()).toBe("");
     await click(send);
-    expect(onOpenAt).toHaveBeenCalledWith(expect.objectContaining({ name: "Range Grid v3" }), "dry-run");
+    expect(onOpenAt).toHaveBeenCalledWith(expect.objectContaining({ name: "Stable Churn v1" }), "dry-run");
     expect(container.querySelector('[role="status"]')?.textContent).toContain(
-      "Run 2 of Range Grid v3 accepted, opening Forward Test",
+      "Run 2 of Stable Churn v1 accepted, opening Forward Test",
     );
-    // The old Re-run control is gone; Open is still there for the Backtest stage.
     expect([...container.querySelectorAll("button")].some((b) => /re-run/i.test(b.getAttribute("aria-label") ?? ""))).toBe(false);
-    expect(byLabel("Open the Backtest stage for Range Grid v3")).toBeTruthy();
+    expect(byLabel("Open the Backtest stage for Stable Churn v1")).toBeTruthy();
   });
 
   it("opens the Backtest stage for a run's bot", async () => {
@@ -191,55 +177,60 @@ describe("the backtest accordion", () => {
 
   it("drops a bot's runs when the bot leaves the Design table", () => {
     act(() => {
-      root.render(<BacktestRuns rows={rows.filter((row) => row.name !== "Range Grid v3")} onOpenAt={vi.fn()} />);
+      root.render(<BacktestRuns rows={rows.filter((row) => row.name !== "Stable Churn v1")} onOpenAt={vi.fn()} />);
     });
-    expect(botRow("Range Grid v3")).toBeNull();
-    expect(text()).not.toContain("Deeper grid");
+    expect(botRow("Stable Churn v1")).toBeNull();
+    expect(text()).not.toContain("Wider spread");
   });
 
   it("offers Delete on a run row, Cancel leaves it, Confirm removes only that run", async () => {
     draw();
-    await click(botToggle("Range Grid v3"));
-    const del = byLabel("Delete run 2 of Range Grid v3");
+    await click(botToggle("Stable Churn v1"));
+    const del = byLabel("Delete run 2 of Stable Churn v1");
     expect(del).toBeTruthy();
     await click(del);
-    expect(text()).toContain("Delete run 2 of Range Grid v3?");
+    expect(text()).toContain("Delete run 2 of Stable Churn v1?");
     expect(text()).toContain("This removes that sample run. The bot stays.");
     const cancel = buttons().find((b) => b.textContent?.trim() === "Cancel");
     await click(cancel);
-    expect(runRow("bt-grid-2")).toBeTruthy();
-    expect(text()).not.toContain("Delete run 2 of Range Grid v3?");
+    expect(runRow("bt-churn-2")).toBeTruthy();
+    expect(text()).not.toContain("Delete run 2 of Stable Churn v1?");
 
-    await click(byLabel("Delete run 2 of Range Grid v3"));
+    await click(byLabel("Delete run 2 of Stable Churn v1"));
     const confirm = buttons().find((b) => b.textContent?.trim() === "Delete");
     await click(confirm);
-    expect(runRow("bt-grid-2")).toBeNull();
-    expect(runRow("bt-grid-1")).toBeTruthy();
-    expect(botRow("Range Grid v3")).toBeTruthy();
+    expect(runRow("bt-churn-2")).toBeNull();
+    expect(runRow("bt-churn-1")).toBeTruthy();
+    expect(botRow("Stable Churn v1")).toBeTruthy();
     expect(container.querySelector('[role="status"]')?.textContent).toContain(
-      "Run 2 of Range Grid v3 removed (sample).",
+      "Run 2 of Stable Churn v1 removed (sample).",
     );
   });
 
-  it("deletes a running run the same way", async () => {
+  it("deletes any remaining run the same way", async () => {
     draw();
-    // Funding Basis starts open because run 2 is running.
-    expect(runRow("bt-basis-2")).toBeTruthy();
-    await click(byLabel("Delete run 2 of Funding Basis v2"));
+    await click(botToggle("Stable Churn v1"));
+    expect(runRow("bt-churn-3")).toBeTruthy();
+    await click(byLabel("Delete run 3 of Stable Churn v1"));
     await click(buttons().find((b) => b.textContent?.trim() === "Delete"));
-    expect(runRow("bt-basis-2")).toBeNull();
-    expect(runRow("bt-basis-1")).toBeTruthy();
+    expect(runRow("bt-churn-3")).toBeNull();
+    expect(runRow("bt-churn-1")).toBeTruthy();
     expect(container.querySelector('[role="status"]')?.textContent).toContain(
-      "Run 2 of Funding Basis v2 removed (sample).",
+      "Run 3 of Stable Churn v1 removed (sample).",
     );
   });
 
-  it("shows Forward Test and the quiet line on a run card", async () => {
+  it("exposes the flask control by name and the quiet line on a run card", async () => {
     draw();
     await click(botToggle("Stable Churn v1"));
     const card = container.querySelector('[data-run-card="bt-churn-2"]') as HTMLElement;
     expect(card).toBeTruthy();
-    expect(card.textContent).toContain("Forward Test");
+    expect(
+      [...card.querySelectorAll("button")].some(
+        (b) => b.getAttribute("aria-label") === "Send run 2 of Stable Churn v1 to Forward Test",
+      ),
+    ).toBe(true);
+    expect(card.textContent).not.toMatch(/Forward Test/);
     expect(card.textContent).toMatch(/Sharpe/);
     expect(card.textContent).toMatch(/max DD/);
     expect(card.textContent).toMatch(/fills/);

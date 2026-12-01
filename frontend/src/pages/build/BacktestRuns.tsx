@@ -26,10 +26,9 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/agent/ConfirmDialog";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
-import type { Project } from "./projectModel";
+import { phaseOf, type Project } from "./projectModel";
 import type { StageId } from "./types";
 import {
   BACKTEST_RUNS,
@@ -126,7 +125,9 @@ export function BacktestRuns({
   const [status, setStatus] = useState("");
   const [pendingDelete, setPendingDelete] = useState<BacktestRun | null>(null);
 
+  // Only bots whose Design phase is Backtest. Later phases leave this list.
   const groups = rows
+    .filter((row) => phaseOf(row.draft).stage === "backtest")
     .map((row) => ({
       row,
       runs: runs.filter((run) => run.bot === row.name).sort((a, b) => a.run - b.run),
@@ -302,19 +303,18 @@ export function BacktestRuns({
                             </td>
                             <td className={`${TD} px-1 text-center`}>
                               <span className="inline-flex items-center gap-1">
-                                <Button
-                                  size="sm"
-                                  variant="soft"
+                                <button
+                                  type="button"
                                   onClick={() => {
                                     toDryRun(run.bot, run.run);
                                     onOpenAt(row, "dry-run");
                                   }}
                                   aria-label={`Send run ${run.run} of ${run.bot} to Forward Test`}
                                   title="Send this run on to Forward Test"
+                                  className={ICON_BUTTON}
                                 >
-                                  <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
-                                  Forward Test
-                                </Button>
+                                  <FlaskConical aria-hidden="true" className="h-4 w-4" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => onOpenAt(row, "backtest")}
@@ -409,18 +409,18 @@ export function BacktestRuns({
                             <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
                               <PnlCell run={run} align="start" />
                               <span className="inline-flex shrink-0 items-center gap-1">
-                                <Button
-                                  size="sm"
-                                  variant="soft"
+                                <button
+                                  type="button"
                                   onClick={() => {
                                     toDryRun(run.bot, run.run);
                                     onOpenAt(row, "dry-run");
                                   }}
                                   aria-label={`Send run ${run.run} of ${run.bot} to Forward Test`}
+                                  title="Send this run on to Forward Test"
+                                  className={ICON_BUTTON}
                                 >
-                                  <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
-                                  Forward Test
-                                </Button>
+                                  <FlaskConical aria-hidden="true" className="h-4 w-4" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => onOpenAt(row, "backtest")}
